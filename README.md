@@ -83,12 +83,16 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   the receiving end of any protocol message. 31 tests passing across the whole build.
 
 - **UI scaffold** (`desktopApp/`, Compose Multiplatform Desktop, new Gradle module depending on
-  `:shared`) — create/unlock vault screen (master password → KDF → DEK, wrong-password detection
-  via AEAD tag failure), entry list (search/filter, favorite toggle, delete), add-entry dialog
-  (encrypts the password field via `CryptoManager` before insert). Confirmed working: builds
-  clean, launches a real window, and creates/reads a real SQLite vault at
-  `~/.mypwdtool/vault.sqlite` end-to-end — not a mock. Deliberately minimal for this first slice:
-  no card entries, no favicons, no activity log, no sync UI yet.
+  `:shared`) — restyled after real macOS/iOS screenshots of `EntryListView`/`EntryDetailView`
+  (per explicit user direction — see `feedback_windows_ui_style.md` in memory): sidebar list
+  (gradient-tile icon, bold name, secondary subtitle, trailing favorite star) next to an inline
+  detail pane (Login/Card segmented pills, icon+name header, flat borderless fields grouped in
+  light-grey cards, Note as the one field with a distinct white box, Save/favorite star top-right,
+  Delete at the bottom). Create/unlock vault screen (master password → KDF → DEK, wrong-password
+  detection via AEAD tag failure). Confirmed working: builds clean, launches a real window, and
+  creates/reads a real SQLite vault at `~/.mypwdtool/vault.sqlite` end-to-end — not a mock.
+  Deliberately minimal for this pass: no favicon fetching (gradient fallback tile only, matching
+  the Swift `FaviconView`'s own fallback), no activity log, no sync UI yet.
 
 ## Next up
 
