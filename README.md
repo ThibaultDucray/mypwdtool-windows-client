@@ -149,6 +149,14 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   `.exe` (`TargetFormat.Exe`). Swift side got a matching visual touch-up (logo added to Settings'
   existing About section, which already had richer technical detail than the new Kotlin dialog).
 
+- **Settings dialog, auto-lock, change master password** — gear icon opens a consolidated
+  Settings dialog: "Require master password every" (1h–7 days, default 4h, drives a real
+  auto-lock timer), Change master password, Lock vault, Activity Log, Sync, and an About section.
+  Top bar trimmed to Sort/+/Cloud/Settings; search-scope chips hidden by default, shown via a
+  filter-toggle icon next to search (matches the real app's `showAdvancedSearch` behavior).
+  Biometrics deliberately not implemented — would be the first real deviation from the "stay
+  JVM" principle (Windows Hello, etc. all need native interop).
+
 ## Next up
 
 Delete-propagation and key-rotation-on-leave have unit coverage but haven't been exercised in a
