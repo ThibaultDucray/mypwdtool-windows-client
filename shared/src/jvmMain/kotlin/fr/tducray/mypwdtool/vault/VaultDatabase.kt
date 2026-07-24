@@ -329,6 +329,14 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
         connection.createStatement().use { it.executeUpdate("DELETE FROM entries;") }
     }
 
+    fun fetchEntry(id: UUID): Entry? {
+        connection.prepareStatement("SELECT * FROM entries WHERE id = ?;").use { ps ->
+            ps.setString(1, id.toString())
+            ps.executeQuery().use { rs -> if (rs.next()) return rowToEntry(rs) }
+        }
+        return null
+    }
+
     fun fetchAllEntries(): List<Entry> {
         val result = mutableListOf<Entry>()
         connection.createStatement().use { stmt ->

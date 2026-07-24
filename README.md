@@ -73,8 +73,18 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   Verified with 7 passing integration tests including a full `CryptoManager`-backed round trip
   (derive → wrap DEK → store → fetch → unwrap → encrypt field → store entry → decrypt field).
 
+- **Sync engine** (`shared/src/{commonMain,jvmMain}/.../sync/`) — join-only port of
+  `Sync/SyncManager.swift`. Decodes a pairing code → registers the device → joins the group;
+  polls/decrypts/applies inbound messages (`upsert`/`delete`/`device_hello`/`device_leave`/
+  `device_revoke`/`key_rotate`/`heartbeat`, last-write-wins by `updated_at`); drains an in-memory
+  outbox of local vault changes into encrypted relay messages. `SyncCrypto`'s AES-GCM envelope
+  verified byte-for-byte against a real Swift-generated vector. Group *creation* and revocation
+  *initiation* stay Apple-only per v1 scope — this client only joins, but fully handles being on
+  the receiving end of any protocol message. 31 tests passing across the whole build.
+
 ## Next up
 
-The sync engine tying `CryptoManager`+`RelayAPIClient`+`VaultDatabase` together (mirrors
-`Sync/SyncManager.swift`), and eventually a UI (Compose Multiplatform Desktop is the likely
-choice, still JVM-based).
+A UI (Compose Multiplatform Desktop is the likely choice, still JVM-based) — and wiring
+`SyncManager` lifecycle to vault lock/unlock, plus a real two-device end-to-end test against a
+live relay (only unit-level verification so far). See `project_windows_client_progress.md` in
+memory for the known simplification around peer-introduction relaying.

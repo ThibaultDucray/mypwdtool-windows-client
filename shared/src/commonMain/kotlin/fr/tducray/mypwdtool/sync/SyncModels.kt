@@ -1,0 +1,85 @@
+package fr.tducray.mypwdtool.sync
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Port of the relevant parts of `Sync/SyncModels.swift`. Field names match the wire format
+ * exactly — these payloads are shared with the Apple clients over the same relay/SGK. */
+
+enum class SyncOp(val rawValue: String) {
+    UPSERT("upsert"),
+    DELETE("delete"),
+    DEVICE_HELLO("device_hello"),
+    DEVICE_LEAVE("device_leave"),
+    DEVICE_REVOKE("device_revoke"),
+    KEY_ROTATE("key_rotate"),
+    HEARTBEAT("heartbeat");
+
+    companion object {
+        fun fromRawValue(value: String): SyncOp? = entries.firstOrNull { it.rawValue == value }
+    }
+}
+
+@Serializable
+data class SyncPayload(
+    val schema: Int = 1,
+    @SerialName("event_id") val eventId: String,
+    @SerialName("sender_device_id") val senderDeviceId: String,
+    @SerialName("sender_device_name") val senderDeviceName: String? = null,
+    @SerialName("sender_counter") val senderCounter: Int,
+    val op: String,
+
+    @SerialName("entry_id") val entryId: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+
+    val name: String? = null,
+    val username: String? = null,
+    val website: String? = null,
+    val websites: List<String>? = null,
+    val password: String? = null,
+    @SerialName("previous_password") val previousPassword: String? = null,
+    val note: String? = null,
+    @SerialName("card_number") val cardNumber: String? = null,
+    @SerialName("card_expiry") val cardExpiry: String? = null,
+    @SerialName("card_cvv") val cardCvv: String? = null,
+    @SerialName("card_pin") val cardPin: String? = null,
+    @SerialName("totp_secret") val totpSecret: String? = null,
+    @SerialName("entry_type") val entryType: String? = null,
+    @SerialName("is_favorite") val isFavorite: Boolean? = null,
+    @SerialName("passkey_rp_id") val passkeyRpId: String? = null,
+    @SerialName("passkey_credential_id") val passkeyCredentialId: String? = null,
+    @SerialName("passkey_user_handle") val passkeyUserHandle: String? = null,
+
+    @SerialName("inbox_id") val inboxId: String? = null,
+    @SerialName("device_name") val deviceName: String? = null,
+
+    @SerialName("new_sgk") val newSgk: String? = null,
+
+    @SerialName("target_inbox_id") val targetInboxId: String? = null,
+)
+
+@Serializable
+data class PairingCode(
+    val v: Int = 1,
+    val url: String,
+    @SerialName("stream_id") val streamId: String,
+    val sgk: String,
+    @SerialName("inbox_id") val inboxId: String,
+    @SerialName("device_name") val deviceName: String,
+)
+
+@Serializable
+data class SyncPeer(
+    @SerialName("inbox_id") val inboxId: String,
+    @SerialName("device_name") val deviceName: String,
+    @SerialName("added_at") val addedAt: String,
+    @SerialName("relay_device_id") val relayDeviceId: String? = null,
+    @SerialName("last_seen_at") val lastSeenAt: String? = null,
+    @SerialName("is_suspended") val isSuspended: Boolean = false,
+)
+
+sealed class SyncError(message: String) : Exception(message) {
+    object InvalidPairingCode : SyncError("Invalid pairing code")
+    object NotConfigured : SyncError("Sync is not configured")
+}

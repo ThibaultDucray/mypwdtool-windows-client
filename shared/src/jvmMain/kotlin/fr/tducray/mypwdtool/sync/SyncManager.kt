@@ -1,0 +1,498 @@
+package fr.tducray.mypwdtool.sync
+
+import fr.tducray.mypwdtool.crypto.CryptoManager
+import fr.tducray.mypwdtool.relay.Base64Url
+import fr.tducray.mypwdtool.relay.OutboundRelayMessage
+import fr.tducray.mypwdtool.relay.RelayAPIClient
+import fr.tducray.mypwdtool.relay.RelayError
+import fr.tducray.mypwdtool.vault.Entry
+import fr.tducray.mypwdtool.vault.EntryType
+import fr.tducray.mypwdtool.vault.VaultDatabase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Port of the join-only subset of `Sync/SyncManager.swift` (see the "not ported" list in
+ * `project_windows_client_progress.md`/README — sync group *creation*, device revocation
+ * *initiation*, and vault-transfer are Apple-only per the agreed v1 scope; this client only
+ * ever joins an existing group, but must correctly receive+apply device_hello/device_leave/
+ * device_revoke/key_rotate sent by any device in the group).
+ *
+ * Requires the vault to be unlocked — [dek] is the vault's data-encryption key, needed both to
+ * decrypt entry fields before packing them into outbound sync payloads and to encrypt fields
+ * from inbound payloads before writing them to [db]. Caller is responsible for calling
+ * [stopEngine] on lock and constructing a fresh [SyncManager] (or providing an updated DEK) on
+ * unlock — this class doesn't watch vault-lock state itself the way the Swift `@MainActor`
+ * singleton observes `MasterPasswordManager.$isUnlocked`.
+ */
+class SyncManager(
+    private val db: VaultDatabase,
+    private val store: SyncStore,
+    private val dek: ByteArray,
+    private val platform: String,
+    private val clientVersion: String,
+    private val outbox: SyncOutbox = SyncOutbox(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob()),
+) {
+    companion object {
+        // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
+        // this is a fixed, developer-hosted relay, not a user setting.
+        const val SERVER_URL = "https://relay.tducray.fr/relay/v3"
+        private const val NORMAL_POLL_INTERVAL_MS = 60_000L
+        private const val FAST_POLL_INTERVAL_MS = 10_000L
+        private const val FAST_POLL_DURATION_MS = 3 * 60_000L
+        private const val HEARTBEAT_INTERVAL_MS = 30 * 60_000L
+        private const val SEND_DELAY_MS = 60L
+        private const val POLL_BATCH_LIMIT = 100
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private var client: RelayAPIClient = RelayAPIClient(SERVER_URL, platform, clientVersion)
+
+    private var pollJob: Job? = null
+    private var drainJob: Job? = null
+    private var kickDrainJob: Job? = null
+
+    private var fastPollUntil: Instant? = null
+    private var lastHeartbeatSentAt: Instant? = null
+
+    // MARK: - Joining a group
+
+    suspend fun joinGroup(pairingCodeString: String, deviceName: String) {
+        val decoded = Base64Url.decode(pairingCodeString.trim()) ?: throw SyncError.InvalidPairingCode
+        val pairing = try {
+            json.decodeFromString(PairingCode.serializer(), decoded.decodeToString())
+        } catch (e: Exception) {
+            throw SyncError.InvalidPairingCode
+        }
+        val sgkBytes = Base64Url.decode(pairing.sgk) ?: throw SyncError.InvalidPairingCode
+        require(sgkBytes.size == 32) { "SGK must be 32 bytes" }
+
+        val joinClient = RelayAPIClient(pairing.url, platform, clientVersion)
+        val response = joinClient.registerDevice(deviceName)
+
+        client = joinClient
+        store.streamId = pairing.streamId
+        store.deviceId = response.deviceId
+        store.inboxId = response.inboxId
+        store.deviceName = deviceName
+        store.sendToken = response.sendToken
+        store.recvToken = response.recvToken
+        store.sgk = sgkBytes
+        store.isEnabled = true
+        store.upsertPeer(SyncPeer(inboxId = pairing.inboxId, deviceName = pairing.deviceName, addedAt = Instant.now().toString()))
+
+        startEngine()
+        enableFastPoll()
+        scope.launch {
+            sendHello(listOf(pairing.inboxId))
+            bulkSyncAllEntries(listOf(pairing.inboxId))
+        }
+    }
+
+    // MARK: - Lifecycle
+
+    fun startEngine() {
+        if (!store.isConfigured) return
+        stopEngine()
+        pollJob = scope.launch { pollLoop() }
+        drainJob = scope.launch { sendOutboxItems() }
+    }
+
+    fun stopEngine() {
+        pollJob?.cancel(); pollJob = null
+        drainJob?.cancel(); drainJob = null
+        kickDrainJob?.cancel(); kickDrainJob = null
+    }
+
+    fun forceSyncNow() {
+        if (store.isConfigured) startEngine()
+    }
+
+    fun resumeIfNeeded() {
+        if (pollJob == null) startEngine()
+    }
+
+    private fun enableFastPoll() {
+        fastPollUntil = Instant.now().plusMillis(FAST_POLL_DURATION_MS)
+    }
+
+    // MARK: - Outbox
+
+    fun enqueueUpsert(entry: Entry) {
+        outbox.enqueue(SyncOutbox.Item(SyncOp.UPSERT, entry.id, VaultDatabase.formatInstant(entry.updatedAt), entry))
+        kickDrain()
+    }
+
+    fun enqueueDelete(entryId: UUID, updatedAt: Instant = Instant.now()) {
+        outbox.enqueue(SyncOutbox.Item(SyncOp.DELETE, entryId, VaultDatabase.formatInstant(updatedAt), null))
+        kickDrain()
+    }
+
+    private fun kickDrain() {
+        kickDrainJob?.cancel()
+        kickDrainJob = scope.launch {
+            delay(100)
+            sendOutboxItems()
+        }
+    }
+
+    private suspend fun sendOutboxItems() {
+        val sendToken = store.sendToken ?: return
+        if (store.sgk == null) return
+        val recipients = store.peers.filterNot { it.isSuspended }.map { it.inboxId }
+        if (recipients.isEmpty()) return
+        sendItems(outbox.drain(), recipients, sendToken)
+    }
+
+    private suspend fun bulkSyncAllEntries(recipientInboxIds: List<String>) {
+        val sendToken = store.sendToken ?: return
+        if (recipientInboxIds.isEmpty()) return
+        val items = db.fetchAllEntries().map {
+            SyncOutbox.Item(SyncOp.UPSERT, it.id, VaultDatabase.formatInstant(it.updatedAt), it)
+        }
+        sendItems(items, recipientInboxIds, sendToken)
+    }
+
+    private suspend fun sendItems(items: List<SyncOutbox.Item>, recipients: List<String>, sendToken: String) {
+        val sgk = store.sgk ?: return
+        val streamId = store.streamId ?: return
+        val deviceId = store.deviceId ?: return
+        for (item in items) {
+            try {
+                val payload = buildOutboundPayload(item, deviceId)
+                sendPayload(payload, recipients, sgk, streamId, deviceId, sendToken)
+                delay(SEND_DELAY_MS)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                outbox.enqueue(item)
+            }
+        }
+    }
+
+    private fun buildOutboundPayload(item: SyncOutbox.Item, deviceId: String): SyncPayload {
+        val vaultId = db.vaultId?.toString() ?: "unknown-vault"
+        val entry = item.entry
+        fun dec(fieldName: String, blob: String?): String? =
+            blob?.let { CryptoManager.decrypt(it, dek, CryptoManager.aad(vaultId, item.entryId.toString(), fieldName)) }
+
+        return SyncPayload(
+            eventId = UUID.randomUUID().toString(),
+            senderDeviceId = deviceId,
+            senderDeviceName = store.deviceName,
+            senderCounter = store.incrementSenderCounter(),
+            op = item.op.rawValue,
+            entryId = item.entryId.toString(),
+            updatedAt = item.updatedAt,
+            createdAt = entry?.let { VaultDatabase.formatInstant(it.createdAt) },
+            name = entry?.name,
+            username = entry?.username,
+            websites = entry?.websites,
+            password = entry?.let { dec("password", it.encryptedPassword) },
+            previousPassword = entry?.let { dec("previousPassword", it.encryptedPreviousPassword) },
+            note = entry?.let { dec("note", it.encryptedNote) },
+            cardNumber = entry?.let { dec("cardNumber", it.encryptedCardNumber) },
+            cardExpiry = entry?.let { dec("cardExpiry", it.encryptedCardExpiry) },
+            cardCvv = entry?.let { dec("cardCvv", it.encryptedCardCVV) },
+            cardPin = entry?.let { dec("cardPin", it.encryptedCardPin) },
+            totpSecret = entry?.let { dec("totpSecret", it.encryptedTOTPSecret) },
+            entryType = entry?.entryType?.rawValue,
+            isFavorite = entry?.isFavorite,
+            passkeyRpId = entry?.passkeyRelyingPartyId,
+            passkeyCredentialId = entry?.let { dec("passkeyCredentialId", it.encryptedPasskeyCredentialId) },
+            passkeyUserHandle = entry?.let { dec("passkeyUserHandle", it.encryptedPasskeyUserHandle) },
+        )
+    }
+
+    private suspend fun sendPayload(
+        payload: SyncPayload,
+        recipients: List<String>,
+        sgk: ByteArray,
+        streamId: String,
+        deviceId: String,
+        sendToken: String,
+    ) {
+        val plaintext = json.encodeToString(SyncPayload.serializer(), payload).toByteArray()
+        val messageId = UUID.randomUUID().toString()
+        val ciphertext = SyncCrypto.encrypt(plaintext, sgk, messageId, streamId, deviceId, recipients)
+        val msg = OutboundRelayMessage(
+            messageId = messageId,
+            streamId = streamId,
+            senderDeviceId = deviceId,
+            recipientInboxIds = recipients,
+            ciphertext = ciphertext,
+        )
+        client.sendMessage(msg, sendToken)
+    }
+
+    private suspend fun sendProtocolMessage(op: SyncOp, recipients: List<String>, configure: SyncPayload.() -> SyncPayload = { this }) {
+        val sgk = store.sgk ?: return
+        val streamId = store.streamId ?: return
+        val deviceId = store.deviceId ?: return
+        val sendToken = store.sendToken ?: return
+        if (recipients.isEmpty()) return
+        val base = SyncPayload(
+            eventId = UUID.randomUUID().toString(),
+            senderDeviceId = deviceId,
+            senderDeviceName = store.deviceName,
+            senderCounter = store.incrementSenderCounter(),
+            op = op.rawValue,
+        ).configure()
+        try {
+            sendPayload(base, recipients, sgk, streamId, deviceId, sendToken)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Protocol messages (hello/heartbeat/leave) aren't retried through the outbox —
+            // they're announcements, not durable state changes; a future poll/hello will
+            // re-sync anything that matters.
+        }
+    }
+
+    private suspend fun sendHello(recipients: List<String>) {
+        sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients) {
+            copy(inboxId = store.inboxId, deviceName = store.deviceName)
+        }
+    }
+
+    private suspend fun sendHeartbeat(recipients: List<String>) {
+        sendProtocolMessage(SyncOp.HEARTBEAT, recipients)
+    }
+
+    /** Announces `announcedInboxId`/`announcedDeviceName` (a peer) to `recipients`. */
+    private suspend fun sendPeerIntroduction(recipients: List<String>, announcedInboxId: String, announcedDeviceName: String) {
+        sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients) {
+            copy(inboxId = announcedInboxId, deviceName = announcedDeviceName)
+        }
+    }
+
+    // MARK: - Poll loop
+
+    private suspend fun pollLoop() {
+        while (currentCoroutineContext().isActive) {
+            try {
+                pollOnce()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RelayError.TokenExpired) {
+                break
+            } catch (e: RelayError.Unauthorized) {
+                // Needs re-registration (re-join) — stop polling until that happens.
+                break
+            } catch (e: Exception) {
+                delay(30_000)
+                continue
+            }
+
+            val now = Instant.now()
+            val fastPoll = fastPollUntil?.isAfter(now) == true
+            if (lastHeartbeatSentAt == null || now.isAfter(lastHeartbeatSentAt!!.plusMillis(HEARTBEAT_INTERVAL_MS))) {
+                val recipients = store.peers.filterNot { it.isSuspended }.map { it.inboxId }
+                if (recipients.isNotEmpty()) sendHeartbeat(recipients)
+                lastHeartbeatSentAt = now
+            }
+            delay(if (fastPoll) FAST_POLL_INTERVAL_MS else NORMAL_POLL_INTERVAL_MS)
+        }
+    }
+
+    private suspend fun pollOnce() {
+        val recvToken = store.recvToken ?: return
+        val inboxId = store.inboxId ?: return
+        val response = client.pollMessages(recvToken, inboxId, store.cursor, POLL_BATCH_LIMIT, 0)
+
+        if (response.messages.isEmpty()) return
+
+        var allApplied = true
+        val toAck = mutableListOf<String>()
+        for (msg in response.messages) {
+            if (store.hasApplied(msg.messageId)) {
+                toAck.add(msg.messageId)
+                continue
+            }
+            val plaintext = try {
+                SyncCrypto.decrypt(msg.ciphertext, store.sgk ?: byteArrayOf(), msg.messageId, msg.streamId, msg.senderDeviceId, msg.recipientInboxIds)
+            } catch (e: Exception) {
+                // Permanent (AEAD is deterministic) — most likely SGK rotated since this was
+                // sent. ACK it to clear it from the relay rather than retrying forever.
+                toAck.add(msg.messageId)
+                continue
+            }
+            val payload = try {
+                json.decodeFromString(SyncPayload.serializer(), plaintext.decodeToString())
+            } catch (e: Exception) {
+                toAck.add(msg.messageId)
+                continue
+            }
+            if (store.hasApplied(payload.eventId)) {
+                toAck.add(msg.messageId)
+                continue
+            }
+
+            val applied = applyPayload(payload)
+            if (applied) {
+                store.markApplied(payload.eventId)
+                store.markApplied(msg.messageId)
+                touchPeerLastSeen(msg.senderDeviceId)
+                toAck.add(msg.messageId)
+            } else {
+                allApplied = false
+            }
+        }
+
+        if (toAck.isNotEmpty()) client.ackMessages(recvToken, inboxId, toAck)
+        if (allApplied && response.nextCursor.isNotEmpty()) store.cursor = response.nextCursor
+    }
+
+    private fun touchPeerLastSeen(relayDeviceId: String) {
+        val peer = store.peers.firstOrNull { it.relayDeviceId == relayDeviceId } ?: return
+        store.upsertPeer(peer.copy(lastSeenAt = Instant.now().toString(), relayDeviceId = relayDeviceId))
+    }
+
+    // MARK: - Applying inbound payloads
+
+    internal suspend fun applyPayload(payload: SyncPayload): Boolean {
+        return when (SyncOp.fromRawValue(payload.op)) {
+            SyncOp.UPSERT -> applyUpsert(payload)
+            SyncOp.DELETE -> applyDelete(payload)
+            SyncOp.DEVICE_HELLO -> applyDeviceHello(payload)
+            SyncOp.DEVICE_LEAVE -> applyDeviceLeave(payload)
+            SyncOp.DEVICE_REVOKE -> applyDeviceRevoke(payload)
+            SyncOp.KEY_ROTATE -> applyKeyRotate(payload)
+            SyncOp.HEARTBEAT, null -> true
+        }
+    }
+
+    internal fun applyUpsert(payload: SyncPayload): Boolean {
+        val entryId = payload.entryId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return true
+        val updatedAt = payload.updatedAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() } ?: Instant.now()
+        // Falls back to a fixed placeholder when the vault row doesn't exist yet (matches
+        // buildOutboundPayload's fallback) rather than dropping the update — vaultId only scopes
+        // AAD, it isn't a correctness requirement for applying an inbound entry.
+        val vaultId = db.vaultId?.toString() ?: "unknown-vault"
+
+        fun enc(fieldName: String, plain: String?): String? =
+            plain?.let { CryptoManager.encrypt(it, dek, CryptoManager.aad(vaultId, entryId.toString(), fieldName)) }
+
+        val resolvedWebsites = payload.websites ?: payload.website?.let { listOf(it) }
+
+        val existing = db.fetchEntry(entryId)
+        if (existing != null) {
+            if (!updatedAt.isAfter(existing.updatedAt)) return true // stale — already applied a newer version
+            val updated = existing.copy(
+                name = payload.name ?: existing.name,
+                username = payload.username ?: existing.username,
+                websites = resolvedWebsites ?: existing.websites,
+                encryptedPassword = enc("password", payload.password) ?: existing.encryptedPassword,
+                encryptedPreviousPassword = enc("previousPassword", payload.previousPassword) ?: existing.encryptedPreviousPassword,
+                encryptedNote = enc("note", payload.note) ?: existing.encryptedNote,
+                encryptedCardNumber = enc("cardNumber", payload.cardNumber) ?: existing.encryptedCardNumber,
+                encryptedCardExpiry = enc("cardExpiry", payload.cardExpiry) ?: existing.encryptedCardExpiry,
+                encryptedCardCVV = enc("cardCvv", payload.cardCvv) ?: existing.encryptedCardCVV,
+                encryptedCardPin = enc("cardPin", payload.cardPin) ?: existing.encryptedCardPin,
+                encryptedTOTPSecret = enc("totpSecret", payload.totpSecret) ?: existing.encryptedTOTPSecret,
+                passkeyRelyingPartyId = payload.passkeyRpId ?: existing.passkeyRelyingPartyId,
+                encryptedPasskeyCredentialId = enc("passkeyCredentialId", payload.passkeyCredentialId) ?: existing.encryptedPasskeyCredentialId,
+                encryptedPasskeyUserHandle = enc("passkeyUserHandle", payload.passkeyUserHandle) ?: existing.encryptedPasskeyUserHandle,
+                entryType = payload.entryType?.let { EntryType.fromRawValue(it) } ?: existing.entryType,
+                isFavorite = payload.isFavorite ?: existing.isFavorite,
+                updatedAt = updatedAt,
+            )
+            db.updateEntry(updated)
+        } else {
+            val entry = Entry(
+                id = entryId,
+                name = payload.name ?: "",
+                username = payload.username,
+                websites = resolvedWebsites ?: emptyList(),
+                encryptedPassword = enc("password", payload.password),
+                encryptedPreviousPassword = enc("previousPassword", payload.previousPassword),
+                encryptedNote = enc("note", payload.note),
+                encryptedCardNumber = enc("cardNumber", payload.cardNumber),
+                encryptedCardExpiry = enc("cardExpiry", payload.cardExpiry),
+                encryptedCardCVV = enc("cardCvv", payload.cardCvv),
+                encryptedCardPin = enc("cardPin", payload.cardPin),
+                encryptedTOTPSecret = enc("totpSecret", payload.totpSecret),
+                passkeyRelyingPartyId = payload.passkeyRpId,
+                encryptedPasskeyCredentialId = enc("passkeyCredentialId", payload.passkeyCredentialId),
+                encryptedPasskeyUserHandle = enc("passkeyUserHandle", payload.passkeyUserHandle),
+                entryType = payload.entryType?.let { EntryType.fromRawValue(it) } ?: EntryType.LOGIN,
+                isFavorite = payload.isFavorite ?: false,
+                createdAt = payload.createdAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() } ?: updatedAt,
+                updatedAt = updatedAt,
+            )
+            db.insertEntry(entry)
+        }
+        return true
+    }
+
+    internal fun applyDelete(payload: SyncPayload): Boolean {
+        val entryId = payload.entryId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return true
+        db.deleteEntry(entryId)
+        return true
+    }
+
+    private suspend fun applyDeviceHello(payload: SyncPayload): Boolean {
+        val newInboxId = payload.inboxId ?: return true
+        if (newInboxId in store.revokedInboxIds) return true
+        val newDeviceName = payload.deviceName ?: ""
+        val isNewPeer = store.peers.none { it.inboxId == newInboxId }
+        store.upsertPeer(SyncPeer(inboxId = newInboxId, deviceName = newDeviceName, addedAt = Instant.now().toString()))
+        enableFastPoll()
+
+        if (isNewPeer && newInboxId != store.inboxId) {
+            bulkSyncAllEntries(listOf(newInboxId))
+            // Full-mesh bootstrap: a joiner's pairing code only names the initiator, so relay
+            // introductions both ways so every device eventually learns about every peer.
+            val otherPeers = store.peers.filter { it.inboxId != newInboxId }
+            for (peer in otherPeers) {
+                sendPeerIntroduction(listOf(peer.inboxId), newInboxId, newDeviceName)
+                sendPeerIntroduction(listOf(newInboxId), peer.inboxId, peer.deviceName)
+            }
+        }
+        return true
+    }
+
+    private fun applyDeviceLeave(payload: SyncPayload): Boolean {
+        val inboxId = payload.inboxId ?: return true
+        store.removePeer(inboxId)
+        return true
+    }
+
+    private suspend fun applyDeviceRevoke(payload: SyncPayload): Boolean {
+        val targetInboxId = payload.targetInboxId ?: return true
+        if (targetInboxId == store.inboxId) {
+            performSelfRevocation()
+        } else {
+            store.removePeer(targetInboxId)
+        }
+        store.markRevoked(targetInboxId)
+        return true
+    }
+
+    private fun applyKeyRotate(payload: SyncPayload): Boolean {
+        val newSgk = payload.newSgk?.let { Base64Url.decode(it) } ?: return true
+        if (newSgk.size != 32) return true
+        store.sgk = newSgk
+        return true
+    }
+
+    private suspend fun performSelfRevocation() {
+        db.deleteAllEntries()
+        val sendToken = store.sendToken
+        if (sendToken != null) {
+            try { client.deregisterDevice(sendToken) } catch (e: Exception) { /* best-effort */ }
+        }
+        stopEngine()
+        store.clearAll()
+    }
+}
