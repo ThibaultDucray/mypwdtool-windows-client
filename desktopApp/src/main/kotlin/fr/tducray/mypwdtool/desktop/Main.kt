@@ -86,18 +86,28 @@ fun main() = application {
         },
     )
 
-    if (isWindowVisible) {
-        Window(onCloseRequest = { isWindowVisible = false }, title = "MyPwdTool", icon = appLogo) {
-            MenuBar {
-                Menu("Help") {
-                    Item("About MyPwdTool", onClick = { showAboutDialog = true })
-                }
+    // `visible = isWindowVisible` (NOT wrapping this whole Window in `if (isWindowVisible)`)
+    // is what makes hiding to tray actually behave like hiding: the Window and everything inside
+    // it — AppRoot's vault handle, unlocked dek, running SyncManager — stays composed and alive
+    // the whole time, only the OS-level window visibility toggles. Conditionally including the
+    // Window in composition instead would dispose that whole subtree on hide, forcing a full
+    // re-unlock on every show — confirmed live: that's exactly what "hide" looked like before
+    // this fix (indistinguishable from quitting and relaunching).
+    Window(
+        onCloseRequest = { isWindowVisible = false },
+        visible = isWindowVisible,
+        title = "MyPwdTool",
+        icon = appLogo,
+    ) {
+        MenuBar {
+            Menu("Help") {
+                Item("About MyPwdTool", onClick = { showAboutDialog = true })
             }
-            MaterialTheme(colorScheme = appColorScheme) {
-                AppRoot()
-                if (showAboutDialog) {
-                    AboutDialog(onDismiss = { showAboutDialog = false })
-                }
+        }
+        MaterialTheme(colorScheme = appColorScheme) {
+            AppRoot()
+            if (showAboutDialog) {
+                AboutDialog(onDismiss = { showAboutDialog = false })
             }
         }
     }
@@ -295,7 +305,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
         base.sortedWith(sortOption.comparator())
     }
 
-    var sidebarWidth by remember { mutableStateOf(260.dp) }
+    var sidebarWidth by remember { mutableStateOf(300.dp) } // 260dp + 15%, per explicit request
     val density = LocalDensity.current
 
     Row(Modifier.fillMaxSize()) {
