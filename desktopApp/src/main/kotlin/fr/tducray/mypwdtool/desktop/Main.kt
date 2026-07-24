@@ -8,7 +8,9 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -1155,8 +1157,15 @@ private fun ActivityLogDialog(db: VaultDatabase, dek: ByteArray, onDismiss: () -
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    events.forEach { (row, detail) -> ActivityLogRow(row, detail) }
+                val scrollState = rememberScrollState()
+                Box(Modifier.heightIn(max = 420.dp)) {
+                    Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
+                        events.forEach { (row, detail) -> ActivityLogRow(row, detail) }
+                    }
+                    VerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(scrollState),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                    )
                 }
             }
         },

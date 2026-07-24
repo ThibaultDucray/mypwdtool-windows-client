@@ -1,10 +1,13 @@
 package fr.tducray.mypwdtool.desktop
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -126,8 +130,10 @@ fun NewEntryDialog(
     ) {
         Surface(color = androidx.compose.ui.graphics.Color.White) {
             Column(Modifier.fillMaxSize()) {
+                val scrollState = rememberScrollState()
+                Box(Modifier.weight(1f)) {
                 Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+                    Modifier.fillMaxSize().verticalScroll(scrollState).padding(20.dp).padding(end = 8.dp),
                 ) {
                     SegmentedTypePicker(entryType, onChange = { entryType = it })
                     Spacer(Modifier.height(12.dp))
@@ -236,6 +242,11 @@ fun NewEntryDialog(
                                 .padding(8.dp),
                         )
                     }
+                }
+                VerticalScrollbar(
+                    adapter = rememberScrollbarAdapter(scrollState),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
                 }
                 HorizontalDivider()
                 Row(
