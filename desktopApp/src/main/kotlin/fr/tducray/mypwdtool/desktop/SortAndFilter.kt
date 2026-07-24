@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LockClock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.DropdownMenu
@@ -60,18 +61,22 @@ enum class SortOption(val displayName: String) {
  * duplicate detection (explicitly out of v1 scope, see `project_windows_client_scope.md`).
  * `LOGINS`'s label was "Passwords" in Swift; per explicit direction (2026-07-24) it's renamed to
  * "Login" there too, reusing the exact same string as the entry-type picker's own "Login" case
- * (localized "Connexion" in French) instead of a separate, inconsistent term. */
+ * (localized "Connexion" in French) instead of a separate, inconsistent term. `TOTP` added per
+ * explicit direction (2026-07-24) so entries with a 2FA secret set can be found instantly instead
+ * of scanning the whole list — added to both this and Swift's `EntryTypeFilter` at the same time. */
 enum class EntryTypeFilter(val displayName: String, val icon: ImageVector) {
     ALL("All", Icons.Filled.GridView),
     FAVORITES("Favorites", Icons.Filled.Star),
     LOGINS("Login", Icons.Filled.Key),
-    CARDS("Cards", Icons.Filled.CreditCard);
+    CARDS("Cards", Icons.Filled.CreditCard),
+    TOTP("2FA", Icons.Filled.LockClock);
 
     fun matches(entry: Entry): Boolean = when (this) {
         ALL -> true
         FAVORITES -> entry.isFavorite
         LOGINS -> entry.entryType == EntryType.LOGIN
         CARDS -> entry.entryType == EntryType.CARD
+        TOTP -> !entry.encryptedTOTPSecret.isNullOrBlank()
     }
 }
 
