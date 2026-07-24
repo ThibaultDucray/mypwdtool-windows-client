@@ -157,8 +157,17 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   Biometrics deliberately not implemented — would be the first real deviation from the "stay
   JVM" principle (Windows Hello, etc. all need native interop).
 
-## Next up
+## Status: v1 feature-complete (2026-07-24)
 
-Delete-propagation and key-rotation-on-leave have unit coverage but haven't been exercised in a
-live multi-device test yet — worth a quick follow-up. See `project_windows_client_progress.md` in
-memory for full details, including the known simplification around peer-introduction relaying.
+All items in `project_windows_client_scope.md`'s v1 list are shipped and live-tested. See
+`project_windows_client_gaps.md` in memory for what's still open before a real public release —
+in priority order: Linux has never actually been run on a real Linux machine (only configured as
+a `.deb` build target), no code signing (Windows SmartScreen will warn on an unsigned .exe/.msi)
+or auto-update mechanism, no automated UI tests (manual smoke-testing only), and no viewing UI for
+TOTP/passkey fields (the data model carries them for sync fidelity but there's nothing to display
+them). None of these block continuing to roadmap items 6 (Windows Chrome extension) and 7
+(Android app), which reuse this module's `:shared` core as-is.
+
+Smaller polish items, not blocking: delete-propagation and key-rotation-on-leave have unit
+coverage but haven't been exercised in a live multi-device test yet; the peer-introduction
+relaying simplification vs. Swift's exact behavior is unverified on edge cases; no dark theme.

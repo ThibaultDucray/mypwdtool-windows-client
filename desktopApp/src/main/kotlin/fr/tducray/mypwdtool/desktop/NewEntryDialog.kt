@@ -84,6 +84,10 @@ fun NewEntryDialog(
     var cardExpiry by remember { mutableStateOf("") }
     var cardCvv by remember { mutableStateOf("") }
     var cardPin by remember { mutableStateOf("") }
+    var totpSecret by remember { mutableStateOf("") }
+    var passkeyRelyingPartyId by remember { mutableStateOf("") }
+    var passkeyCredentialId by remember { mutableStateOf("") }
+    var passkeyUserHandle by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var showCvv by remember { mutableStateOf(false) }
     var showPin by remember { mutableStateOf(false) }
@@ -108,6 +112,10 @@ fun NewEntryDialog(
             encryptedCardExpiry = enc("cardExpiry", cardExpiry),
             encryptedCardCVV = enc("cardCvv", cardCvv),
             encryptedCardPin = enc("cardPin", cardPin),
+            encryptedTOTPSecret = enc("totpSecret", totpSecret),
+            passkeyRelyingPartyId = passkeyRelyingPartyId.takeIf { it.isNotEmpty() },
+            encryptedPasskeyCredentialId = enc("passkeyCredentialId", passkeyCredentialId),
+            encryptedPasskeyUserHandle = enc("passkeyUserHandle", passkeyUserHandle),
             entryType = entryType,
             createdAt = now,
             updatedAt = now,
@@ -196,6 +204,17 @@ fun NewEntryDialog(
                                 },
                             )
                         }
+                        Spacer(Modifier.height(12.dp))
+
+                        TotpSection(totpSecret, { totpSecret = it }, clipboard)
+                        Spacer(Modifier.height(12.dp))
+
+                        PasskeySection(
+                            passkeyRelyingPartyId, { passkeyRelyingPartyId = it },
+                            passkeyCredentialId, { passkeyCredentialId = it },
+                            passkeyUserHandle, { passkeyUserHandle = it },
+                            clipboard,
+                        )
                         Spacer(Modifier.height(12.dp))
                     }
 

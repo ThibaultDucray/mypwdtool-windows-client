@@ -759,6 +759,10 @@ private fun EntryDetailPane(
     var cardExpiry by remember(key) { mutableStateOf(dec(entry.encryptedCardExpiry, "cardExpiry")) }
     var cardCvv by remember(key) { mutableStateOf(dec(entry.encryptedCardCVV, "cardCvv")) }
     var cardPin by remember(key) { mutableStateOf(dec(entry.encryptedCardPin, "cardPin")) }
+    var totpSecret by remember(key) { mutableStateOf(dec(entry.encryptedTOTPSecret, "totpSecret")) }
+    var passkeyRelyingPartyId by remember(key) { mutableStateOf(entry.passkeyRelyingPartyId ?: "") }
+    var passkeyCredentialId by remember(key) { mutableStateOf(dec(entry.encryptedPasskeyCredentialId, "passkeyCredentialId")) }
+    var passkeyUserHandle by remember(key) { mutableStateOf(dec(entry.encryptedPasskeyUserHandle, "passkeyUserHandle")) }
     var isFavorite by remember(key) { mutableStateOf(entry.isFavorite) }
     var showPassword by remember(key) { mutableStateOf(false) }
     var showCvv by remember(key) { mutableStateOf(false) }
@@ -784,6 +788,10 @@ private fun EntryDetailPane(
             encryptedCardExpiry = enc(cardExpiry, "cardExpiry"),
             encryptedCardCVV = enc(cardCvv, "cardCvv"),
             encryptedCardPin = enc(cardPin, "cardPin"),
+            encryptedTOTPSecret = enc(totpSecret, "totpSecret"),
+            passkeyRelyingPartyId = passkeyRelyingPartyId.takeIf { it.isNotEmpty() },
+            encryptedPasskeyCredentialId = enc(passkeyCredentialId, "passkeyCredentialId"),
+            encryptedPasskeyUserHandle = enc(passkeyUserHandle, "passkeyUserHandle"),
             entryType = entryType,
             isFavorite = isFavorite,
             updatedAt = now,
@@ -902,6 +910,17 @@ private fun EntryDetailPane(
                     },
                 )
             }
+            Spacer(Modifier.height(10.dp))
+
+            TotpSection(totpSecret, dirty { totpSecret = it }, clipboard)
+            Spacer(Modifier.height(10.dp))
+
+            PasskeySection(
+                passkeyRelyingPartyId, dirty { passkeyRelyingPartyId = it },
+                passkeyCredentialId, dirty { passkeyCredentialId = it },
+                passkeyUserHandle, dirty { passkeyUserHandle = it },
+                clipboard,
+            )
             Spacer(Modifier.height(10.dp))
         }
 
