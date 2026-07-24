@@ -208,6 +208,13 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     // inbound sync message actually changes the vault, refreshing the entry list.
     val syncScope = rememberCoroutineScope()
     val syncStore = remember(dek) { SyncStore(db, dek) }
+    // `syncStore.isConfigured` reads plain DB settings, not Compose State — mirroring it into
+    // actual State is what makes the sidebar cloud icon update the instant a background sync
+    // event (e.g. being revoked by another device) changes it, instead of only on the next
+    // unrelated recomposition (confirmed live: without this, the icon only updated once the user
+    // clicked something else first).
+    var isSyncConfigured by remember(dek) { mutableStateOf(syncStore.isConfigured) }
+    fun refreshSyncConfigured() { isSyncConfigured = syncStore.isConfigured }
     val syncManager = remember(dek) {
         SyncManager(
             db = db,
@@ -216,7 +223,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             platform = "Kotlin",
             clientVersion = "1.0.0",
             scope = syncScope,
-            onVaultChanged = { refresh() },
+            onVaultChanged = { refresh(); refreshSyncConfigured() },
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
     DisposableEffect(syncManager) { onDispose { syncManager.stopEngine() } }
@@ -259,9 +266,9 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 }) { Icon(Icons.Filled.Add, contentDescription = "Add entry", modifier = Modifier.size(18.dp)) }
                 SmallIconButton(onClick = { showJoinGroupDialog = true }) {
                     Icon(
-                        if (syncStore.isConfigured) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
+                        if (isSyncConfigured) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
                         contentDescription = "Sync",
-                        tint = if (syncStore.isConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isSyncConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -353,19 +360,19 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     }
 
     if (showJoinGroupDialog) {
-        if (syncStore.isConfigured) {
+        if (isSyncConfigured) {
             SyncStatusDialog(
                 syncStore = syncStore,
                 syncManager = syncManager,
                 scope = syncScope,
-                onDismiss = { showJoinGroupDialog = false },
+                onDismiss = { showJoinGroupDialog = false; refreshSyncConfigured() },
             )
         } else {
             JoinGroupDialog(
                 syncStore = syncStore,
                 syncManager = syncManager,
                 scope = syncScope,
-                onDismiss = { showJoinGroupDialog = false },
+                onDismiss = { showJoinGroupDialog = false; refreshSyncConfigured() },
             )
         }
     }
