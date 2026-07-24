@@ -38,6 +38,15 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "MyPwdTool"
             packageVersion = "1.0.0"
+
+            // Same shield+padlock mark as the Swift app's AppIcon.appiconset, regenerated into
+            // each platform's native icon format (iconutil for .icns, Pillow for .ico — see
+            // project_windows_client_progress.md for how these were produced). This is the
+            // packaged installer/app-bundle icon; the *running* window/dock/taskbar icon is set
+            // separately in Main.kt via Window(icon = ...), using the transparent logo variant.
+            macOS { iconFile.set(project.file("icons/mypwdtool.icns")) }
+            windows { iconFile.set(project.file("icons/mypwdtool.ico")) }
+            linux { iconFile.set(project.file("icons/mypwdtool.png")) }
         }
     }
 }

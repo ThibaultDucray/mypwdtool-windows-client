@@ -48,6 +48,10 @@ class SyncManager(
      * necessarily a UI thread; Compose's snapshot state system tolerates writes from background
      * threads, but other UI toolkits calling into this may need to hop threads themselves. */
     private val onVaultChanged: () -> Unit = {},
+    /** Optional — records join/leave/revoke/key-rotation/undecryptable-message events to the
+     * local activity log, mirroring `SecurityEventLogger` calls scattered through
+     * `Sync/SyncManager.swift`. Nullable so existing tests don't need to construct one. */
+    private val securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger? = null,
 ) {
     companion object {
         // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
@@ -97,6 +101,7 @@ class SyncManager(
         store.sgk = sgkBytes
         store.isEnabled = true
         store.upsertPeer(SyncPeer(inboxId = pairing.inboxId, deviceName = pairing.deviceName, addedAt = Instant.now().toString()))
+        securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_JOINED, detail = pairing.deviceName)
 
         startEngine()
         enableFastPoll()
@@ -395,6 +400,7 @@ class SyncManager(
             } catch (e: Exception) {
                 // Permanent (AEAD is deterministic) — most likely SGK rotated since this was
                 // sent. ACK it to clear it from the relay rather than retrying forever.
+                securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_MESSAGE_UNDECRYPTABLE)
                 toAck.add(msg.messageId)
                 continue
             }
@@ -540,6 +546,7 @@ class SyncManager(
     private fun applyDeviceLeave(payload: SyncPayload): Boolean {
         val inboxId = payload.inboxId ?: return true
         store.removePeer(inboxId)
+        securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.PEER_LEFT_SYNC_GROUP, detail = payload.deviceName)
         return true
     }
 
@@ -561,11 +568,13 @@ class SyncManager(
         val newSgk = payload.newSgk?.let { Base64Url.decode(it) } ?: return true
         if (newSgk.size != 32) return true
         store.sgk = newSgk
+        securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_KEY_ROTATED)
         return true
     }
 
     private suspend fun performSelfRevocation() {
         db.deleteAllEntries()
+        securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SELF_REVOKED)
         val sendToken = store.sendToken
         if (sendToken != null) {
             try { client.deregisterDevice(sendToken) } catch (e: Exception) { /* best-effort */ }

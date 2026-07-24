@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import fr.tducray.mypwdtool.crypto.CryptoManager
+import fr.tducray.mypwdtool.favicon.FaviconService
+import fr.tducray.mypwdtool.favicon.extractDomain
+import fr.tducray.mypwdtool.security.SecurityEventLogger
+import fr.tducray.mypwdtool.security.SecurityEventType
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.sync.SyncStore
 import fr.tducray.mypwdtool.vault.Entry
@@ -197,6 +201,9 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var isCurrentEntryDirty by remember { mutableStateOf(false) }
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showJoinGroupDialog by remember { mutableStateOf(false) }
+    var showActivityLogDialog by remember { mutableStateOf(false) }
+    val faviconService = remember { FaviconService(db) }
+    val securityLogger = remember(dek) { SecurityEventLogger(db, dek) }
 
     fun refresh() { entries = db.fetchAllEntries() }
 
@@ -224,9 +231,11 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             clientVersion = "1.0.0",
             scope = syncScope,
             onVaultChanged = { refresh(); refreshSyncConfigured() },
+            securityLogger = securityLogger,
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
     DisposableEffect(syncManager) { onDispose { syncManager.stopEngine() } }
+    LaunchedEffect(dek) { securityLogger.log(SecurityEventType.VAULT_UNLOCKED) }
 
     /** Gates any navigation away from the current entry — if it has unsaved edits, defer the
      * change behind a discard-confirm dialog instead of silently losing them. */
@@ -272,7 +281,13 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                TextButton(onClick = onLock, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Lock", fontSize = 13.sp) }
+                SmallIconButton(onClick = { showActivityLogDialog = true }) {
+                    Icon(Icons.Filled.History, contentDescription = "Activity log", modifier = Modifier.size(16.dp))
+                }
+                TextButton(
+                    onClick = { securityLogger.log(SecurityEventType.VAULT_LOCKED); onLock() },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                ) { Text("Lock", fontSize = 13.sp) }
             }
             Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
                 Row(
@@ -306,6 +321,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                         EntryRow(
                             entry = entry,
                             isSelected = isSelected,
+                            faviconService = faviconService,
                             onClick = { requestSelectionChange { selection = Selection(id = entry.id, isNew = false) } },
                         )
                     }
@@ -332,6 +348,8 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                     dek = dek,
                     isNew = sel.isNew,
                     syncManager = syncManager,
+                    faviconService = faviconService,
+                    securityLogger = securityLogger,
                     onSaved = { saved -> refresh(); selection = Selection(id = saved.id, isNew = false) },
                     onDeleted = { refresh(); selection = null },
                     onDirtyChanged = { isCurrentEntryDirty = it },
@@ -375,6 +393,10 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 onDismiss = { showJoinGroupDialog = false; refreshSyncConfigured() },
             )
         }
+    }
+
+    if (showActivityLogDialog) {
+        ActivityLogDialog(db = db, dek = dek, onDismiss = { showActivityLogDialog = false })
     }
 }
 
@@ -516,7 +538,7 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
 }
 
 @Composable
-private fun EntryRow(entry: Entry, isSelected: Boolean, onClick: () -> Unit) {
+private fun EntryRow(entry: Entry, isSelected: Boolean, faviconService: FaviconService, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -526,7 +548,7 @@ private fun EntryRow(entry: Entry, isSelected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        EntryIcon(entry.entryType, size = 28.dp)
+        EntryIcon(entry.entryType, size = 28.dp, domain = entry.website?.let(::extractDomain), faviconService = faviconService)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -568,6 +590,8 @@ private fun EntryDetailPane(
     dek: ByteArray,
     isNew: Boolean,
     syncManager: SyncManager,
+    faviconService: FaviconService,
+    securityLogger: SecurityEventLogger,
     onSaved: (Entry) -> Unit,
     onDeleted: () -> Unit,
     onDirtyChanged: (Boolean) -> Unit = {},
@@ -619,6 +643,7 @@ private fun EntryDetailPane(
         )
         if (isNew) db.insertEntry(toSave) else db.updateEntry(toSave)
         syncManager.enqueueUpsert(toSave)
+        securityLogger.log(if (isNew) SecurityEventType.ENTRY_CREATED else SecurityEventType.ENTRY_UPDATED, detail = name)
         isDirty = false
         onSaved(toSave)
     }
@@ -630,6 +655,7 @@ private fun EntryDetailPane(
             val updated = entry.copy(isFavorite = newValue, updatedAt = Instant.now())
             db.updateEntry(updated)
             syncManager.enqueueUpsert(updated)
+            if (newValue) securityLogger.log(SecurityEventType.ENTRY_FAVORITED, detail = entry.name)
             onSaved(updated)
         }
     }
@@ -669,7 +695,7 @@ private fun EntryDetailPane(
 
         SectionCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                EntryIcon(entryType, size = 28.dp)
+                EntryIcon(entryType, size = 28.dp, domain = websites.firstOrNull()?.let(::extractDomain), faviconService = faviconService)
                 Spacer(Modifier.width(10.dp))
                 CompactTextField(
                     value = name,
@@ -720,10 +746,13 @@ private fun EntryDetailPane(
                     "Password", password, dirty { password = it },
                     isPassword = !showPassword,
                     trailing = {
-                        SmallIconButton(onClick = { showPassword = !showPassword }) {
+                        SmallIconButton(onClick = {
+                            if (!showPassword) securityLogger.log(SecurityEventType.PASSWORD_REVEALED, detail = entry.name)
+                            showPassword = !showPassword
+                        }) {
                             Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
                         }
-                        CopyIconButton(clipboard, password)
+                        CopyIconButton(clipboard, password, onCopied = { securityLogger.log(SecurityEventType.PASSWORD_COPIED, detail = entry.name) })
                         SmallIconButton(onClick = { isDirty = true; password = generatePassword() }) {
                             Icon(Icons.Filled.Casino, contentDescription = "Generate", modifier = Modifier.size(16.dp))
                         }
@@ -802,6 +831,7 @@ private fun EntryDetailPane(
                 TextButton(onClick = {
                     db.deleteEntry(entry.id)
                     syncManager.enqueueDelete(entry.id)
+                    securityLogger.log(SecurityEventType.ENTRY_DELETED, detail = entry.name)
                     showDeleteConfirm = false
                     onDeleted()
                 }) { Text("Delete") }
@@ -923,11 +953,12 @@ private fun SmallIconButton(onClick: () -> Unit, content: @Composable () -> Unit
 }
 
 @Composable
-private fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String) {
+private fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String, onCopied: () -> Unit = {}) {
     var copied by remember { mutableStateOf(false) }
     SmallIconButton(onClick = {
         clipboard.setText(AnnotatedString(value))
         copied = true
+        onCopied()
     }) {
         Icon(
             if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
@@ -945,4 +976,83 @@ private fun generatePassword(length: Int = 20): String {
     val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*-_=+"
     val random = java.security.SecureRandom()
     return (1..length).map { chars[random.nextInt(chars.length)] }.joinToString("")
+}
+
+/** Port of `Views/ActivityLogView.swift`. Icon/color per event type mirrors
+ * `SecurityEventType.swift`'s `systemImage`/`tintColor`, trimmed to the event types this client
+ * actually logs (see `SecurityEventType.kt` in :shared). */
+@Composable
+private fun ActivityLogDialog(db: VaultDatabase, dek: ByteArray, onDismiss: () -> Unit) {
+    val vaultId = remember { db.vaultId?.toString() ?: "unknown-vault" }
+    val events = remember {
+        db.fetchSecurityEvents().map { row ->
+            val detail = row.encryptedDetail?.let {
+                runCatching { CryptoManager.decrypt(it, dek, CryptoManager.aad(vaultId, row.id.toString(), "security_event")) }.getOrNull()
+            } ?: row.detail
+            row to detail
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Activity Log") },
+        text = {
+            if (events.isEmpty()) {
+                Text(
+                    "No activity yet. Unlocks, entry changes, and sync activity will appear here.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    events.forEach { (row, detail) -> ActivityLogRow(row, detail) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+}
+
+@Composable
+private fun ActivityLogRow(row: fr.tducray.mypwdtool.vault.SecurityEventRow, detail: String?) {
+    val type = SecurityEventType.fromRawValue(row.eventType)
+    val (icon, tint) = activityLogAppearance(type)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(32.dp).clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(type?.displayName ?: row.eventType, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (!detail.isNullOrEmpty()) {
+                Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        Text(
+            java.time.format.DateTimeFormatter.ofPattern("MMM d, HH:mm").format(row.occurredAt.atZone(java.time.ZoneId.systemDefault())),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (type) {
+    SecurityEventType.VAULT_UNLOCKED -> Icons.Filled.LockOpen to Color(0xFF34A853)
+    SecurityEventType.VAULT_LOCKED -> Icons.Filled.Lock to Color(0xFF4285F4)
+    SecurityEventType.ENTRY_CREATED -> Icons.Filled.AddCircle to Color(0xFF5457E6)
+    SecurityEventType.ENTRY_UPDATED -> Icons.Filled.Edit to Color(0xFF5457E6)
+    SecurityEventType.ENTRY_DELETED -> Icons.Filled.Delete to Color(0xFFEA4335)
+    SecurityEventType.ENTRY_FAVORITED -> Icons.Filled.Star to Color(0xFFFFC107)
+    SecurityEventType.PASSWORD_REVEALED -> Icons.Filled.Visibility to Color(0xFF9C27B0)
+    SecurityEventType.PASSWORD_COPIED -> Icons.Filled.ContentCopy to Color(0xFF9C27B0)
+    SecurityEventType.SYNC_GROUP_JOINED -> Icons.Filled.CloudDone to Color(0xFF009688)
+    SecurityEventType.DEVICE_REVOKED -> Icons.Filled.GppBad to Color(0xFFEA4335)
+    SecurityEventType.SELF_REVOKED -> Icons.Filled.Warning to Color(0xFFEA4335)
+    SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to Color(0xFF009688)
+    SecurityEventType.PEER_LEFT_SYNC_GROUP -> Icons.Filled.GroupRemove to Color(0xFF9E9E9E)
+    SecurityEventType.SYNC_MESSAGE_UNDECRYPTABLE -> Icons.Filled.Warning to Color(0xFFFF9800)
+    null -> Icons.Filled.History to Color(0xFF9E9E9E)
 }
