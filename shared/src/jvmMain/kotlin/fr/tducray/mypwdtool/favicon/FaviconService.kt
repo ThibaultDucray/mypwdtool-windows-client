@@ -58,8 +58,13 @@ class FaviconService(private val db: VaultDatabase) {
     private fun fetch(domain: String): ByteArray? {
         val url = "https://icons.duckduckgo.com/ip3/$domain.ico"
         return try {
+            // DuckDuckGo's icon endpoint 403s java.net.http.HttpClient's default (Java/x.y)
+            // User-Agent — presumably basic bot filtering, since Swift's URLSession sends its
+            // own client-identifying UA and isn't blocked. A generic browser-like UA sidesteps
+            // it without needing to spoof anything more specific.
             val request = HttpRequest.newBuilder(URI.create(url))
                 .header("Accept", "image/*")
+                .header("User-Agent", "Mozilla/5.0 (compatible; MyPwdTool/1.0)")
                 .GET()
                 .build()
             val response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray())
