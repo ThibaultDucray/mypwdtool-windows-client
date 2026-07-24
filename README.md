@@ -41,7 +41,18 @@ client free of any payment-handling code), entry types login+card, sort/filter/f
 log, favicon-based entry icons. Explicitly not planned: multi-vault, password health/breach audit,
 duplicate detection. Deferred but architected for: biometrics, i18n, import/export/backup.
 
+- Relay client, first pass (`shared/src/{commonMain,jvmMain}/.../relay/`): base64url helpers,
+  the JSON data models (`kotlinx.serialization`), `RelayError`, and the registration-challenge
+  HMAC (`ChallengeResponse`) — the one piece with real cryptographic-correctness risk, so it got
+  the same cross-compat-vector treatment as `CryptoManager`, using a **dummy, non-production
+  master key** (the test only needs to verify the HMAC chaining logic matches, not the real
+  secret — no reason for that to exist in this repo).
+
 ## Next up
 
-Port `Sync/RelayAPIClient.swift` (relay registration, poll/ack) next, same "port + cross-compat
-test against a real vector from the Swift side" approach.
+The actual HTTP client (`registerDevice`/`sendMessage`/`pollMessages`/`ackMessages`, wired to a
+real `java.net.http.HttpClient` for now — Ktor is the more multiplatform-forward choice but adds
+dependency-resolution risk we don't need yet while still JVM-only) — plus a real decision on how
+this client gets the actual production master key at runtime (not just the dummy test one), since
+it can't live in a public/shared spot the same way `AppSecrets/RelayMasterKey.swift` was
+deliberately kept out of the open-sourceable Swift directories.
