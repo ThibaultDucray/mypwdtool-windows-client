@@ -1,5 +1,7 @@
 package fr.tducray.mypwdtool.sync
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,6 +24,14 @@ enum class SyncOp(val rawValue: String) {
 
 @Serializable
 data class SyncPayload(
+    // Swift's `var schema: Int = 1` has a default at the property level, but its auto-synthesized
+    // Decodable still REQUIRES the "schema" key present in JSON regardless (Swift's Codable
+    // doesn't treat a default value as making a key optional to decode — a real gotcha, caught by
+    // a live cross-device test: kotlinx.serialization's own default (encodeDefaults = false)
+    // silently omitted this field since it always equaled its default, and Swift rejected every
+    // message with "keyNotFound: schema"). @EncodeDefault forces it to always be written.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val schema: Int = 1,
     @SerialName("event_id") val eventId: String,
     @SerialName("sender_device_id") val senderDeviceId: String,
