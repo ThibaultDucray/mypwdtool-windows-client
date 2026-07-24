@@ -33,9 +33,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import fr.tducray.mypwdtool.crypto.CryptoManager
+import fr.tducray.mypwdtool.sync.SyncManager
+import fr.tducray.mypwdtool.sync.SyncStore
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.VaultDatabase
+import kotlinx.coroutines.launch
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.time.Instant
@@ -193,8 +196,30 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var selection by remember { mutableStateOf<Selection?>(null) }
     var isCurrentEntryDirty by remember { mutableStateOf(false) }
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var showJoinGroupDialog by remember { mutableStateOf(false) }
 
     fun refresh() { entries = db.fetchAllEntries() }
+
+    // Sync engine — one per unlock session (keyed on dek since the vault could theoretically be
+    // relocked/unlocked with a different key). `rememberCoroutineScope()` is cancelled
+    // automatically when VaultScreen leaves composition (i.e. on lock), which is also when
+    // stopEngine() cancels the poll/drain jobs — matches Swift's SyncManager observing
+    // MasterPasswordManager.isUnlocked to start/stop itself. onVaultChanged fires whenever an
+    // inbound sync message actually changes the vault, refreshing the entry list.
+    val syncScope = rememberCoroutineScope()
+    val syncStore = remember(dek) { SyncStore(db, dek) }
+    val syncManager = remember(dek) {
+        SyncManager(
+            db = db,
+            store = syncStore,
+            dek = dek,
+            platform = "windows",
+            clientVersion = "1.0.0",
+            scope = syncScope,
+            onVaultChanged = { refresh() },
+        ).also { if (syncStore.isConfigured) it.startEngine() }
+    }
+    DisposableEffect(syncManager) { onDispose { syncManager.stopEngine() } }
 
     /** Gates any navigation away from the current entry — if it has unsaved edits, defer the
      * change behind a discard-confirm dialog instead of silently losing them. */
@@ -232,6 +257,14 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                         selection = Selection(id = draft.id, isNew = true, draft = draft)
                     }
                 }) { Icon(Icons.Filled.Add, contentDescription = "Add entry", modifier = Modifier.size(18.dp)) }
+                SmallIconButton(onClick = { showJoinGroupDialog = true }) {
+                    Icon(
+                        if (syncStore.isConfigured) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
+                        contentDescription = "Sync",
+                        tint = if (syncStore.isConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
                 TextButton(onClick = onLock, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Lock", fontSize = 13.sp) }
             }
             Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
@@ -291,6 +324,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                     db = db,
                     dek = dek,
                     isNew = sel.isNew,
+                    syncManager = syncManager,
                     onSaved = { saved -> refresh(); selection = Selection(id = saved.id, isNew = false) },
                     onDeleted = { refresh(); selection = null },
                     onDirtyChanged = { isCurrentEntryDirty = it },
@@ -317,6 +351,77 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             },
         )
     }
+
+    if (showJoinGroupDialog) {
+        JoinGroupDialog(
+            syncManager = syncManager,
+            scope = syncScope,
+            onDismiss = { showJoinGroupDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun JoinGroupDialog(syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
+    var pairingCode by remember { mutableStateOf("") }
+    var deviceName by remember { mutableStateOf(java.net.InetAddress.getLocalHost().hostName) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var isJoining by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = { if (!isJoining) onDismiss() },
+        title = { Text("Join sync group") },
+        text = {
+            Column {
+                Text(
+                    "Paste the pairing code shown on another device (Settings → Sync → Add device).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = pairingCode,
+                    onValueChange = { pairingCode = it; error = null },
+                    label = { Text("Pairing code") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = deviceName,
+                    onValueChange = { deviceName = it },
+                    label = { Text("This device's name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = pairingCode.isNotBlank() && deviceName.isNotBlank() && !isJoining,
+                onClick = {
+                    isJoining = true
+                    scope.launch {
+                        try {
+                            syncManager.joinGroup(pairingCode, deviceName)
+                            isJoining = false
+                            onDismiss()
+                        } catch (e: Exception) {
+                            isJoining = false
+                            error = "Couldn't join: ${e.message ?: e.javaClass.simpleName}"
+                        }
+                    }
+                },
+            ) { Text(if (isJoining) "Joining…" else "Join") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isJoining) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable
@@ -371,6 +476,7 @@ private fun EntryDetailPane(
     db: VaultDatabase,
     dek: ByteArray,
     isNew: Boolean,
+    syncManager: SyncManager,
     onSaved: (Entry) -> Unit,
     onDeleted: () -> Unit,
     onDirtyChanged: (Boolean) -> Unit = {},
@@ -421,6 +527,7 @@ private fun EntryDetailPane(
             updatedAt = now,
         )
         if (isNew) db.insertEntry(toSave) else db.updateEntry(toSave)
+        syncManager.enqueueUpsert(toSave)
         isDirty = false
         onSaved(toSave)
     }
@@ -431,6 +538,7 @@ private fun EntryDetailPane(
         if (!isNew) {
             val updated = entry.copy(isFavorite = newValue, updatedAt = Instant.now())
             db.updateEntry(updated)
+            syncManager.enqueueUpsert(updated)
             onSaved(updated)
         }
     }
@@ -600,7 +708,12 @@ private fun EntryDetailPane(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete this entry?") },
             confirmButton = {
-                TextButton(onClick = { db.deleteEntry(entry.id); showDeleteConfirm = false; onDeleted() }) { Text("Delete") }
+                TextButton(onClick = {
+                    db.deleteEntry(entry.id)
+                    syncManager.enqueueDelete(entry.id)
+                    showDeleteConfirm = false
+                    onDeleted()
+                }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
         )

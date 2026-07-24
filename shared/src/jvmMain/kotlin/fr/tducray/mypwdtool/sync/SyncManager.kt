@@ -42,6 +42,12 @@ class SyncManager(
     private val clientVersion: String,
     private val outbox: SyncOutbox = SyncOutbox(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob()),
+    /** Invoked after any inbound change actually lands in [db] (upsert/delete apply, or
+     * self-revocation wiping the vault) — the JVM-only equivalent of Swift's `.databaseDidOpen`
+     * notification. Called from whatever coroutine dispatcher the poll loop runs on, not
+     * necessarily a UI thread; Compose's snapshot state system tolerates writes from background
+     * threads, but other UI toolkits calling into this may need to hop threads themselves. */
+    private val onVaultChanged: () -> Unit = {},
 ) {
     companion object {
         // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
@@ -408,6 +414,7 @@ class SyncManager(
                 updatedAt = updatedAt,
             )
             db.updateEntry(updated)
+            onVaultChanged()
         } else {
             val entry = Entry(
                 id = entryId,
@@ -431,6 +438,7 @@ class SyncManager(
                 updatedAt = updatedAt,
             )
             db.insertEntry(entry)
+            onVaultChanged()
         }
         return true
     }
@@ -438,6 +446,7 @@ class SyncManager(
     internal fun applyDelete(payload: SyncPayload): Boolean {
         val entryId = payload.entryId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return true
         db.deleteEntry(entryId)
+        onVaultChanged()
         return true
     }
 
@@ -488,6 +497,7 @@ class SyncManager(
 
     private suspend fun performSelfRevocation() {
         db.deleteAllEntries()
+        onVaultChanged()
         val sendToken = store.sendToken
         if (sendToken != null) {
             try { client.deregisterDevice(sendToken) } catch (e: Exception) { /* best-effort */ }

@@ -94,10 +94,17 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   Deliberately minimal for this pass: no favicon fetching (gradient fallback tile only, matching
   the Swift `FaviconView`'s own fallback), no activity log, no sync UI yet.
 
+- **Sync wired into the UI** — `SyncManager` starts on unlock (if a group was already joined) and
+  stops on lock via `rememberCoroutineScope()`'s automatic cancellation. A sidebar cloud icon
+  opens a join-group dialog (paste a pairing code + device name → `joinGroup`). Entry save,
+  favorite toggle, and delete all enqueue the change via `enqueueUpsert`/`enqueueDelete`, matching
+  `EntryDetailViewModel.swift`'s own call sites exactly. Inbound sync changes refresh the entry
+  list automatically via a new `SyncManager.onVaultChanged` callback (the JVM equivalent of
+  Swift's `.databaseDidOpen` notification).
+
 ## Next up
 
-Wire `SyncManager` lifecycle into the UI (start on unlock, stop on lock, a join-group screen using
-a pairing code), add card entries + activity log to the UI, favicon fetching/display, and a real
-two-device end-to-end sync test against the live relay (only unit-level verification so far). See
+Activity log and favicon fetching/display in the UI, and a real two-device end-to-end sync test
+against the live relay (only unit-level verification so far). See
 `project_windows_client_progress.md` in memory for the known simplification around
 peer-introduction relaying.
