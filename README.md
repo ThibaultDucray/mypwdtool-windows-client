@@ -143,6 +143,12 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   (All/Favorites/Passwords/Cards — `.duplicates` skipped, no duplicate detection in v1 scope)
   above the entry list.
 
+- **Tray icon, About box, .exe packaging** — closing the window now hides it to a tray icon
+  instead of quitting (conventional for password managers); tray menu has Show/About/Quit. Help →
+  About in the window's menu bar too. Windows packaging now targets both `.msi` and a standalone
+  `.exe` (`TargetFormat.Exe`). Swift side got a matching visual touch-up (logo added to Settings'
+  existing About section, which already had richer technical detail than the new Kotlin dialog).
+
 ## Next up
 
 Delete-propagation and key-rotation-on-leave have unit coverage but haven't been exercised in a
