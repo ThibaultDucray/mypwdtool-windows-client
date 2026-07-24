@@ -26,6 +26,11 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -166,6 +171,49 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
     var confirmPassword by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
+    fun submit() {
+        if (isNewVault) {
+            if (password.isEmpty()) {
+                error = "Password can't be empty"
+            } else if (password != confirmPassword) {
+                error = "Passwords don't match"
+            } else {
+                val salt = CryptoManager.generateSalt()
+                val kek = CryptoManager.deriveKey(password, salt, 400_000)
+                val dek = CryptoManager.generateDEK()
+                val wrapped = CryptoManager.wrapDEK(dek, kek)
+                db.saveV1Keys(UUID.randomUUID(), salt, 400_000, wrapped)
+                onUnlocked(dek)
+            }
+        } else {
+            val params = db.getKDFParams()
+            val wrapped = db.getWrappedDEK()
+            if (params == null || wrapped == null) {
+                error = "Vault is corrupted — missing keys"
+            } else {
+                try {
+                    val kek = CryptoManager.deriveKey(password, params.salt, params.iterations)
+                    val dek = CryptoManager.unwrapDEK(wrapped, kek)
+                    onUnlocked(dek)
+                } catch (e: AEADBadTagException) {
+                    error = "Wrong password"
+                } catch (e: Exception) {
+                    error = "Wrong password"
+                }
+            }
+        }
+    }
+
+    // Enter on either field submits, matching the OS-native expectation that a password prompt
+    // responds to the physical Enter key, not just a click on the button.
+    fun Modifier.submitOnEnter(): Modifier = onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+            submit(); true
+        } else {
+            false
+        }
+    }
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(360.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(appLogo, contentDescription = "MyPwdTool", modifier = Modifier.size(72.dp))
@@ -178,7 +226,7 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
                 label = { Text("Master password") },
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().submitOnEnter(),
             )
             if (isNewVault) {
                 Spacer(Modifier.height(8.dp))
@@ -188,7 +236,7 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
                     label = { Text("Confirm password") },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().submitOnEnter(),
                 )
             }
             error?.let {
@@ -196,41 +244,7 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
                 Text(it, color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    if (isNewVault) {
-                        if (password.isEmpty()) {
-                            error = "Password can't be empty"
-                        } else if (password != confirmPassword) {
-                            error = "Passwords don't match"
-                        } else {
-                            val salt = CryptoManager.generateSalt()
-                            val kek = CryptoManager.deriveKey(password, salt, 400_000)
-                            val dek = CryptoManager.generateDEK()
-                            val wrapped = CryptoManager.wrapDEK(dek, kek)
-                            db.saveV1Keys(UUID.randomUUID(), salt, 400_000, wrapped)
-                            onUnlocked(dek)
-                        }
-                    } else {
-                        val params = db.getKDFParams()
-                        val wrapped = db.getWrappedDEK()
-                        if (params == null || wrapped == null) {
-                            error = "Vault is corrupted — missing keys"
-                        } else {
-                            try {
-                                val kek = CryptoManager.deriveKey(password, params.salt, params.iterations)
-                                val dek = CryptoManager.unwrapDEK(wrapped, kek)
-                                onUnlocked(dek)
-                            } catch (e: AEADBadTagException) {
-                                error = "Wrong password"
-                            } catch (e: Exception) {
-                                error = "Wrong password"
-                            }
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Button(onClick = { submit() }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (isNewVault) "Create vault" else "Unlock")
             }
         }
