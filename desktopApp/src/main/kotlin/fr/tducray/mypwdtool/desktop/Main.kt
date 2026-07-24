@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -18,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -49,11 +53,20 @@ import javax.crypto.AEADBadTagException
  * tile only, see [EntryIcon]).
  */
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "MyPwdTool") {
+    Window(onCloseRequest = ::exitApplication, title = "MyPwdTool", icon = appLogo) {
         MaterialTheme(colorScheme = appColorScheme) {
             AppRoot()
         }
     }
+}
+
+/** Same shield+padlock mark as the Swift app's `Assets.xcassets/AppIcon.appiconset` — used both
+ * as the running app's window/dock/taskbar icon (replacing the default Compose/Java coffee-cup
+ * icon) and on the unlock screen. Packaged-installer icons (.icns/.ico for the eventual
+ * `nativeDistributions` build) aren't wired up yet — this only covers the icon while running. */
+private val appLogo: Painter by lazy {
+    val bytes = object {}.javaClass.classLoader.getResourceAsStream("mypwdtool-logo.png")!!.readBytes()
+    BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }
 
 private val appColorScheme = lightColorScheme(
@@ -91,6 +104,8 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(360.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(appLogo, contentDescription = "MyPwdTool", modifier = Modifier.size(72.dp))
+            Spacer(Modifier.height(16.dp))
             Text(if (isNewVault) "Create your vault" else "Unlock your vault", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(24.dp))
             OutlinedTextField(
@@ -422,7 +437,7 @@ private fun EntryDetailPane(
 
     val scrollState = rememberScrollState()
     Column(
-        Modifier.fillMaxHeight().widthIn(max = 480.dp).padding(20.dp).verticalScroll(scrollState),
+        Modifier.fillMaxSize().padding(20.dp).verticalScroll(scrollState),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -462,7 +477,11 @@ private fun EntryDetailPane(
                     onValueChange = dirty { name = it },
                     placeholder = "Name",
                     textStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 )
             }
         }
@@ -667,7 +686,15 @@ private fun FieldBox(
 ) {
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = fieldLabelColor)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(2.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             CompactTextField(
                 value = value,
                 onValueChange = onValueChange,
