@@ -138,6 +138,11 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   encrypted at rest under the vault DEK), viewable via a sidebar history icon. Packaged-installer
   icons (`.icns`/`.ico`/`.png`) are wired up too.
 
+- **Sort and filter** — a sort dropdown (Name A→Z/Z→A, Updated ↑/↓, matching
+  `Models/Entry.swift`'s `SortOption` exactly, no automatic favorite-pinning) and filter chips
+  (All/Favorites/Passwords/Cards — `.duplicates` skipped, no duplicate detection in v1 scope)
+  above the entry list.
+
 ## Next up
 
 Delete-propagation and key-rotation-on-leave have unit coverage but haven't been exercised in a
