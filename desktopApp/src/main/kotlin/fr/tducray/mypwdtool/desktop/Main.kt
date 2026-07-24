@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -16,9 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
@@ -198,36 +203,45 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
 
     Row(Modifier.fillMaxSize()) {
         Column(
-            Modifier.width(320.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.width(260.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("MyPwdTool", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("MyPwdTool", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = {
+                SmallIconButton(onClick = {
                     requestSelectionChange {
                         val draft = Entry(name = "", createdAt = Instant.now(), updatedAt = Instant.now())
                         selection = Selection(id = draft.id, isNew = true, draft = draft)
                     }
-                }) { Icon(Icons.Filled.Add, contentDescription = "Add entry") }
-                TextButton(onClick = onLock) { Text("Lock") }
+                }) { Icon(Icons.Filled.Add, contentDescription = "Add entry", modifier = Modifier.size(18.dp)) }
+                TextButton(onClick = onLock, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("Lock", fontSize = 13.sp) }
             }
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Search") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    CompactTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = "Search",
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
             if (filtered.isEmpty()) {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                     Text("No entries yet", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             } else {
@@ -298,16 +312,16 @@ private fun EntryRow(entry: Entry, isSelected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(8.dp))
             .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickableRow(onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        EntryIcon(entry.entryType)
-        Spacer(Modifier.width(10.dp))
+        EntryIcon(entry.entryType, size = 28.dp)
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 entry.name,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
@@ -407,37 +421,52 @@ private fun EntryDetailPane(
     }
 
     val scrollState = rememberScrollState()
-    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(scrollState)) {
+    Column(
+        Modifier.fillMaxHeight().widthIn(max = 480.dp).padding(20.dp).verticalScroll(scrollState),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (isNew) "New entry" else entry.name,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { save() }, enabled = name.isNotBlank() && isDirty) { Text("Save") }
+            TextButton(
+                onClick = { save() },
+                enabled = name.isNotBlank() && isDirty,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            ) { Text("Save", fontSize = 13.sp) }
             if (!isNew) {
-                IconButton(onClick = { toggleFavorite() }) {
+                SmallIconButton(onClick = { toggleFavorite() }) {
                     Icon(
                         if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                         contentDescription = "Favorite",
                         tint = if (isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
 
         SegmentedTypePicker(entryType, onChange = dirty { entryType = it })
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
 
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                EntryIcon(entryType)
-                Spacer(Modifier.width(12.dp))
-                BasicFieldBox(value = name, onValueChange = dirty { name = it }, placeholder = "Name", modifier = Modifier.weight(1f))
+                EntryIcon(entryType, size = 28.dp)
+                Spacer(Modifier.width(10.dp))
+                CompactTextField(
+                    value = name,
+                    onValueChange = dirty { name = it },
+                    placeholder = "Name",
+                    textStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
 
         if (entryType == EntryType.LOGIN) {
             SectionLabel("General")
@@ -446,23 +475,26 @@ private fun EntryDetailPane(
                     CopyIconButton(clipboard, username)
                 })
                 websites.forEachIndexed { idx, url ->
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     FieldBox("URL", url, dirty { newVal -> websites = websites.toMutableList().also { it[idx] = newVal } }, trailing = {
                         if (websites.size > 1) {
-                            IconButton(onClick = { isDirty = true; websites = websites.toMutableList().also { it.removeAt(idx) } }) {
-                                Icon(Icons.Filled.RemoveCircle, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                            SmallIconButton(onClick = { isDirty = true; websites = websites.toMutableList().also { it.removeAt(idx) } }) {
+                                Icon(Icons.Filled.RemoveCircle, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                             }
                         }
                     })
                 }
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = { isDirty = true; websites = websites + "" }) {
-                    Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.height(6.dp))
+                TextButton(
+                    onClick = { isDirty = true; websites = websites + "" },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                ) {
+                    Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add URL")
+                    Text("Add URL", fontSize = 13.sp)
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
 
             SectionLabel("Password")
             SectionCard {
@@ -470,17 +502,17 @@ private fun EntryDetailPane(
                     "Password", password, dirty { password = it },
                     isPassword = !showPassword,
                     trailing = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
+                        SmallIconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
                         }
                         CopyIconButton(clipboard, password)
-                        IconButton(onClick = { isDirty = true; password = generatePassword() }) {
-                            Icon(Icons.Filled.Casino, contentDescription = "Generate")
+                        SmallIconButton(onClick = { isDirty = true; password = generatePassword() }) {
+                            Icon(Icons.Filled.Casino, contentDescription = "Generate", modifier = Modifier.size(16.dp))
                         }
                     },
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
         }
 
         if (entryType == EntryType.CARD) {
@@ -489,50 +521,57 @@ private fun EntryDetailPane(
                 FieldBox("Number", formatCardNumber(cardNumber), dirty { cardNumber = it.filter(Char::isDigit).take(19) }, trailing = {
                     CopyIconButton(clipboard, cardNumber)
                 })
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 FieldBox("Expires", cardExpiry, dirty { cardExpiry = it })
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 FieldBox("CVV", cardCvv, dirty { cardCvv = it }, isPassword = !showCvv, trailing = {
-                    IconButton(onClick = { showCvv = !showCvv }) {
-                        Icon(if (showCvv) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
+                    SmallIconButton(onClick = { showCvv = !showCvv }) {
+                        Icon(if (showCvv) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
                     }
                 })
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 FieldBox("PIN", cardPin, dirty { cardPin = it }, isPassword = !showPin, trailing = {
-                    IconButton(onClick = { showPin = !showPin }) {
-                        Icon(if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
+                    SmallIconButton(onClick = { showPin = !showPin }) {
+                        Icon(if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
                     }
                 })
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
         }
 
         SectionLabel("Note")
         SectionCard {
-            OutlinedTextField(
+            BasicTextField(
                 value = note,
                 onValueChange = dirty { note = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
-                colors = noteFieldColors(),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White)
+                    .padding(8.dp),
             )
         }
 
         if (!isNew) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
             SectionLabel("Information")
             SectionCard {
-                Text("Created: ${entry.createdAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Updated: ${entry.updatedAt}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Created: ${entry.createdAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Updated: ${entry.updatedAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = { showDeleteConfirm = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                contentPadding = PaddingValues(vertical = 8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Delete Entry")
+                Text("Delete Entry", fontSize = 13.sp)
             }
         }
     }
@@ -553,20 +592,20 @@ private fun EntryDetailPane(
 private fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> Unit) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(9.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp),
+            .padding(3.dp),
     ) {
         listOf(EntryType.LOGIN to "Login", EntryType.CARD to "Card").forEach { (type, label) ->
             val isSelected = selected == type
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(7.dp))
                     .background(if (isSelected) Color.White else Color.Transparent)
                     .clickableRow { onChange(type) }
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
             ) {
-                Text(label, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
+                Text(label, fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
@@ -574,7 +613,7 @@ private fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> Un
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
 }
 
 @Composable
@@ -582,25 +621,40 @@ private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(16.dp),
+            .padding(10.dp),
         content = content,
     )
 }
 
+/** A minimal, chrome-free text field — no Material "outlined box" decoration, no default 56dp
+ * min-height. Matches the flat iOS/macOS field style (caption above, plain text below) far more
+ * closely than `OutlinedTextField`, whose fixed padding/min-height was the main reason the
+ * desktop UI felt so much emptier than the native apps at the same window size. */
 @Composable
-private fun BasicFieldBox(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        placeholder = { Text(placeholder) },
-        textStyle = MaterialTheme.typography.titleMedium,
-        singleLine = true,
-        shape = RoundedCornerShape(8.dp),
-        colors = fieldColors(),
-        modifier = modifier,
-    )
+private fun CompactTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    isPassword: Boolean = false,
+    textStyle: TextStyle = TextStyle.Default,
+) {
+    Box(modifier, contentAlignment = Alignment.CenterStart) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        )
+        if (value.isEmpty() && placeholder != null) {
+            Text(placeholder, style = textStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable
@@ -612,16 +666,13 @@ private fun FieldBox(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Column {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(2.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            CompactTextField(
                 value = value,
                 onValueChange = onValueChange,
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp),
-                colors = fieldColors(),
-                visualTransformation = if (isPassword) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                isPassword = isPassword,
+                textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
             trailing?.invoke(this)
@@ -629,34 +680,26 @@ private fun FieldBox(
     }
 }
 
-/** Flat, borderless — fields sit directly on the surrounding [SectionCard]'s grey background,
- * matching the iOS/macOS style (no per-field white box, just a caption above plain text). */
+/** 28dp icon buttons instead of Material's default 48dp minimum touch target — the biggest
+ * single contributor to how much taller every field row was than the native apps'. */
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedContainerColor = Color.Transparent,
-    focusedContainerColor = Color.Transparent,
-    unfocusedBorderColor = Color.Transparent,
-    focusedBorderColor = Color.Transparent,
-)
-
-/** The Note field is the one exception — it keeps a distinct white bordered box in both the
- * macOS and iOS screenshots. */
-@Composable
-private fun noteFieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedContainerColor = Color.White,
-    focusedContainerColor = Color.White,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-)
+private fun SmallIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(28.dp), content = content)
+}
 
 @Composable
 private fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String) {
     var copied by remember { mutableStateOf(false) }
-    IconButton(onClick = {
+    SmallIconButton(onClick = {
         clipboard.setText(AnnotatedString(value))
         copied = true
     }) {
-        Icon(if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy, contentDescription = "Copy", tint = if (copied) Color(0xFF34A853) else MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+            contentDescription = "Copy",
+            tint = if (copied) Color(0xFF34A853) else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
