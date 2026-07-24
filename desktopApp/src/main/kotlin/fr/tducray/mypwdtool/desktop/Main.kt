@@ -153,19 +153,38 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
     }
 }
 
-private sealed class Selection {
-    object None : Selection()
-    data class Existing(val id: UUID) : Selection()
-    data class New(val draft: Entry) : Selection()
-}
+/**
+ * A single shape for both "editing an existing entry" and "creating a new one" — deliberately
+ * NOT a sealed class with separate New/Existing branches rendered from different `when` arms.
+ * Two different call sites for [EntryDetailPane] would put it in two different Compose slot-table
+ * groups, so saving a new entry (which flips `isNew` false but keeps the same `id`, see
+ * `EntryDetailPane.save()`) would force a full dispose+recreate of that subtree — including the
+ * Save button that's still mid-click. On macOS that trips a real Compose Desktop bug
+ * (`LayoutNode should be attached to an owner`, from the accessibility bridge querying a node
+ * that's being torn down). One call site + a stable `id` across the New→Existing transition
+ * avoids the remount entirely.
+ */
+private data class Selection(val id: UUID, val isNew: Boolean, val draft: Entry? = null)
 
 @Composable
 private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var entries by remember { mutableStateOf(db.fetchAllEntries()) }
     var query by remember { mutableStateOf("") }
-    var selection by remember { mutableStateOf<Selection>(Selection.None) }
+    var selection by remember { mutableStateOf<Selection?>(null) }
+    var isCurrentEntryDirty by remember { mutableStateOf(false) }
+    var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     fun refresh() { entries = db.fetchAllEntries() }
+
+    /** Gates any navigation away from the current entry — if it has unsaved edits, defer the
+     * change behind a discard-confirm dialog instead of silently losing them. */
+    fun requestSelectionChange(change: () -> Unit) {
+        if (isCurrentEntryDirty) {
+            pendingSelectionChange = change
+        } else {
+            change()
+        }
+    }
 
     val filtered = remember(entries, query) {
         val q = query.trim().lowercase()
@@ -188,8 +207,10 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 Text("MyPwdTool", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = {
-                    val draft = Entry(name = "", createdAt = Instant.now(), updatedAt = Instant.now())
-                    selection = Selection.New(draft)
+                    requestSelectionChange {
+                        val draft = Entry(name = "", createdAt = Instant.now(), updatedAt = Instant.now())
+                        selection = Selection(id = draft.id, isNew = true, draft = draft)
+                    }
                 }) { Icon(Icons.Filled.Add, contentDescription = "Add entry") }
                 TextButton(onClick = onLock) { Text("Lock") }
             }
@@ -212,11 +233,11 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             } else {
                 LazyColumn {
                     items(filtered, key = { it.id }) { entry ->
-                        val isSelected = (selection as? Selection.Existing)?.id == entry.id
+                        val isSelected = selection?.let { !it.isNew && it.id == entry.id } == true
                         EntryRow(
                             entry = entry,
                             isSelected = isSelected,
-                            onClick = { selection = Selection.Existing(entry.id) },
+                            onClick = { requestSelectionChange { selection = Selection(id = entry.id, isNew = false) } },
                         )
                     }
                 }
@@ -224,35 +245,48 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
         }
         VerticalDivider()
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            when (val sel = selection) {
-                is Selection.None -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val sel = selection
+            val currentEntry = when {
+                sel == null -> null
+                sel.isNew -> sel.draft
+                else -> entries.firstOrNull { it.id == sel.id }
+            }
+            if (sel == null || currentEntry == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Select an entry", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                is Selection.Existing -> {
-                    val entry = entries.firstOrNull { it.id == sel.id }
-                    if (entry != null) {
-                        EntryDetailPane(
-                            key = entry.id,
-                            entry = entry,
-                            db = db,
-                            dek = dek,
-                            isNew = false,
-                            onSaved = { refresh() },
-                            onDeleted = { refresh(); selection = Selection.None },
-                        )
-                    }
-                }
-                is Selection.New -> EntryDetailPane(
-                    key = sel.draft.id,
-                    entry = sel.draft,
+            } else {
+                EntryDetailPane(
+                    key = sel.id,
+                    entry = currentEntry,
                     db = db,
                     dek = dek,
-                    isNew = true,
-                    onSaved = { saved -> refresh(); selection = Selection.Existing(saved.id) },
-                    onDeleted = { selection = Selection.None },
+                    isNew = sel.isNew,
+                    onSaved = { saved -> refresh(); selection = Selection(id = saved.id, isNew = false) },
+                    onDeleted = { refresh(); selection = null },
+                    onDirtyChanged = { isCurrentEntryDirty = it },
                 )
             }
         }
+    }
+
+    val pending = pendingSelectionChange
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = { pendingSelectionChange = null },
+            title = { Text("Discard changes?") },
+            text = { Text("This entry has unsaved changes that will be lost.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    isCurrentEntryDirty = false
+                    pendingSelectionChange = null
+                    pending()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingSelectionChange = null }) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -310,6 +344,7 @@ private fun EntryDetailPane(
     isNew: Boolean,
     onSaved: (Entry) -> Unit,
     onDeleted: () -> Unit,
+    onDirtyChanged: (Boolean) -> Unit = {},
 ) {
     val clipboard = LocalClipboardManager.current
     val vaultId = db.vaultId?.toString() ?: "unknown-vault"
@@ -333,6 +368,7 @@ private fun EntryDetailPane(
     var showPin by remember(key) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var isDirty by remember(key) { mutableStateOf(isNew) }
+    LaunchedEffect(isDirty) { onDirtyChanged(isDirty) }
 
     fun <T> dirty(set: (T) -> Unit): (T) -> Unit = { isDirty = true; set(it) }
 

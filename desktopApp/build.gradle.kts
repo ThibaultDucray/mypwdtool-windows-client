@@ -29,6 +29,11 @@ compose.desktop {
     application {
         mainClass = "fr.tducray.mypwdtool.desktop.MainKt"
 
+        // Silences JDK 21+'s native-access warning from sqlite-jdbc's native loader — the
+        // restriction it's warning about only becomes enforced (not just logged) in a future
+        // JDK; this just opts in early instead of letting it print on every run.
+        jvmArgs += "--enable-native-access=ALL-UNNAMED"
+
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "MyPwdTool"
