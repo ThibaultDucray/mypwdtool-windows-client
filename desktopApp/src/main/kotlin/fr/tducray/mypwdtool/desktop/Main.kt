@@ -51,6 +51,7 @@ import fr.tducray.mypwdtool.sync.SyncStore
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.VaultDatabase
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.nio.file.Files
 import java.nio.file.Paths
@@ -73,14 +74,12 @@ fun main() = application {
     // outright (per explicit direction, 2026-07-24) — the window's close button hides it, and
     // "Quit" in the tray menu is the only way to actually exit.
     var isWindowVisible by remember { mutableStateOf(true) }
-    var showAboutDialog by remember { mutableStateOf(false) }
 
     Tray(
         icon = appLogo,
         tooltip = "MyPwdTool",
         menu = {
             Item("Show MyPwdTool", onClick = { isWindowVisible = true })
-            Item("About MyPwdTool", onClick = { isWindowVisible = true; showAboutDialog = true })
             Separator()
             Item("Quit", onClick = ::exitApplication)
         },
@@ -93,22 +92,16 @@ fun main() = application {
     // Window in composition instead would dispose that whole subtree on hide, forcing a full
     // re-unlock on every show — confirmed live: that's exactly what "hide" looked like before
     // this fix (indistinguishable from quitting and relaunching).
+    // No MenuBar — a single-item "Help" menu just for About wasn't worth it (per explicit
+    // direction); About is now a section inside the Settings dialog (gear icon) instead.
     Window(
         onCloseRequest = { isWindowVisible = false },
         visible = isWindowVisible,
         title = "MyPwdTool",
         icon = appLogo,
     ) {
-        MenuBar {
-            Menu("Help") {
-                Item("About MyPwdTool", onClick = { showAboutDialog = true })
-            }
-        }
         MaterialTheme(colorScheme = appColorScheme) {
             AppRoot()
-            if (showAboutDialog) {
-                AboutDialog(onDismiss = { showAboutDialog = false })
-            }
         }
     }
 }
@@ -139,12 +132,30 @@ private val vaultPath: String by lazy {
 private fun AppRoot() {
     val db = remember { VaultDatabase.open(vaultPath) }
     var dek by remember { mutableStateOf<ByteArray?>(null) }
+    var unlockTime by remember { mutableStateOf<Instant?>(null) }
 
     val currentDek = dek
     if (currentDek == null) {
-        UnlockScreen(db = db, onUnlocked = { dek = it })
+        UnlockScreen(db = db, onUnlocked = { dek = it; unlockTime = Instant.now() })
     } else {
-        VaultScreen(db = db, dek = currentDek, onLock = { dek = null })
+        // "Require master password every" (Settings) — port of the auto-lock timer Swift drives
+        // via biometricExpiryHours (checkAndLockIfExpired/scheduleExpiryTimer); this client has
+        // no biometric layer to separate it from, so one setting covers it. Re-reads the setting
+        // each tick rather than capturing it once, so changing it in Settings takes effect
+        // without needing to relock/unlock first.
+        LaunchedEffect(currentDek) {
+            while (true) {
+                delay(60_000)
+                val startedAt = unlockTime ?: break
+                val elapsedMinutes = java.time.Duration.between(startedAt, Instant.now()).toMinutes()
+                if (elapsedMinutes >= getRequirePasswordInterval(db).minutes) {
+                    dek = null
+                    unlockTime = null
+                    break
+                }
+            }
+        }
+        VaultScreen(db = db, dek = currentDek, onLock = { dek = null; unlockTime = null })
     }
 }
 
@@ -296,6 +307,8 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
     var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
     var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
+    var showAdvancedSearch by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
 
     val filtered = remember(entries, query, sortOption, typeFilter, searchScope) {
         val q = query.trim().lowercase()
@@ -318,6 +331,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             ) {
                 Text("MyPwdTool", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
+                SortMenuButton(sortOption, onChange = { sortOption = it })
                 SmallIconButton(onClick = {
                     requestSelectionChange {
                         val draft = Entry(name = "", createdAt = Instant.now(), updatedAt = Instant.now())
@@ -332,13 +346,9 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                SmallIconButton(onClick = { showActivityLogDialog = true }) {
-                    Icon(Icons.Filled.History, contentDescription = "Activity log", modifier = Modifier.size(16.dp))
+                SmallIconButton(onClick = { showSettingsDialog = true }) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Settings", modifier = Modifier.size(16.dp))
                 }
-                TextButton(
-                    onClick = { securityLogger.log(SecurityEventType.VAULT_LOCKED); onLock() },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                ) { Text("Lock", fontSize = 13.sp) }
             }
             Row(
                 Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
@@ -363,11 +373,20 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                SortMenuButton(sortOption, onChange = { sortOption = it })
+                SmallIconButton(onClick = { showAdvancedSearch = !showAdvancedSearch }) {
+                    Icon(
+                        Icons.Filled.FilterList,
+                        contentDescription = "Advanced search",
+                        tint = if (showAdvancedSearch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
                 EntryTypeFilterMenuButton(typeFilter, entries = entries, onChange = { typeFilter = it })
             }
-            Spacer(Modifier.height(6.dp))
-            SearchScopeChipsRow(searchScope, onChange = { searchScope = it })
+            if (showAdvancedSearch) {
+                Spacer(Modifier.height(6.dp))
+                SearchScopeChipsRow(searchScope, onChange = { searchScope = it })
+            }
             Spacer(Modifier.height(4.dp))
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
@@ -471,6 +490,18 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
 
     if (showActivityLogDialog) {
         ActivityLogDialog(db = db, dek = dek, onDismiss = { showActivityLogDialog = false })
+    }
+
+    if (showSettingsDialog) {
+        SettingsDialog(
+            db = db,
+            dek = dek,
+            securityLogger = securityLogger,
+            onShowActivityLog = { showSettingsDialog = false; showActivityLogDialog = true },
+            onShowSync = { showSettingsDialog = false; showJoinGroupDialog = true },
+            onLockVault = { securityLogger.log(SecurityEventType.VAULT_LOCKED); showSettingsDialog = false; onLock() },
+            onDismiss = { showSettingsDialog = false },
+        )
     }
 }
 
@@ -948,7 +979,7 @@ private fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> Un
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = fieldLabelColor, modifier = Modifier.padding(bottom = 4.dp))
 }
 
@@ -1128,6 +1159,7 @@ private fun ActivityLogRow(row: fr.tducray.mypwdtool.vault.SecurityEventRow, det
 private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compose.ui.graphics.vector.ImageVector, Color> = when (type) {
     SecurityEventType.VAULT_UNLOCKED -> Icons.Filled.LockOpen to Color(0xFF34A853)
     SecurityEventType.VAULT_LOCKED -> Icons.Filled.Lock to Color(0xFF4285F4)
+    SecurityEventType.MASTER_PASSWORD_CHANGED -> Icons.Filled.Key to Color(0xFFFF9800)
     SecurityEventType.ENTRY_CREATED -> Icons.Filled.AddCircle to Color(0xFF5457E6)
     SecurityEventType.ENTRY_UPDATED -> Icons.Filled.Edit to Color(0xFF5457E6)
     SecurityEventType.ENTRY_DELETED -> Icons.Filled.Delete to Color(0xFFEA4335)

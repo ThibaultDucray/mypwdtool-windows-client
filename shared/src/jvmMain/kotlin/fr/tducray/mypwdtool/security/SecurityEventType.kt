@@ -10,6 +10,7 @@ package fr.tducray.mypwdtool.security
 enum class SecurityEventType(val rawValue: String, val displayName: String) {
     VAULT_UNLOCKED("vault_unlock", "Vault unlocked"),
     VAULT_LOCKED("vault_lock", "Vault locked"),
+    MASTER_PASSWORD_CHANGED("master_password_changed", "Master password changed"),
     ENTRY_CREATED("entry_created", "Entry created"),
     ENTRY_UPDATED("entry_updated", "Entry updated"),
     ENTRY_DELETED("entry_deleted", "Entry deleted"),
