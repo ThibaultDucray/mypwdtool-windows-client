@@ -36,6 +36,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.MenuBar
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import fr.tducray.mypwdtool.crypto.CryptoManager
@@ -66,18 +68,45 @@ import javax.crypto.AEADBadTagException
  * tile only, see [EntryIcon]).
  */
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "MyPwdTool", icon = appLogo) {
-        MaterialTheme(colorScheme = appColorScheme) {
-            AppRoot()
+    // Password managers conventionally hide to a tray/menu-bar icon on close rather than quitting
+    // outright (per explicit direction, 2026-07-24) — the window's close button hides it, and
+    // "Quit" in the tray menu is the only way to actually exit.
+    var isWindowVisible by remember { mutableStateOf(true) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+
+    Tray(
+        icon = appLogo,
+        tooltip = "MyPwdTool",
+        menu = {
+            Item("Show MyPwdTool", onClick = { isWindowVisible = true })
+            Item("About MyPwdTool", onClick = { isWindowVisible = true; showAboutDialog = true })
+            Separator()
+            Item("Quit", onClick = ::exitApplication)
+        },
+    )
+
+    if (isWindowVisible) {
+        Window(onCloseRequest = { isWindowVisible = false }, title = "MyPwdTool", icon = appLogo) {
+            MenuBar {
+                Menu("Help") {
+                    Item("About MyPwdTool", onClick = { showAboutDialog = true })
+                }
+            }
+            MaterialTheme(colorScheme = appColorScheme) {
+                AppRoot()
+                if (showAboutDialog) {
+                    AboutDialog(onDismiss = { showAboutDialog = false })
+                }
+            }
         }
     }
 }
 
-/** Same shield+padlock mark as the Swift app's `Assets.xcassets/AppIcon.appiconset` — used both
- * as the running app's window/dock/taskbar icon (replacing the default Compose/Java coffee-cup
- * icon) and on the unlock screen. Packaged-installer icons (.icns/.ico for the eventual
- * `nativeDistributions` build) aren't wired up yet — this only covers the icon while running. */
-private val appLogo: Painter by lazy {
+/** Same shield+padlock mark as the Swift app's `Assets.xcassets/AppIcon.appiconset` — used as the
+ * running app's window/dock/taskbar/tray icon and on the unlock/about screens. Packaged-installer
+ * icons live separately at `desktopApp/icons/` (.icns/.ico/.png), wired into
+ * `nativeDistributions` in `build.gradle.kts`. */
+internal val appLogo: Painter by lazy {
     val bytes = object {}.javaClass.classLoader.getResourceAsStream("mypwdtool-logo.png")!!.readBytes()
     BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }
