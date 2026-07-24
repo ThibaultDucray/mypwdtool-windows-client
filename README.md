@@ -96,15 +96,44 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
 
 - **Sync wired into the UI** — `SyncManager` starts on unlock (if a group was already joined) and
   stops on lock via `rememberCoroutineScope()`'s automatic cancellation. A sidebar cloud icon
-  opens a join-group dialog (paste a pairing code + device name → `joinGroup`). Entry save,
-  favorite toggle, and delete all enqueue the change via `enqueueUpsert`/`enqueueDelete`, matching
-  `EntryDetailViewModel.swift`'s own call sites exactly. Inbound sync changes refresh the entry
-  list automatically via a new `SyncManager.onVaultChanged` callback (the JVM equivalent of
-  Swift's `.databaseDidOpen` notification).
+  opens a join-group dialog when not yet configured, or a status dialog (peer list +
+  "Disconnect & Revoke") once it is. Entry save, favorite toggle, and delete all enqueue the
+  change via `enqueueUpsert`/`enqueueDelete`, matching `EntryDetailViewModel.swift`'s own call
+  sites exactly. Inbound sync changes refresh the entry list and the sidebar's sync-status icon
+  via `SyncManager.onVaultChanged` (the JVM equivalent of Swift's `.databaseDidOpen`
+  notification). `leaveGroup()` sends `device_leave` *and* rotates the group's SGK for the
+  remaining peers before deregistering — stronger than Swift's current `disableSync()`, which
+  only leaves without rotating (worth porting back into Swift for parity, not done yet).
+
+- **UI restyled after real macOS screenshots** — flat borderless fields on a light-grey card
+  (matching macOS's `.textFieldStyle(.plain)` + adaptive background, which got the same fix
+  applied to `FieldForm.swift` in this pass), white field backgrounds, capped field-row width
+  fixed to actually stretch with the window, dirty-state tracking gating the Save button,
+  discard-changes confirmation when navigating away from unsaved edits, and the app's real
+  shield+padlock icon as the window/dock/taskbar icon instead of the default Java one.
+
+- **Live-verified working across a real 4-device mesh** (2026-07-24): Kotlin (macOS) + Swift
+  (macOS) + Kotlin (Windows) + Swift (iOS) in one sync group — join, full-mesh peer-introduction
+  bootstrap, bidirectional entry sync, and both directions of revocation (this device revoking a
+  peer, and being revoked by a peer — the latter wipes the local vault and disconnects) all
+  confirmed working live, not just in unit tests. Getting here caught several real bugs a
+  live test needed to surface (unit tests / field-name inspection alone weren't enough):
+  - `SyncPayload.schema` was silently omitted from every outbound message — Swift's `Decodable`
+    requires the key present despite its Swift-side default value, while `kotlinx.serialization`
+    omits fields equal to their default by default. Every message was rejected with
+    `keyNotFound: schema`, acked to clear it from the relay, but never applied. Fixed with
+    `@EncodeDefault(EncodeDefault.Mode.ALWAYS)`.
+  - `device_revoke` read a Kotlin-only `target_inbox_id` field that doesn't exist on the wire —
+    Swift reuses `inbox_id`/`device_name` (the `device_hello` fields) for the revoke target. A
+    real Swift-originated revoke would never have matched, so self-revocation would never have
+    triggered. Fixed to read `payload.inboxId`.
+  - The sidebar sync-status icon (backed by a plain DB-read property, not Compose `State`) didn't
+    update on background sync events — fixed by mirroring it into real `State`, refreshed via
+    `onVaultChanged`.
 
 ## Next up
 
-Activity log and favicon fetching/display in the UI, and a real two-device end-to-end sync test
-against the live relay (only unit-level verification so far). See
-`project_windows_client_progress.md` in memory for the known simplification around
-peer-introduction relaying.
+Activity log and favicon fetching/display in the UI. Delete-propagation and key-rotation-on-leave
+have unit coverage but haven't been exercised in a live multi-device test yet — worth a quick
+follow-up. See `project_windows_client_progress.md` in memory for full details, including the
+known simplification around peer-introduction relaying.
