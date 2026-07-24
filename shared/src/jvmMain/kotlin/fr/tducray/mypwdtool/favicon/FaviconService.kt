@@ -56,8 +56,9 @@ class FaviconService(private val db: VaultDatabase) {
     }
 
     private fun fetch(domain: String): ByteArray? {
+        val url = "https://icons.duckduckgo.com/ip3/$domain.ico"
         return try {
-            val request = HttpRequest.newBuilder(URI.create("https://icons.duckduckgo.com/ip3/$domain.ico"))
+            val request = HttpRequest.newBuilder(URI.create(url))
                 .header("Accept", "image/*")
                 .GET()
                 .build()
@@ -68,9 +69,11 @@ class FaviconService(private val db: VaultDatabase) {
                 db.setFavicon(domain, body)
                 body
             } else {
+                println("[Favicon] no icon for $domain (status=${response.statusCode()}, bytes=${body?.size ?: 0}) — $url")
                 null
             }
         } catch (e: Exception) {
+            println("[Favicon] fetch failed for $domain: $e — $url")
             null
         }
     }

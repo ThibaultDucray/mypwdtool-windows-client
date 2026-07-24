@@ -53,8 +53,14 @@ fun EntryIcon(
 
     LaunchedEffect(domain, faviconService) {
         faviconBytes = null
-        if (domain != null && faviconService != null) {
-            faviconBytes = faviconService.faviconData(domain)
+        if (faviconService != null) {
+            if (domain == null) {
+                println("[Favicon] no domain to look up (entry has no website, or extractDomain() returned null)")
+            } else {
+                val result = faviconService.faviconData(domain)
+                if (result == null) println("[Favicon] falling back to gradient tile for domain=$domain")
+                faviconBytes = result
+            }
         }
     }
 
