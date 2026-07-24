@@ -82,9 +82,18 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   *initiation* stay Apple-only per v1 scope — this client only joins, but fully handles being on
   the receiving end of any protocol message. 31 tests passing across the whole build.
 
+- **UI scaffold** (`desktopApp/`, Compose Multiplatform Desktop, new Gradle module depending on
+  `:shared`) — create/unlock vault screen (master password → KDF → DEK, wrong-password detection
+  via AEAD tag failure), entry list (search/filter, favorite toggle, delete), add-entry dialog
+  (encrypts the password field via `CryptoManager` before insert). Confirmed working: builds
+  clean, launches a real window, and creates/reads a real SQLite vault at
+  `~/.mypwdtool/vault.sqlite` end-to-end — not a mock. Deliberately minimal for this first slice:
+  no card entries, no favicons, no activity log, no sync UI yet.
+
 ## Next up
 
-A UI (Compose Multiplatform Desktop is the likely choice, still JVM-based) — and wiring
-`SyncManager` lifecycle to vault lock/unlock, plus a real two-device end-to-end test against a
-live relay (only unit-level verification so far). See `project_windows_client_progress.md` in
-memory for the known simplification around peer-introduction relaying.
+Wire `SyncManager` lifecycle into the UI (start on unlock, stop on lock, a join-group screen using
+a pairing code), add card entries + activity log to the UI, favicon fetching/display, and a real
+two-device end-to-end sync test against the live relay (only unit-level verification so far). See
+`project_windows_client_progress.md` in memory for the known simplification around
+peer-introduction relaying.

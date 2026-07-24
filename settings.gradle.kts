@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "mypwdtool-windows-client"
 
 include(":shared")
+include(":desktopApp")
