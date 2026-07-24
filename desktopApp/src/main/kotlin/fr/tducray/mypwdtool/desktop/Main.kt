@@ -5,7 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -330,6 +332,9 @@ private fun EntryDetailPane(
     var showCvv by remember(key) { mutableStateOf(false) }
     var showPin by remember(key) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var isDirty by remember(key) { mutableStateOf(isNew) }
+
+    fun <T> dirty(set: (T) -> Unit): (T) -> Unit = { isDirty = true; set(it) }
 
     fun enc(plain: String, field: String): String? =
         plain.takeIf { it.isNotEmpty() }?.let { CryptoManager.encrypt(it, dek, CryptoManager.aad(vaultId, entry.id.toString(), field)) }
@@ -351,19 +356,31 @@ private fun EntryDetailPane(
             updatedAt = now,
         )
         if (isNew) db.insertEntry(toSave) else db.updateEntry(toSave)
+        isDirty = false
         onSaved(toSave)
     }
 
-    Column(Modifier.fillMaxSize().padding(24.dp)) {
+    fun toggleFavorite() {
+        val newValue = !isFavorite
+        isFavorite = newValue
+        if (!isNew) {
+            val updated = entry.copy(isFavorite = newValue, updatedAt = Instant.now())
+            db.updateEntry(updated)
+            onSaved(updated)
+        }
+    }
+
+    val scrollState = rememberScrollState()
+    Column(Modifier.fillMaxSize().padding(24.dp).verticalScroll(scrollState)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (isNew) "New entry" else entry.name,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { save() }, enabled = name.isNotBlank()) { Text("Save") }
+            TextButton(onClick = { save() }, enabled = name.isNotBlank() && isDirty) { Text("Save") }
             if (!isNew) {
-                IconButton(onClick = { isFavorite = !isFavorite }) {
+                IconButton(onClick = { toggleFavorite() }) {
                     Icon(
                         if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                         contentDescription = "Favorite",
@@ -374,14 +391,14 @@ private fun EntryDetailPane(
         }
         Spacer(Modifier.height(16.dp))
 
-        SegmentedTypePicker(entryType, onChange = { entryType = it })
+        SegmentedTypePicker(entryType, onChange = dirty { entryType = it })
         Spacer(Modifier.height(16.dp))
 
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EntryIcon(entryType)
                 Spacer(Modifier.width(12.dp))
-                BasicFieldBox(value = name, onValueChange = { name = it }, placeholder = "Name", modifier = Modifier.weight(1f))
+                BasicFieldBox(value = name, onValueChange = dirty { name = it }, placeholder = "Name", modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -389,21 +406,21 @@ private fun EntryDetailPane(
         if (entryType == EntryType.LOGIN) {
             SectionLabel("General")
             SectionCard {
-                FieldBox("Username", username, { username = it }, trailing = {
+                FieldBox("Username", username, dirty { username = it }, trailing = {
                     CopyIconButton(clipboard, username)
                 })
                 websites.forEachIndexed { idx, url ->
                     Spacer(Modifier.height(8.dp))
-                    FieldBox("URL", url, { newVal -> websites = websites.toMutableList().also { it[idx] = newVal } }, trailing = {
+                    FieldBox("URL", url, dirty { newVal -> websites = websites.toMutableList().also { it[idx] = newVal } }, trailing = {
                         if (websites.size > 1) {
-                            IconButton(onClick = { websites = websites.toMutableList().also { it.removeAt(idx) } }) {
+                            IconButton(onClick = { isDirty = true; websites = websites.toMutableList().also { it.removeAt(idx) } }) {
                                 Icon(Icons.Filled.RemoveCircle, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     })
                 }
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = { websites = websites + "" }) {
+                TextButton(onClick = { isDirty = true; websites = websites + "" }) {
                     Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Add URL")
@@ -414,14 +431,14 @@ private fun EntryDetailPane(
             SectionLabel("Password")
             SectionCard {
                 FieldBox(
-                    "Password", password, { password = it },
+                    "Password", password, dirty { password = it },
                     isPassword = !showPassword,
                     trailing = {
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
                         }
                         CopyIconButton(clipboard, password)
-                        IconButton(onClick = { password = generatePassword() }) {
+                        IconButton(onClick = { isDirty = true; password = generatePassword() }) {
                             Icon(Icons.Filled.Casino, contentDescription = "Generate")
                         }
                     },
@@ -433,19 +450,19 @@ private fun EntryDetailPane(
         if (entryType == EntryType.CARD) {
             SectionLabel("Credit Card")
             SectionCard {
-                FieldBox("Number", formatCardNumber(cardNumber), { cardNumber = it.filter(Char::isDigit).take(19) }, trailing = {
+                FieldBox("Number", formatCardNumber(cardNumber), dirty { cardNumber = it.filter(Char::isDigit).take(19) }, trailing = {
                     CopyIconButton(clipboard, cardNumber)
                 })
                 Spacer(Modifier.height(8.dp))
-                FieldBox("Expires", cardExpiry, { cardExpiry = it })
+                FieldBox("Expires", cardExpiry, dirty { cardExpiry = it })
                 Spacer(Modifier.height(8.dp))
-                FieldBox("CVV", cardCvv, { cardCvv = it }, isPassword = !showCvv, trailing = {
+                FieldBox("CVV", cardCvv, dirty { cardCvv = it }, isPassword = !showCvv, trailing = {
                     IconButton(onClick = { showCvv = !showCvv }) {
                         Icon(if (showCvv) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
                     }
                 })
                 Spacer(Modifier.height(8.dp))
-                FieldBox("PIN", cardPin, { cardPin = it }, isPassword = !showPin, trailing = {
+                FieldBox("PIN", cardPin, dirty { cardPin = it }, isPassword = !showPin, trailing = {
                     IconButton(onClick = { showPin = !showPin }) {
                         Icon(if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
                     }
@@ -458,7 +475,7 @@ private fun EntryDetailPane(
         SectionCard {
             OutlinedTextField(
                 value = note,
-                onValueChange = { note = it },
+                onValueChange = dirty { note = it },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
                 colors = noteFieldColors(),
             )
