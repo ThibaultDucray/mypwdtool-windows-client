@@ -61,12 +61,15 @@ data class SyncPayload(
     @SerialName("passkey_credential_id") val passkeyCredentialId: String? = null,
     @SerialName("passkey_user_handle") val passkeyUserHandle: String? = null,
 
+    // for device_hello AND device_revoke: `inboxId`/`deviceName` are reused to carry the
+    // revoked device's identity in the latter case — Swift's SyncPayload has no separate
+    // "target_inbox_id" field (there is no such wire field at all; a Kotlin-only field of that
+    // name here previously meant applyDeviceRevoke could never match a real Swift-originated
+    // revoke — see SyncManager.applyDeviceRevoke).
     @SerialName("inbox_id") val inboxId: String? = null,
     @SerialName("device_name") val deviceName: String? = null,
 
     @SerialName("new_sgk") val newSgk: String? = null,
-
-    @SerialName("target_inbox_id") val targetInboxId: String? = null,
 )
 
 @Serializable

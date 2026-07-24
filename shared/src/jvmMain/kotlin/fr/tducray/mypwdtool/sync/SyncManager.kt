@@ -544,7 +544,10 @@ class SyncManager(
     }
 
     private suspend fun applyDeviceRevoke(payload: SyncPayload): Boolean {
-        val targetInboxId = payload.targetInboxId ?: return true
+        // Swift's revokeDevice(peer:) reuses the device_hello fields (inbox_id/device_name) to
+        // carry the revoked device's identity for device_revoke too — there is no dedicated
+        // "target" field on the wire.
+        val targetInboxId = payload.inboxId ?: return true
         if (targetInboxId == store.inboxId) {
             performSelfRevocation()
         } else {
