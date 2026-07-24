@@ -66,8 +66,15 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
 - See `project_windows_client_progress.md` in the main project's memory for the full toolchain
   troubleshooting log.
 
+- **`VaultDatabase`** (`shared/src/jvmMain/.../vault/`) — SQLite vault layer (`sqlite-jdbc`),
+  schema ported from `Database/DatabaseManager.swift` (settings, vault, vault_kdf, vault_keys,
+  entries, password_history, security_events, favicons — no health-check/duplicate/pending-sync
+  tables, out of v1 scope). Vault setup/unlock, entries CRUD, activity log, favicon storage.
+  Verified with 7 passing integration tests including a full `CryptoManager`-backed round trip
+  (derive → wrap DEK → store → fetch → unwrap → encrypt field → store entry → decrypt field).
+
 ## Next up
 
-Not yet decided/built: the vault data layer (SQLite via JVM — `sqlite-jdbc` or similar), the sync
-engine tying `CryptoManager`+`RelayAPIClient` together (mirrors `Sync/SyncManager.swift`), and
-eventually a UI (Compose Multiplatform Desktop is the likely choice, still JVM-based).
+The sync engine tying `CryptoManager`+`RelayAPIClient`+`VaultDatabase` together (mirrors
+`Sync/SyncManager.swift`), and eventually a UI (Compose Multiplatform Desktop is the likely
+choice, still JVM-based).

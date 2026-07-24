@@ -26,6 +26,14 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
             }
         }
+        getByName("jvmMain") {
+            dependencies {
+                // Pure-JDBC driver, no native compilation step required on our part — bundles
+                // prebuilt native SQLite binaries per-platform internally and exposes a plain
+                // JDBC API, which fits the "stay as close to plain JVM APIs as possible" principle.
+                implementation("org.xerial:sqlite-jdbc:3.46.1.3")
+            }
+        }
         getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
