@@ -247,14 +247,20 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
         }
     }
 
-    val filtered = remember(entries, query) {
+    var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
+    var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
+
+    val filtered = remember(entries, query, sortOption, typeFilter) {
         val q = query.trim().lowercase()
-        val base = if (q.isEmpty()) entries else entries.filter {
-            it.name.lowercase().contains(q) ||
-                (it.username?.lowercase()?.contains(q) == true) ||
-                it.websites.any { w -> w.lowercase().contains(q) }
-        }
-        base.sortedWith(compareByDescending<Entry> { it.isFavorite }.thenBy { it.name.lowercase() })
+        val base = entries
+            .filter { typeFilter.matches(it) }
+            .filter {
+                q.isEmpty() ||
+                    it.name.lowercase().contains(q) ||
+                    (it.username?.lowercase()?.contains(q) == true) ||
+                    it.websites.any { w -> w.lowercase().contains(q) }
+            }
+        base.sortedWith(sortOption.comparator())
     }
 
     Row(Modifier.fillMaxSize()) {
@@ -289,10 +295,13 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 ) { Text("Lock", fontSize = 13.sp) }
             }
-            Box(Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Row(
                     Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color.White)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -308,7 +317,11 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Spacer(Modifier.width(4.dp))
+                SortMenuButton(sortOption, onChange = { sortOption = it })
             }
+            Spacer(Modifier.height(6.dp))
+            FilterChipsRow(typeFilter, onChange = { typeFilter = it })
             Spacer(Modifier.height(4.dp))
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
@@ -948,7 +961,7 @@ private val fieldLabelColor = Color(0xFFACACB4)
 /** 28dp icon buttons instead of Material's default 48dp minimum touch target — the biggest
  * single contributor to how much taller every field row was than the native apps'. */
 @Composable
-private fun SmallIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun SmallIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(28.dp), content = content)
 }
 
