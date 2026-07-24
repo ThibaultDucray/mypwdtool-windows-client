@@ -2,6 +2,9 @@ package fr.tducray.mypwdtool.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,7 +25,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -263,9 +269,12 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
         base.sortedWith(sortOption.comparator())
     }
 
+    var sidebarWidth by remember { mutableStateOf(260.dp) }
+    val density = LocalDensity.current
+
     Row(Modifier.fillMaxSize()) {
         Column(
-            Modifier.width(260.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.width(sidebarWidth).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -341,7 +350,22 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 }
             }
         }
-        VerticalDivider()
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(6.dp)
+                .pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.E_RESIZE_CURSOR)))
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        val newWidth = sidebarWidth + with(density) { delta.toDp() }
+                        sidebarWidth = newWidth.coerceIn(200.dp, 480.dp)
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            VerticalDivider()
+        }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val sel = selection
             val currentEntry = when {
