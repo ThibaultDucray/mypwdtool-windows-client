@@ -454,7 +454,7 @@ private fun EntryDetailPane(
         Spacer(Modifier.height(10.dp))
 
         SectionCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 EntryIcon(entryType, size = 28.dp)
                 Spacer(Modifier.width(10.dp))
                 CompactTextField(
@@ -613,7 +613,7 @@ private fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> Un
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+    Text(text, style = MaterialTheme.typography.labelMedium, color = fieldLabelColor, modifier = Modifier.padding(bottom = 4.dp))
 }
 
 @Composable
@@ -665,9 +665,9 @@ private fun FieldBox(
     isPassword: Boolean = false,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = fieldLabelColor)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CompactTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -679,6 +679,10 @@ private fun FieldBox(
         }
     }
 }
+
+/** A lighter grey than `onSurfaceVariant` — the field-label captions were too close in weight to
+ * the values themselves, making it harder to tell label from data at a glance. */
+private val fieldLabelColor = Color(0xFFACACB4)
 
 /** 28dp icon buttons instead of Material's default 48dp minimum touch target — the biggest
  * single contributor to how much taller every field row was than the native apps'. */
