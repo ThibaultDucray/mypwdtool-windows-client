@@ -237,24 +237,17 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
     }
 }
 
-/**
- * A single shape for both "editing an existing entry" and "creating a new one" — deliberately
- * NOT a sealed class with separate New/Existing branches rendered from different `when` arms.
- * Two different call sites for [EntryDetailPane] would put it in two different Compose slot-table
- * groups, so saving a new entry (which flips `isNew` false but keeps the same `id`, see
- * `EntryDetailPane.save()`) would force a full dispose+recreate of that subtree — including the
- * Save button that's still mid-click. On macOS that trips a real Compose Desktop bug
- * (`LayoutNode should be attached to an owner`, from the accessibility bridge querying a node
- * that's being torn down). One call site + a stable `id` across the New→Existing transition
- * avoids the remount entirely.
- */
-private data class Selection(val id: UUID, val isNew: Boolean, val draft: Entry? = null)
+// Entry creation moved to a modal NewEntryDialog (matching the real Swift app's sheet — see
+// that file's doc comment for why), so the selected entry is just an id now: no more New/
+// Existing split, no more of the slot-table-identity juggling that used to require here.
 
 @Composable
 private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var entries by remember { mutableStateOf(db.fetchAllEntries()) }
     var query by remember { mutableStateOf("") }
-    var selection by remember { mutableStateOf<Selection?>(null) }
+    var selection by remember { mutableStateOf<UUID?>(null) }
+    var showNewEntryDialog by remember { mutableStateOf(false) }
+    var entryPendingDelete by remember { mutableStateOf<Entry?>(null) }
     var isCurrentEntryDirty by remember { mutableStateOf(false) }
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showJoinGroupDialog by remember { mutableStateOf(false) }
@@ -332,12 +325,9 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 Text("MyPwdTool", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 SortMenuButton(sortOption, onChange = { sortOption = it })
-                SmallIconButton(onClick = {
-                    requestSelectionChange {
-                        val draft = Entry(name = "", createdAt = Instant.now(), updatedAt = Instant.now())
-                        selection = Selection(id = draft.id, isNew = true, draft = draft)
-                    }
-                }) { Icon(Icons.Filled.Add, contentDescription = "Add entry", modifier = Modifier.size(18.dp)) }
+                SmallIconButton(onClick = { showNewEntryDialog = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add entry", modifier = Modifier.size(18.dp))
+                }
                 SmallIconButton(onClick = { showJoinGroupDialog = true }) {
                     Icon(
                         if (isSyncConfigured) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
@@ -395,12 +385,13 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             } else {
                 LazyColumn {
                     items(filtered, key = { it.id }) { entry ->
-                        val isSelected = selection?.let { !it.isNew && it.id == entry.id } == true
+                        val isSelected = selection == entry.id
                         EntryRow(
                             entry = entry,
                             isSelected = isSelected,
                             faviconService = faviconService,
-                            onClick = { requestSelectionChange { selection = Selection(id = entry.id, isNew = false) } },
+                            onClick = { requestSelectionChange { selection = entry.id } },
+                            onDeleteRequested = { entryPendingDelete = entry },
                         )
                     }
                 }
@@ -423,32 +414,56 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             VerticalDivider()
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            val sel = selection
-            val currentEntry = when {
-                sel == null -> null
-                sel.isNew -> sel.draft
-                else -> entries.firstOrNull { it.id == sel.id }
-            }
-            if (sel == null || currentEntry == null) {
+            val currentEntry = selection?.let { id -> entries.firstOrNull { it.id == id } }
+            if (currentEntry == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Select an entry", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 EntryDetailPane(
-                    key = sel.id,
+                    key = currentEntry.id,
                     entry = currentEntry,
                     db = db,
                     dek = dek,
-                    isNew = sel.isNew,
                     syncManager = syncManager,
                     faviconService = faviconService,
                     securityLogger = securityLogger,
-                    onSaved = { saved -> refresh(); selection = Selection(id = saved.id, isNew = false) },
+                    onSaved = { refresh() },
                     onDeleted = { refresh(); selection = null },
                     onDirtyChanged = { isCurrentEntryDirty = it },
                 )
             }
         }
+    }
+
+    if (showNewEntryDialog) {
+        NewEntryDialog(
+            db = db,
+            dek = dek,
+            syncManager = syncManager,
+            securityLogger = securityLogger,
+            faviconService = faviconService,
+            onDismiss = { showNewEntryDialog = false },
+            onSaved = { saved -> refresh(); selection = saved.id; showNewEntryDialog = false },
+        )
+    }
+
+    entryPendingDelete?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { entryPendingDelete = null },
+            title = { Text("Delete this entry?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    db.deleteEntry(entry.id)
+                    syncManager.enqueueDelete(entry.id)
+                    securityLogger.log(SecurityEventType.ENTRY_DELETED, detail = entry.name)
+                    if (selection == entry.id) selection = null
+                    refresh()
+                    entryPendingDelete = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { entryPendingDelete = null }) { Text("Cancel") } },
+        )
     }
 
     val pending = pendingSelectionChange
@@ -643,43 +658,55 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
 }
 
 @Composable
-private fun EntryRow(entry: Entry, isSelected: Boolean, faviconService: FaviconService, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickableRow(onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun EntryRow(
+    entry: Entry,
+    isSelected: Boolean,
+    faviconService: FaviconService,
+    onClick: () -> Unit,
+    onDeleteRequested: () -> Unit,
+) {
+    // Right-click → Delete, matching Swift's .contextMenu on each row exactly (confirm-before-
+    // delete still happens one level up, in VaultScreen, same as the Swift confirmationDialog).
+    androidx.compose.foundation.ContextMenuArea(
+        items = { listOf(androidx.compose.foundation.ContextMenuItem("Delete", onDeleteRequested)) },
     ) {
-        EntryIcon(entry.entryType, size = 28.dp, domain = entry.website?.let(::extractDomain), faviconService = faviconService)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                entry.name,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-            val subtitle = entry.username ?: entry.website
-            if (!subtitle.isNullOrEmpty()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                .clickableRow(onClick)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EntryIcon(entry.entryType, size = 28.dp, domain = entry.website?.let(::extractDomain), faviconService = faviconService)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    subtitle,
-                    fontSize = 12.sp,
-                    color = if (isSelected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    entry.name,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )
+                val subtitle = entry.username ?: entry.website
+                if (!subtitle.isNullOrEmpty()) {
+                    Text(
+                        subtitle,
+                        fontSize = 12.sp,
+                        color = if (isSelected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
-        }
-        if (entry.isFavorite) {
-            Icon(
-                Icons.Filled.Star,
-                contentDescription = null,
-                tint = if (isSelected) Color.White else Color(0xFFFFC107),
-                modifier = Modifier.size(14.dp),
-            )
+            if (entry.isFavorite) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = if (isSelected) Color.White else Color(0xFFFFC107),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
         }
     }
 }
@@ -693,7 +720,6 @@ private fun EntryDetailPane(
     entry: Entry,
     db: VaultDatabase,
     dek: ByteArray,
-    isNew: Boolean,
     syncManager: SyncManager,
     faviconService: FaviconService,
     securityLogger: SecurityEventLogger,
@@ -722,7 +748,7 @@ private fun EntryDetailPane(
     var showCvv by remember(key) { mutableStateOf(false) }
     var showPin by remember(key) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var isDirty by remember(key) { mutableStateOf(isNew) }
+    var isDirty by remember(key) { mutableStateOf(false) }
     LaunchedEffect(isDirty) { onDirtyChanged(isDirty) }
 
     fun <T> dirty(set: (T) -> Unit): (T) -> Unit = { isDirty = true; set(it) }
@@ -746,9 +772,9 @@ private fun EntryDetailPane(
             isFavorite = isFavorite,
             updatedAt = now,
         )
-        if (isNew) db.insertEntry(toSave) else db.updateEntry(toSave)
+        db.updateEntry(toSave)
         syncManager.enqueueUpsert(toSave)
-        securityLogger.log(if (isNew) SecurityEventType.ENTRY_CREATED else SecurityEventType.ENTRY_UPDATED, detail = name)
+        securityLogger.log(SecurityEventType.ENTRY_UPDATED, detail = name)
         isDirty = false
         onSaved(toSave)
     }
@@ -756,13 +782,11 @@ private fun EntryDetailPane(
     fun toggleFavorite() {
         val newValue = !isFavorite
         isFavorite = newValue
-        if (!isNew) {
-            val updated = entry.copy(isFavorite = newValue, updatedAt = Instant.now())
-            db.updateEntry(updated)
-            syncManager.enqueueUpsert(updated)
-            if (newValue) securityLogger.log(SecurityEventType.ENTRY_FAVORITED, detail = entry.name)
-            onSaved(updated)
-        }
+        val updated = entry.copy(isFavorite = newValue, updatedAt = Instant.now())
+        db.updateEntry(updated)
+        syncManager.enqueueUpsert(updated)
+        if (newValue) securityLogger.log(SecurityEventType.ENTRY_FAVORITED, detail = entry.name)
+        onSaved(updated)
     }
 
     val scrollState = rememberScrollState()
@@ -771,7 +795,7 @@ private fun EntryDetailPane(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (isNew) "New entry" else entry.name,
+                entry.name,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -782,15 +806,13 @@ private fun EntryDetailPane(
                 enabled = name.isNotBlank() && isDirty,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             ) { Text("Save", fontSize = 13.sp) }
-            if (!isNew) {
-                SmallIconButton(onClick = { toggleFavorite() }) {
-                    Icon(
-                        if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = "Favorite",
-                        tint = if (isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+            SmallIconButton(onClick = { toggleFavorite() }) {
+                Icon(
+                    if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = "Favorite",
+                    tint = if (isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -916,24 +938,22 @@ private fun EntryDetailPane(
             )
         }
 
-        if (!isNew) {
-            Spacer(Modifier.height(10.dp))
-            SectionLabel("Information")
-            SectionCard {
-                Text("Created: ${entry.createdAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Updated: ${entry.updatedAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { showDeleteConfirm = true },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                contentPadding = PaddingValues(vertical = 8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Delete Entry", fontSize = 13.sp)
-            }
+        Spacer(Modifier.height(10.dp))
+        SectionLabel("Information")
+        SectionCard {
+            Text("Created: ${entry.createdAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Updated: ${entry.updatedAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = { showDeleteConfirm = true },
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            contentPadding = PaddingValues(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Delete Entry", fontSize = 13.sp)
         }
     }
 
@@ -956,7 +976,7 @@ private fun EntryDetailPane(
 }
 
 @Composable
-private fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> Unit) {
+internal fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> Unit) {
     Row(
         Modifier
             .clip(RoundedCornerShape(9.dp))
@@ -984,7 +1004,7 @@ internal fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -1000,7 +1020,7 @@ private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
  * closely than `OutlinedTextField`, whose fixed padding/min-height was the main reason the
  * desktop UI felt so much emptier than the native apps at the same window size. */
 @Composable
-private fun CompactTextField(
+internal fun CompactTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1025,7 +1045,7 @@ private fun CompactTextField(
 }
 
 @Composable
-private fun FieldBox(
+internal fun FieldBox(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -1070,7 +1090,7 @@ internal fun SmallIconButton(onClick: () -> Unit, content: @Composable () -> Uni
 }
 
 @Composable
-private fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String, onCopied: () -> Unit = {}) {
+internal fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String, onCopied: () -> Unit = {}) {
     var copied by remember { mutableStateOf(false) }
     SmallIconButton(onClick = {
         clipboard.setText(AnnotatedString(value))
@@ -1086,10 +1106,10 @@ private fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardMana
     }
 }
 
-private fun formatCardNumber(digits: String): String =
+internal fun formatCardNumber(digits: String): String =
     digits.filter(Char::isDigit).chunked(4).joinToString(" ")
 
-private fun generatePassword(length: Int = 20): String {
+internal fun generatePassword(length: Int = 20): String {
     val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*-_=+"
     val random = java.security.SecureRandom()
     return (1..length).map { chars[random.nextInt(chars.length)] }.joinToString("")
