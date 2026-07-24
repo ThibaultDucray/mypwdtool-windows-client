@@ -85,6 +85,7 @@ class SyncManager(
 
         val joinClient = RelayAPIClient(pairing.url, platform, clientVersion)
         val response = joinClient.registerDevice(deviceName)
+        println("[Sync] registered device_id=${response.deviceId} inbox_id=${response.inboxId} on ${pairing.url}")
 
         client = joinClient
         store.streamId = pairing.streamId
@@ -100,9 +101,70 @@ class SyncManager(
         startEngine()
         enableFastPoll()
         scope.launch {
+            println("[Sync] sending hello + bulk sync to initiator inbox=${pairing.inboxId}")
             sendHello(listOf(pairing.inboxId))
             bulkSyncAllEntries(listOf(pairing.inboxId))
+            println("[Sync] hello + bulk sync sent")
         }
+    }
+
+    /** "Disconnect + revoke" — unlike Swift's `disableSync()` (which only sends `device_leave`
+     * and deregisters, leaving the SGK usable by anyone who kept a copy), this also rotates the
+     * SGK for the remaining peers first, mirroring what `revokeDevice(peer:)` does when revoking
+     * *another* device. Requested explicitly (2026-07-24): a voluntary leave should burn the key
+     * the leaving device held, not just poof out of the peer list. Worth porting the same
+     * key-rotation-on-leave behavior back into Swift's `disableSync()` for parity — currently
+     * only this Kotlin client does it. */
+    suspend fun leaveGroup() {
+        val sendToken = store.sendToken
+        val sgk = store.sgk
+        val recipients = store.peers.map { it.inboxId }
+        if (sendToken != null && sgk != null && recipients.isNotEmpty()) {
+            try {
+                sendLeaveMessage(recipients, sgk, sendToken)
+            } catch (e: Exception) {
+                println("[Sync] device_leave broadcast failed: $e — leaving locally regardless")
+            }
+            try {
+                sendKeyRotationMessage(sgk, recipients, sendToken)
+            } catch (e: Exception) {
+                println("[Sync] key rotation on leave failed: $e — group keeps the old SGK")
+            }
+        }
+        if (sendToken != null) {
+            try { client.deregisterDevice(sendToken) } catch (e: Exception) { /* best-effort */ }
+        }
+        stopEngine()
+        store.clearAll()
+    }
+
+    private suspend fun sendLeaveMessage(recipients: List<String>, sgk: ByteArray, sendToken: String) {
+        val streamId = store.streamId ?: return
+        val deviceId = store.deviceId ?: return
+        val payload = SyncPayload(
+            eventId = UUID.randomUUID().toString(),
+            senderDeviceId = deviceId,
+            senderCounter = store.incrementSenderCounter(),
+            op = SyncOp.DEVICE_LEAVE.rawValue,
+            inboxId = store.inboxId,
+            deviceName = store.deviceName,
+        )
+        sendPayload(payload, recipients, sgk, streamId, deviceId, sendToken)
+    }
+
+    private suspend fun sendKeyRotationMessage(oldSgk: ByteArray, recipients: List<String>, sendToken: String) {
+        val streamId = store.streamId ?: return
+        val deviceId = store.deviceId ?: return
+        val newSgk = SyncCrypto.generateSGK()
+        val payload = SyncPayload(
+            eventId = UUID.randomUUID().toString(),
+            senderDeviceId = deviceId,
+            senderCounter = store.incrementSenderCounter(),
+            op = SyncOp.KEY_ROTATE.rawValue,
+            newSgk = Base64Url.encode(newSgk),
+        )
+        // Sealed under the OLD sgk deliberately — that's the key every remaining peer still has.
+        sendPayload(payload, recipients, oldSgk, streamId, deviceId, sendToken)
     }
 
     // MARK: - Lifecycle
@@ -239,6 +301,7 @@ class SyncManager(
             ciphertext = ciphertext,
         )
         client.sendMessage(msg, sendToken)
+        println("[Sync] sent op=${payload.op} to ${recipients.size} recipient(s): $recipients")
     }
 
     private suspend fun sendProtocolMessage(op: SyncOp, recipients: List<String>, configure: SyncPayload.() -> SyncPayload = { this }) {
@@ -285,6 +348,7 @@ class SyncManager(
     // MARK: - Poll loop
 
     private suspend fun pollLoop() {
+        println("[Sync] poll loop started (interval ${NORMAL_POLL_INTERVAL_MS}ms normal / ${FAST_POLL_INTERVAL_MS}ms fast)")
         while (currentCoroutineContext().isActive) {
             try {
                 pollOnce()
@@ -317,6 +381,7 @@ class SyncManager(
         val response = client.pollMessages(recvToken, inboxId, store.cursor, POLL_BATCH_LIMIT, 0)
 
         if (response.messages.isEmpty()) return
+        println("[Sync] poll: received ${response.messages.size} message(s)")
 
         var allApplied = true
         val toAck = mutableListOf<String>()
@@ -367,6 +432,7 @@ class SyncManager(
     // MARK: - Applying inbound payloads
 
     internal suspend fun applyPayload(payload: SyncPayload): Boolean {
+        println("[Sync] applying op=${payload.op} from sender_device_id=${payload.senderDeviceId}")
         return when (SyncOp.fromRawValue(payload.op)) {
             SyncOp.UPSERT -> applyUpsert(payload)
             SyncOp.DELETE -> applyDelete(payload)

@@ -213,7 +213,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             db = db,
             store = syncStore,
             dek = dek,
-            platform = "windows",
+            platform = "Kotlin",
             clientVersion = "1.0.0",
             scope = syncScope,
             onVaultChanged = { refresh() },
@@ -353,18 +353,101 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     }
 
     if (showJoinGroupDialog) {
-        JoinGroupDialog(
-            syncManager = syncManager,
-            scope = syncScope,
-            onDismiss = { showJoinGroupDialog = false },
+        if (syncStore.isConfigured) {
+            SyncStatusDialog(
+                syncStore = syncStore,
+                syncManager = syncManager,
+                scope = syncScope,
+                onDismiss = { showJoinGroupDialog = false },
+            )
+        } else {
+            JoinGroupDialog(
+                syncStore = syncStore,
+                syncManager = syncManager,
+                scope = syncScope,
+                onDismiss = { showJoinGroupDialog = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
+    var isLeaving by remember { mutableStateOf(false) }
+    var showConfirmLeave by remember { mutableStateOf(false) }
+    val peers = remember { syncStore.peers }
+
+    AlertDialog(
+        onDismissRequest = { if (!isLeaving) onDismiss() },
+        title = { Text("Sync") },
+        text = {
+            Column {
+                Text(
+                    "This device (\"${syncStore.deviceName ?: "unnamed"}\") is in a sync group with:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (peers.isEmpty()) {
+                    Text("No other devices yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    peers.forEach { peer ->
+                        Text("• ${peer.deviceName}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !isLeaving,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                onClick = { showConfirmLeave = true },
+            ) { Text(if (isLeaving) "Disconnecting…" else "Disconnect & Revoke") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isLeaving) { Text("Close") }
+        },
+    )
+
+    if (showConfirmLeave) {
+        AlertDialog(
+            onDismissRequest = { showConfirmLeave = false },
+            title = { Text("Disconnect from sync group?") },
+            text = {
+                Text(
+                    "This device will leave the group and rotate the shared key so it can no longer decrypt " +
+                        "future sync traffic. Your local entries are kept — only sync is affected.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        showConfirmLeave = false
+                        isLeaving = true
+                        scope.launch {
+                            try {
+                                syncManager.leaveGroup()
+                            } finally {
+                                isLeaving = false
+                                onDismiss()
+                            }
+                        }
+                    },
+                ) { Text("Disconnect & Revoke") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmLeave = false }) { Text("Cancel") }
+            },
         )
     }
 }
 
 @Composable
-private fun JoinGroupDialog(syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
+private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
     var pairingCode by remember { mutableStateOf("") }
-    var deviceName by remember { mutableStateOf(java.net.InetAddress.getLocalHost().hostName) }
+    var deviceName by remember { mutableStateOf(syncStore.lastDeviceNameDraft ?: java.net.InetAddress.getLocalHost().hostName) }
     var error by remember { mutableStateOf<String?>(null) }
     var isJoining by remember { mutableStateOf(false) }
 
@@ -389,7 +472,7 @@ private fun JoinGroupDialog(syncManager: SyncManager, scope: kotlinx.coroutines.
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = deviceName,
-                    onValueChange = { deviceName = it },
+                    onValueChange = { deviceName = it; syncStore.lastDeviceNameDraft = it },
                     label = { Text("This device's name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -405,6 +488,7 @@ private fun JoinGroupDialog(syncManager: SyncManager, scope: kotlinx.coroutines.
                 enabled = pairingCode.isNotBlank() && deviceName.isNotBlank() && !isJoining,
                 onClick = {
                     isJoining = true
+                    syncStore.lastDeviceNameDraft = deviceName
                     scope.launch {
                         try {
                             syncManager.joinGroup(pairingCode, deviceName)

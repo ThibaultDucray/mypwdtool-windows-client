@@ -24,6 +24,7 @@ class SyncStore(private val db: VaultDatabase, private val dek: ByteArray) {
         const val DEVICE_ID = "sync_device_id"
         const val INBOX_ID = "sync_inbox_id"
         const val DEVICE_NAME = "sync_device_name"
+        const val LAST_DEVICE_NAME_DRAFT = "sync_last_device_name_draft"
         const val PEERS = "sync_peers"
         const val REVOKED_INBOX_IDS = "sync_revoked_inbox_ids"
         const val CURSOR = "sync_cursor"
@@ -67,6 +68,14 @@ class SyncStore(private val db: VaultDatabase, private val dek: ByteArray) {
     var deviceName: String?
         get() = db.getSetting(DEVICE_NAME)
         set(value) { if (value != null) db.setSetting(DEVICE_NAME, value) }
+
+    /** Remembers whatever the user last typed into the join-group dialog's device-name field —
+     * separate from [deviceName], which is only set once a join actually succeeds. Not cleared
+     * by [clearAll], deliberately: leaving a group and reopening the dialog to rejoin (or join a
+     * different group) shouldn't make the user retype their own device's name. */
+    var lastDeviceNameDraft: String?
+        get() = db.getSetting(LAST_DEVICE_NAME_DRAFT)
+        set(value) { if (value != null) db.setSetting(LAST_DEVICE_NAME_DRAFT, value) }
 
     var sendToken: String?
         get() = db.getSetting(SEND_TOKEN)?.takeIf { it.isNotEmpty() }?.let { decryptSecret("sendToken", it) }
