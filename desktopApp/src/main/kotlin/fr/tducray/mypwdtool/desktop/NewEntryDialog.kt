@@ -5,13 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,8 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.rememberDialogState
 import fr.tducray.mypwdtool.crypto.CryptoManager
 import fr.tducray.mypwdtool.favicon.FaviconService
 import fr.tducray.mypwdtool.favicon.extractDomain
@@ -111,11 +114,20 @@ fun NewEntryDialog(
         onSaved(entry)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(16.dp), color = androidx.compose.ui.graphics.Color.White) {
-            Column(Modifier.widthIn(min = 480.dp, max = 560.dp)) {
+    // A real, separate OS window (not the generic multiplatform `Dialog`, which on desktop gets
+    // sized/clipped relative to the parent window's own bounds instead of having independent
+    // size — confirmed live: the bottom Cancel/Save row was getting clipped, only reachable by
+    // manually resizing the whole app window). `DialogWindow` is Compose Desktop's own API for
+    // exactly this: an independent, resizable window, centered on the parent.
+    DialogWindow(
+        onCloseRequest = onDismiss,
+        title = "New entry",
+        state = rememberDialogState(size = DpSize(560.dp, 720.dp), position = WindowPosition(Alignment.Center)),
+    ) {
+        Surface(color = androidx.compose.ui.graphics.Color.White) {
+            Column(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(20.dp),
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
                 ) {
                     SegmentedTypePicker(entryType, onChange = { entryType = it })
                     Spacer(Modifier.height(12.dp))
