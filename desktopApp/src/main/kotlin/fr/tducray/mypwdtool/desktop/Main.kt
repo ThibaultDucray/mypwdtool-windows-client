@@ -255,17 +255,13 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
 
     var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
     var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
+    var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
 
-    val filtered = remember(entries, query, sortOption, typeFilter) {
+    val filtered = remember(entries, query, sortOption, typeFilter, searchScope) {
         val q = query.trim().lowercase()
         val base = entries
             .filter { typeFilter.matches(it) }
-            .filter {
-                q.isEmpty() ||
-                    it.name.lowercase().contains(q) ||
-                    (it.username?.lowercase()?.contains(q) == true) ||
-                    it.websites.any { w -> w.lowercase().contains(q) }
-            }
+            .filter { q.isEmpty() || searchScope.matches(it, q) }
         base.sortedWith(sortOption.comparator())
     }
 
@@ -328,9 +324,10 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 }
                 Spacer(Modifier.width(4.dp))
                 SortMenuButton(sortOption, onChange = { sortOption = it })
+                EntryTypeFilterMenuButton(typeFilter, entries = entries, onChange = { typeFilter = it })
             }
             Spacer(Modifier.height(6.dp))
-            FilterChipsRow(typeFilter, onChange = { typeFilter = it })
+            SearchScopeChipsRow(searchScope, onChange = { searchScope = it })
             Spacer(Modifier.height(4.dp))
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {

@@ -13,6 +13,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -27,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,18 +57,40 @@ enum class SortOption(val displayName: String) {
 }
 
 /** Port of `Views/EntryListView.swift`'s `EntryTypeFilter` — minus `.duplicates`, which requires
- * duplicate detection (explicitly out of v1 scope, see `project_windows_client_scope.md`). */
-enum class EntryTypeFilter(val displayName: String) {
-    ALL("All"),
-    FAVORITES("Favorites"),
-    LOGINS("Passwords"),
-    CARDS("Cards");
+ * duplicate detection (explicitly out of v1 scope, see `project_windows_client_scope.md`).
+ * `LOGINS`'s label was "Passwords" in Swift; per explicit direction (2026-07-24) it's renamed to
+ * "Login" there too, reusing the exact same string as the entry-type picker's own "Login" case
+ * (localized "Connexion" in French) instead of a separate, inconsistent term. */
+enum class EntryTypeFilter(val displayName: String, val icon: ImageVector) {
+    ALL("All", Icons.Filled.GridView),
+    FAVORITES("Favorites", Icons.Filled.Star),
+    LOGINS("Login", Icons.Filled.Key),
+    CARDS("Cards", Icons.Filled.CreditCard);
 
     fun matches(entry: Entry): Boolean = when (this) {
         ALL -> true
         FAVORITES -> entry.isFavorite
         LOGINS -> entry.entryType == EntryType.LOGIN
         CARDS -> entry.entryType == EntryType.CARD
+    }
+}
+
+/** Port of `Views/EntryListView.swift`'s `SearchScope` — which entry field(s) the search text is
+ * matched against. Displayed as a row of chips below the search field (not a filter — the type
+ * filter is the separate dropdown menu, see [EntryTypeFilterMenuButton]). */
+enum class SearchScope(val displayName: String) {
+    ALL_FIELDS("All fields"),
+    NAME("Name"),
+    USERNAME("Username"),
+    URL("URL");
+
+    fun matches(entry: Entry, query: String): Boolean = when (this) {
+        ALL_FIELDS -> entry.name.lowercase().contains(query) ||
+            (entry.username?.lowercase()?.contains(query) == true) ||
+            entry.websites.any { it.lowercase().contains(query) }
+        NAME -> entry.name.lowercase().contains(query)
+        USERNAME -> entry.username?.lowercase()?.contains(query) == true
+        URL -> entry.websites.any { it.lowercase().contains(query) }
     }
 }
 
@@ -87,28 +115,55 @@ internal fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit)
     }
 }
 
+/** Port of the "Type filter menu" in `EntryListView.swift` — a dropdown (not chips) showing each
+ * filter's icon, name, and live entry count. */
 @Composable
-internal fun FilterChipsRow(current: EntryTypeFilter, onChange: (EntryTypeFilter) -> Unit) {
+internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, onChange: (EntryTypeFilter) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        SmallIconButton(onClick = { expanded = true }) {
+            Icon(
+                current.icon,
+                contentDescription = "Filter",
+                tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            EntryTypeFilter.entries.forEach { filter ->
+                val count = entries.count { filter.matches(it) }
+                DropdownMenuItem(
+                    text = { Text(if (count > 0) "${filter.displayName}  ($count)" else filter.displayName, fontSize = 13.sp) },
+                    leadingIcon = { Icon(filter.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    onClick = { onChange(filter); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SearchScopeChipsRow(current: SearchScope, onChange: (SearchScope) -> Unit) {
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
     ) {
-        EntryTypeFilter.entries.forEachIndexed { index, filter ->
-            val isSelected = filter == current
+        SearchScope.entries.forEachIndexed { index, scope ->
+            val isSelected = scope == current
             Box(
                 Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.White)
-                    .clickable { onChange(filter) }
+                    .clickable { onChange(scope) }
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
-                    filter.displayName,
+                    scope.displayName,
                     fontSize = 12.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
             }
-            if (index != EntryTypeFilter.entries.lastIndex) Spacer(Modifier.width(6.dp))
+            if (index != SearchScope.entries.lastIndex) Spacer(Modifier.width(6.dp))
         }
     }
 }
