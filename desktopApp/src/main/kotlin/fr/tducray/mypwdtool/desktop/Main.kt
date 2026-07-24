@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -828,9 +829,18 @@ private fun EntryDetailPane(
         if (entryType == EntryType.CARD) {
             SectionLabel("Credit Card")
             SectionCard {
-                FieldBox("Number", formatCardNumber(cardNumber), dirty { cardNumber = it.filter(Char::isDigit).take(19) }, trailing = {
-                    CopyIconButton(clipboard, cardNumber)
-                })
+                // Matches Swift's behavior: while focused, the raw digits are shown as typed (no
+                // reflowing space insertion mid-edit, which was jumping the cursor — the first
+                // digit of each new group of 4 kept landing at the end instead of where typed);
+                // the grouped-with-spaces display only appears once the field loses focus.
+                var cardNumberFocused by remember { mutableStateOf(false) }
+                FieldBox(
+                    "Number",
+                    if (cardNumberFocused) cardNumber else formatCardNumber(cardNumber),
+                    dirty { cardNumber = it.filter(Char::isDigit).take(19) },
+                    onFocusChanged = { cardNumberFocused = it.isFocused },
+                    trailing = { CopyIconButton(clipboard, cardNumber) },
+                )
                 Spacer(Modifier.height(6.dp))
                 FieldBox("Expires", cardExpiry, dirty { cardExpiry = it })
                 Spacer(Modifier.height(6.dp))
@@ -979,6 +989,7 @@ private fun FieldBox(
     value: String,
     onValueChange: (String) -> Unit,
     isPassword: Boolean = false,
+    onFocusChanged: ((androidx.compose.ui.focus.FocusState) -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -997,7 +1008,9 @@ private fun FieldBox(
                 onValueChange = onValueChange,
                 isPassword = isPassword,
                 textStyle = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).let {
+                    if (onFocusChanged != null) it.onFocusChanged(onFocusChanged) else it
+                },
             )
             trailing?.invoke(this)
         }
