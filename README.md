@@ -131,9 +131,15 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
     update on background sync events — fixed by mirroring it into real `State`, refreshed via
     `onVaultChanged`.
 
+- **Favicons and activity log** — `FaviconService` (DuckDuckGo icon service + memory/DB cache)
+  replaces the gradient fallback tile with a real favicon when one loads; `SecurityEventLogger`
+  records unlock/lock, entry create/update/delete/favorite, password reveal/copy, and sync join/
+  leave/revoke/key-rotation events to a local, per-device activity log (entry-name details
+  encrypted at rest under the vault DEK), viewable via a sidebar history icon. Packaged-installer
+  icons (`.icns`/`.ico`/`.png`) are wired up too.
+
 ## Next up
 
-Activity log and favicon fetching/display in the UI. Delete-propagation and key-rotation-on-leave
-have unit coverage but haven't been exercised in a live multi-device test yet — worth a quick
-follow-up. See `project_windows_client_progress.md` in memory for full details, including the
-known simplification around peer-introduction relaying.
+Delete-propagation and key-rotation-on-leave have unit coverage but haven't been exercised in a
+live multi-device test yet — worth a quick follow-up. See `project_windows_client_progress.md` in
+memory for full details, including the known simplification around peer-introduction relaying.
