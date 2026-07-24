@@ -566,12 +566,18 @@ class SyncManager(
 
     private suspend fun performSelfRevocation() {
         db.deleteAllEntries()
-        onVaultChanged()
         val sendToken = store.sendToken
         if (sendToken != null) {
             try { client.deregisterDevice(sendToken) } catch (e: Exception) { /* best-effort */ }
         }
         stopEngine()
         store.clearAll()
+        // Fired after clearAll(), not before — onVaultChanged is also what the UI uses to
+        // refresh its mirrored "is sync configured" flag (see desktopApp's isSyncConfigured);
+        // firing it while the store was still fully configured (only entries had been wiped so
+        // far) left that flag stuck stale until some unrelated recomposition happened to catch up
+        // — confirmed live: the sidebar cloud icon and its dialog kept showing the pre-revoke
+        // configured state (stale device name, stale peer list) until the dialog was closed.
+        onVaultChanged()
     }
 }
