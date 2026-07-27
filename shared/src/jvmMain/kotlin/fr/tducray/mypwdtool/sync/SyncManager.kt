@@ -263,6 +263,11 @@ class SyncManager(
             eventId = UUID.randomUUID().toString(),
             senderDeviceId = deviceId,
             senderDeviceName = store.deviceName,
+            // Authoritative identity for last-seen matching (added 2026-07-27) — see
+            // touchPeerLastSeen: unlike senderDeviceId (relay-assigned, observed live to drift
+            // out of sync with a peer's stored copy), inboxId is the same identifier that
+            // already, correctly, routes every message, so it can't drift.
+            inboxId = store.inboxId,
             senderCounter = store.incrementSenderCounter(),
             op = item.op.rawValue,
             entryId = item.entryId.toString(),
@@ -340,7 +345,9 @@ class SyncManager(
     }
 
     private suspend fun sendHeartbeat(recipients: List<String>) {
-        sendProtocolMessage(SyncOp.HEARTBEAT, recipients)
+        sendProtocolMessage(SyncOp.HEARTBEAT, recipients) {
+            copy(inboxId = store.inboxId)
+        }
     }
 
     /** Announces `announcedInboxId`/`announcedDeviceName` (a peer) to `recipients`. */
@@ -393,7 +400,7 @@ class SyncManager(
         for (msg in response.messages) {
             if (store.hasApplied(msg.messageId)) {
                 toAck.add(msg.messageId)
-                touchPeerLastSeen(msg.senderDeviceId)
+                touchPeerLastSeen(msg.senderDeviceId, senderInboxId = null, senderDeviceName = null)
                 continue
             }
             val plaintext = try {
@@ -411,9 +418,18 @@ class SyncManager(
                 toAck.add(msg.messageId)
                 continue
             }
+            // Allow-list, not a deny-list: inboxId only reliably means "the sender's own inbox"
+            // for heartbeat/upsert/delete (the three ops it's populated for in
+            // buildOutboundPayload/sendHeartbeat). device_revoke repurposes it as the TARGET
+            // being revoked; device_hello can be a *relayed* introduction naming a third peer,
+            // not whoever actually relayed the message — trusting it there would credit the
+            // wrong peer's last-seen.
+            val senderOp = SyncOp.fromRawValue(payload.op)
+            val senderInboxId = if (senderOp == SyncOp.HEARTBEAT || senderOp == SyncOp.UPSERT || senderOp == SyncOp.DELETE) payload.inboxId else null
+
             if (store.hasApplied(payload.eventId)) {
                 toAck.add(msg.messageId)
-                touchPeerLastSeen(msg.senderDeviceId)
+                touchPeerLastSeen(msg.senderDeviceId, senderInboxId, payload.senderDeviceName)
                 continue
             }
 
@@ -421,7 +437,7 @@ class SyncManager(
             if (applied) {
                 store.markApplied(payload.eventId)
                 store.markApplied(msg.messageId)
-                touchPeerLastSeen(msg.senderDeviceId)
+                touchPeerLastSeen(msg.senderDeviceId, senderInboxId, payload.senderDeviceName)
                 toAck.add(msg.messageId)
             } else {
                 allApplied = false
@@ -437,11 +453,21 @@ class SyncManager(
      * not just freshly-applied ones. A dedupe-skipped message still proves the sender is alive
      * and reachable right now; skipping the update there let a peer show a stale "last seen"
      * timestamp days in the past even while its redelivered messages were being ACKed
-     * successfully in the present (matches the same fix in Swift's SyncManager.swift). */
-    private fun touchPeerLastSeen(relayDeviceId: String) {
-        val peer = store.peers.firstOrNull { it.relayDeviceId == relayDeviceId }
+     * successfully in the present (matches the same fix in Swift's SyncManager.swift).
+     *
+     * `senderInboxId` is the authoritative match — it's the same identifier that already,
+     * correctly, routes every message, so unlike `relayDeviceId` it can't drift. `relayDeviceId`,
+     * then `senderDeviceName`, are fallbacks only for messages that predate `inboxId` being
+     * carried on heartbeat/upsert/delete — matching by name risks a false match if two peers
+     * share a display name, which `inboxId` can't, since it's relay-assigned and unique. */
+    private fun touchPeerLastSeen(relayDeviceId: String, senderInboxId: String?, senderDeviceName: String?) {
+        var peer = senderInboxId?.let { id -> store.peers.firstOrNull { it.inboxId == id } }
+        if (peer == null) peer = store.peers.firstOrNull { it.relayDeviceId == relayDeviceId }
+        if (peer == null && senderDeviceName != null) {
+            peer = store.peers.firstOrNull { it.deviceName == senderDeviceName }
+        }
         if (peer == null) {
-            println("[Sync] last-seen update skipped: no peer matched senderDeviceId=$relayDeviceId — known peers: ${store.peers.map { it.deviceName to it.relayDeviceId }}")
+            println("[Sync] last-seen update skipped: no peer matched senderDeviceId=$relayDeviceId senderInboxId=$senderInboxId senderDeviceName=$senderDeviceName — known peers: ${store.peers.map { Triple(it.deviceName, it.inboxId, it.relayDeviceId) }}")
             return
         }
         store.upsertPeer(peer.copy(lastSeenAt = Instant.now().toString(), relayDeviceId = relayDeviceId))

@@ -61,11 +61,19 @@ data class SyncPayload(
     @SerialName("passkey_credential_id") val passkeyCredentialId: String? = null,
     @SerialName("passkey_user_handle") val passkeyUserHandle: String? = null,
 
-    // for device_hello AND device_revoke: `inboxId`/`deviceName` are reused to carry the
-    // revoked device's identity in the latter case — Swift's SyncPayload has no separate
-    // "target_inbox_id" field (there is no such wire field at all; a Kotlin-only field of that
-    // name here previously meant applyDeviceRevoke could never match a real Swift-originated
-    // revoke — see SyncManager.applyDeviceRevoke).
+    // Sender's own inbox ID — set on device_hello, device_leave, heartbeat, upsert, and delete
+    // (added 2026-07-27 to the latter three: senderDeviceId, the relay-assigned identifier
+    // previously used to match a message to a known peer for "last seen" tracking, was observed
+    // live to silently drift out of sync with what a peer actually sends, permanently blocking
+    // that peer's last-seen from ever advancing again — inboxId is authoritative and never
+    // drifts, since it's the same identifier that already, correctly, routes every message).
+    // EXCEPTION: on device_revoke this instead carries the TARGET's inbox (the device being
+    // revoked) — Swift's SyncPayload has no separate "target_inbox_id" field (there is no such
+    // wire field at all; a Kotlin-only field of that name here previously meant
+    // applyDeviceRevoke could never match a real Swift-originated revoke — see
+    // SyncManager.applyDeviceRevoke). On a *relayed* device_hello introduction
+    // (sendPeerIntroduction), it names the third peer being introduced, not whoever actually
+    // relayed the message — see the allow-list in pollOnce/touchPeerLastSeen.
     @SerialName("inbox_id") val inboxId: String? = null,
     @SerialName("device_name") val deviceName: String? = null,
 
