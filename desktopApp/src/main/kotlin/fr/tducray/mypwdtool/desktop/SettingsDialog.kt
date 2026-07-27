@@ -30,7 +30,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -126,7 +125,7 @@ fun SettingsDialog(
                         Text("MyPwdTool", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     Spacer(Modifier.height(10.dp))
-                    AboutRow("Version", "beta 0.9.1")
+                    AboutRow("Version", "beta 1.0.0")
                     AboutRow("Encryption", "AES-256-GCM (DEK + KEK)")
                     AboutRow("Key derivation", "PBKDF2-SHA256 · 400k iter.")
                     AboutRow("Associated data", "vault - entry - field")
