@@ -439,7 +439,11 @@ class SyncManager(
      * timestamp days in the past even while its redelivered messages were being ACKed
      * successfully in the present (matches the same fix in Swift's SyncManager.swift). */
     private fun touchPeerLastSeen(relayDeviceId: String) {
-        val peer = store.peers.firstOrNull { it.relayDeviceId == relayDeviceId } ?: return
+        val peer = store.peers.firstOrNull { it.relayDeviceId == relayDeviceId }
+        if (peer == null) {
+            println("[Sync] last-seen update skipped: no peer matched senderDeviceId=$relayDeviceId — known peers: ${store.peers.map { it.deviceName to it.relayDeviceId }}")
+            return
+        }
         store.upsertPeer(peer.copy(lastSeenAt = Instant.now().toString(), relayDeviceId = relayDeviceId))
     }
 
