@@ -393,6 +393,7 @@ class SyncManager(
         for (msg in response.messages) {
             if (store.hasApplied(msg.messageId)) {
                 toAck.add(msg.messageId)
+                touchPeerLastSeen(msg.senderDeviceId)
                 continue
             }
             val plaintext = try {
@@ -412,6 +413,7 @@ class SyncManager(
             }
             if (store.hasApplied(payload.eventId)) {
                 toAck.add(msg.messageId)
+                touchPeerLastSeen(msg.senderDeviceId)
                 continue
             }
 
@@ -430,6 +432,12 @@ class SyncManager(
         if (allApplied && response.nextCursor.isNotEmpty()) store.cursor = response.nextCursor
     }
 
+    /** Called on *every* ACKed message, including the two dedupe-and-skip paths above (a
+     * message already marked applied, e.g. a redelivery after a prior ACK attempt failed) —
+     * not just freshly-applied ones. A dedupe-skipped message still proves the sender is alive
+     * and reachable right now; skipping the update there let a peer show a stale "last seen"
+     * timestamp days in the past even while its redelivered messages were being ACKed
+     * successfully in the present (matches the same fix in Swift's SyncManager.swift). */
     private fun touchPeerLastSeen(relayDeviceId: String) {
         val peer = store.peers.firstOrNull { it.relayDeviceId == relayDeviceId } ?: return
         store.upsertPeer(peer.copy(lastSeenAt = Instant.now().toString(), relayDeviceId = relayDeviceId))
