@@ -14,6 +14,8 @@ enum class SecurityEventType(val rawValue: String, val displayName: String) {
     ENTRY_CREATED("entry_created", "Entry created"),
     ENTRY_UPDATED("entry_updated", "Entry updated"),
     ENTRY_DELETED("entry_deleted", "Entry deleted"),
+    ENTRY_TRASHED("entry_trashed", "Entry moved to Bin"),
+    ENTRY_RESTORED("entry_restored", "Entry restored from Bin"),
     ENTRY_FAVORITED("entry_favorited", "Entry favorited"),
     PASSWORD_REVEALED("password_revealed", "Password revealed"),
     PASSWORD_COPIED("password_copied", "Password copied"),

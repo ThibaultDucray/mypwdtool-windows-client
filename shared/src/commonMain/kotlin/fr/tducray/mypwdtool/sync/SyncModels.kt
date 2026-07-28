@@ -57,6 +57,12 @@ data class SyncPayload(
     @SerialName("totp_secret") val totpSecret: String? = null,
     @SerialName("entry_type") val entryType: String? = null,
     @SerialName("is_favorite") val isFavorite: Boolean? = null,
+    // Bin state — non-nil means the entry is in the Bin as of this timestamp (ISO8601), nil
+    // means active/restored. Syncs like any other field via upsert, so all devices agree on Bin
+    // membership; permanent removal still goes through the existing .delete op (either the user
+    // emptying the Bin, or the 30-day auto-purge — see BinPurger). Matches Swift's
+    // SyncPayload.deletedAt exactly.
+    @SerialName("deleted_at") val deletedAt: String? = null,
     @SerialName("passkey_rp_id") val passkeyRpId: String? = null,
     @SerialName("passkey_credential_id") val passkeyCredentialId: String? = null,
     @SerialName("passkey_user_handle") val passkeyUserHandle: String? = null,

@@ -41,6 +41,11 @@ data class Entry(
     var isFavorite: Boolean = false,
     var createdAt: Instant = Instant.now(),
     var updatedAt: Instant = Instant.now(),
+    /** Soft-delete marker — non-nil means "in the Bin" (see EntryTypeFilter.BIN). Syncs like any
+     * other field via upsert, so all devices agree on Bin membership; actual row removal only
+     * happens via the existing permanent-delete path, either the user emptying the Bin or the
+     * 30-day auto-purge (see BinPurger). Matches Swift's Entry.deletedAt exactly. */
+    var deletedAt: Instant? = null,
 ) {
     /** First non-empty URL — mirrors the Swift model's `website` computed property. */
     val website: String?

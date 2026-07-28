@@ -286,6 +286,7 @@ class SyncManager(
             totpSecret = entry?.let { dec("totpSecret", it.encryptedTOTPSecret) },
             entryType = entry?.entryType?.rawValue,
             isFavorite = entry?.isFavorite,
+            deletedAt = entry?.deletedAt?.let { VaultDatabase.formatInstant(it) },
             passkeyRpId = entry?.passkeyRelyingPartyId,
             passkeyCredentialId = entry?.let { dec("passkeyCredentialId", it.encryptedPasskeyCredentialId) },
             passkeyUserHandle = entry?.let { dec("passkeyUserHandle", it.encryptedPasskeyUserHandle) },
@@ -521,6 +522,10 @@ class SyncManager(
                 encryptedPasskeyUserHandle = enc("passkeyUserHandle", payload.passkeyUserHandle) ?: existing.encryptedPasskeyUserHandle,
                 entryType = payload.entryType?.let { EntryType.fromRawValue(it) } ?: existing.entryType,
                 isFavorite = payload.isFavorite ?: existing.isFavorite,
+                // Direct replacement, not a fallback-to-existing like the fields above: a
+                // restore needs to explicitly clear this to null, which `?: existing.deletedAt`
+                // could never do (nil-coalescing can't distinguish "absent" from "restored").
+                deletedAt = payload.deletedAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() },
                 updatedAt = updatedAt,
             )
             db.updateEntry(updated)
@@ -546,6 +551,7 @@ class SyncManager(
                 isFavorite = payload.isFavorite ?: false,
                 createdAt = payload.createdAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() } ?: updatedAt,
                 updatedAt = updatedAt,
+                deletedAt = payload.deletedAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() },
             )
             db.insertEntry(entry)
             onVaultChanged()

@@ -93,7 +93,8 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
                 passkey_rp_id                   TEXT,
                 encrypted_passkey_credential_id TEXT,
                 encrypted_passkey_user_handle   TEXT,
-                encrypted_card_pin              TEXT
+                encrypted_card_pin              TEXT,
+                deleted_at                      TEXT
             );""",
             """CREATE TABLE IF NOT EXISTS password_history (
                 id                 TEXT PRIMARY KEY,
@@ -270,8 +271,8 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
              entry_type, created_at, updated_at, websites, encrypted_previous_password,
              encrypted_totp_secret, is_favorite,
              passkey_rp_id, encrypted_passkey_credential_id, encrypted_passkey_user_handle,
-             encrypted_card_pin)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
+             encrypted_card_pin, deleted_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);
         """.trimIndent()
         connection.prepareStatement(sql).use { ps ->
             bindEntry(ps, entry)
@@ -290,7 +291,7 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
                 encrypted_totp_secret = ?, is_favorite = ?,
                 passkey_rp_id = ?, encrypted_passkey_credential_id = ?,
                 encrypted_passkey_user_handle = ?,
-                encrypted_card_pin = ?
+                encrypted_card_pin = ?, deleted_at = ?
             WHERE id = ?;
         """.trimIndent()
         connection.prepareStatement(sql).use { ps ->
@@ -313,7 +314,8 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
             ps.setStringOrNull(17, entry.encryptedPasskeyCredentialId)
             ps.setStringOrNull(18, entry.encryptedPasskeyUserHandle)
             ps.setStringOrNull(19, entry.encryptedCardPin)
-            ps.setString(20, entry.id.toString())
+            ps.setStringOrNull(20, entry.deletedAt?.let(::formatInstant))
+            ps.setString(21, entry.id.toString())
             ps.executeUpdate()
         }
     }
@@ -436,6 +438,7 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
         ps.setStringOrNull(18, entry.encryptedPasskeyCredentialId)
         ps.setStringOrNull(19, entry.encryptedPasskeyUserHandle)
         ps.setStringOrNull(20, entry.encryptedCardPin)
+        ps.setStringOrNull(21, entry.deletedAt?.let(::formatInstant))
     }
 
     private fun rowToEntry(rs: ResultSet): Entry {
@@ -462,6 +465,7 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
             isFavorite = rs.getInt("is_favorite") != 0,
             createdAt = parseInstant(rs.getString("created_at")),
             updatedAt = parseInstant(rs.getString("updated_at")),
+            deletedAt = rs.getString("deleted_at")?.let(::parseInstant),
         )
     }
 

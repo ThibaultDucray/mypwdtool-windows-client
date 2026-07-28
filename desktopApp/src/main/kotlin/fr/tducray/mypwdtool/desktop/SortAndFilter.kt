@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Key
@@ -69,14 +70,19 @@ enum class EntryTypeFilter(val displayName: String, val icon: ImageVector) {
     FAVORITES("Favorites", Icons.Filled.Star),
     LOGINS("Login", Icons.Filled.Key),
     CARDS("Cards", Icons.Filled.CreditCard),
-    TOTP("2FA", Icons.Filled.LockClock);
+    TOTP("2FA", Icons.Filled.LockClock),
+    BIN("Bin", Icons.Filled.Delete);
 
+    /** Every case except BIN is expected to be evaluated against an already-Bin-excluded list
+     * (see VaultScreen's displayedEntries) — BIN is the one place a soft-deleted entry is ever
+     * shown. Matches Swift's EntryTypeFilter.matches exactly. */
     fun matches(entry: Entry): Boolean = when (this) {
         ALL -> true
         FAVORITES -> entry.isFavorite
         LOGINS -> entry.entryType == EntryType.LOGIN
         CARDS -> entry.entryType == EntryType.CARD
         TOTP -> !entry.encryptedTOTPSecret.isNullOrBlank()
+        BIN -> entry.deletedAt != null
     }
 }
 
@@ -135,8 +141,13 @@ internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<E
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            val activeEntries = entries.filter { it.deletedAt == null }
             EntryTypeFilter.entries.forEach { filter ->
-                val count = entries.count { filter.matches(it) }
+                val count = if (filter == EntryTypeFilter.BIN) {
+                    entries.count { it.deletedAt != null }
+                } else {
+                    activeEntries.count { filter.matches(it) }
+                }
                 DropdownMenuItem(
                     text = { Text(if (count > 0) "${filter.displayName}  ($count)" else filter.displayName, fontSize = 13.sp) },
                     leadingIcon = { Icon(filter.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },

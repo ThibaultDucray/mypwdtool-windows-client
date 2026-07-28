@@ -263,7 +263,6 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var selection by remember { mutableStateOf<UUID?>(null) }
     var showNewEntryDialog by remember { mutableStateOf(false) }
-    var entryPendingDelete by remember { mutableStateOf<Entry?>(null) }
     var isCurrentEntryDirty by remember { mutableStateOf(false) }
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showJoinGroupDialog by remember { mutableStateOf(false) }
@@ -302,6 +301,24 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     }
     DisposableEffect(syncManager) { onDispose { syncManager.stopEngine() } }
     LaunchedEffect(dek) { securityLogger.log(SecurityEventType.VAULT_UNLOCKED) }
+    // Once per unlock session — the desktop-app equivalent of Swift's "on every app
+    // foreground" hook (see BinPurger.kt doc comment).
+    LaunchedEffect(dek) {
+        fr.tducray.mypwdtool.vault.BinPurger.purgeExpiredEntries(db, syncManager, securityLogger)
+        refresh()
+    }
+
+    /** Moves the entry to the Bin (soft delete) — reversible via Bin's Restore, purged 30 days
+     * later (see BinPurger). No confirmation dialog: matches Swift's row context-menu delete,
+     * which also acts immediately now that this is reversible. */
+    fun trashEntry(entry: Entry) {
+        val updated = entry.copy(deletedAt = java.time.Instant.now(), updatedAt = java.time.Instant.now())
+        db.updateEntry(updated)
+        syncManager.enqueueUpsert(updated)
+        securityLogger.log(SecurityEventType.ENTRY_TRASHED, detail = entry.name)
+        if (selection == entry.id) selection = null
+        refresh()
+    }
 
     /** Gates any navigation away from the current entry — if it has unsaved edits, defer the
      * change behind a discard-confirm dialog instead of silently losing them. */
@@ -322,6 +339,9 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     val filtered = remember(entries, query, sortOption, typeFilter, searchScope) {
         val q = query.trim().lowercase()
         val base = entries
+            // Every filter except BIN operates only on active (non-Bin) entries — a
+            // soft-deleted entry should never surface under All/Favorites/Login/Cards/2FA.
+            .filter { typeFilter == EntryTypeFilter.BIN || it.deletedAt == null }
             .filter { typeFilter.matches(it) }
             .filter { q.isEmpty() || searchScope.matches(it, q) }
         base.sortedWith(sortOption.comparator())
@@ -407,7 +427,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                             isSelected = isSelected,
                             faviconService = faviconService,
                             onClick = { requestSelectionChange { selection = entry.id } },
-                            onDeleteRequested = { entryPendingDelete = entry },
+                            onDeleteRequested = { trashEntry(entry) },
                         )
                     }
                 }
@@ -461,24 +481,6 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             faviconService = faviconService,
             onDismiss = { showNewEntryDialog = false },
             onSaved = { saved -> refresh(); selection = saved.id; showNewEntryDialog = false },
-        )
-    }
-
-    entryPendingDelete?.let { entry ->
-        AlertDialog(
-            onDismissRequest = { entryPendingDelete = null },
-            title = { Text("Delete this entry?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    db.deleteEntry(entry.id)
-                    syncManager.enqueueDelete(entry.id)
-                    securityLogger.log(SecurityEventType.ENTRY_DELETED, detail = entry.name)
-                    if (selection == entry.id) selection = null
-                    refresh()
-                    entryPendingDelete = null
-                }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { entryPendingDelete = null }) { Text("Cancel") } },
         )
     }
 
@@ -813,10 +815,60 @@ private fun EntryDetailPane(
         onSaved(updated)
     }
 
+    /** Moves the entry to the Bin (soft delete) — reversible via `restoreEntry`, purged 30 days
+     * later (see BinPurger). No confirmation: matches the row context-menu delete, which also
+     * acts immediately now that this is reversible — only "Delete Permanently" below still
+     * confirms, since that one's genuinely irreversible. */
+    fun trashEntry() {
+        val updated = entry.copy(deletedAt = Instant.now(), updatedAt = Instant.now())
+        db.updateEntry(updated)
+        syncManager.enqueueUpsert(updated)
+        securityLogger.log(SecurityEventType.ENTRY_TRASHED, detail = entry.name)
+        onDeleted()
+    }
+
+    /** Clears the Bin marker — stays on the same detail view (unlike trashEntry/
+     * permanentlyDeleteEntry, which both navigate away), matching Swift's restoreEntry(). */
+    fun restoreEntry() {
+        val updated = entry.copy(deletedAt = null, updatedAt = Instant.now())
+        db.updateEntry(updated)
+        syncManager.enqueueUpsert(updated)
+        securityLogger.log(SecurityEventType.ENTRY_RESTORED, detail = entry.name)
+        onSaved(updated)
+    }
+
+    /** The real, irreversible removal — either the user emptying an entry out of the Bin, or
+     * the 30-day auto-purge (BinPurger, which operates directly against the DB). */
+    fun permanentlyDeleteEntry() {
+        db.deleteEntry(entry.id)
+        syncManager.enqueueDelete(entry.id)
+        securityLogger.log(SecurityEventType.ENTRY_DELETED, detail = entry.name)
+        onDeleted()
+    }
+
     val scrollState = rememberScrollState()
     Column(
         Modifier.fillMaxSize().padding(20.dp).verticalScroll(scrollState),
     ) {
+        if (entry.deletedAt != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFEA4335).copy(alpha = 0.08f))
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "In Bin — deleted ${entry.deletedAt}. Permanently removed after 30 days.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 entry.name,
@@ -980,30 +1032,53 @@ private fun EntryDetailPane(
             Text("Updated: ${entry.updatedAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = { showDeleteConfirm = true },
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Delete Entry", fontSize = 13.sp)
+        if (entry.deletedAt != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { restoreEntry() },
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Restore", fontSize = 13.sp)
+                }
+                OutlinedButton(
+                    onClick = { showDeleteConfirm = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Delete Permanently", fontSize = 13.sp)
+                }
+            }
+        } else {
+            // Reversible now (the Bin), so no confirmation needed here — the irreversible
+            // action is "Delete Permanently" above, from within the Bin.
+            OutlinedButton(
+                onClick = { trashEntry() },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Delete Entry", fontSize = 13.sp)
+            }
         }
     }
 
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete this entry?") },
+            title = { Text("Permanently delete this entry?") },
             confirmButton = {
                 TextButton(onClick = {
-                    db.deleteEntry(entry.id)
-                    syncManager.enqueueDelete(entry.id)
-                    securityLogger.log(SecurityEventType.ENTRY_DELETED, detail = entry.name)
                     showDeleteConfirm = false
-                    onDeleted()
-                }) { Text("Delete") }
+                    permanentlyDeleteEntry()
+                }) { Text("Delete Permanently") }
             },
             dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
         )
@@ -1225,6 +1300,8 @@ private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compo
     SecurityEventType.ENTRY_CREATED -> Icons.Filled.AddCircle to Color(0xFF5457E6)
     SecurityEventType.ENTRY_UPDATED -> Icons.Filled.Edit to Color(0xFF5457E6)
     SecurityEventType.ENTRY_DELETED -> Icons.Filled.Delete to Color(0xFFEA4335)
+    SecurityEventType.ENTRY_TRASHED -> Icons.Filled.Delete to Color(0xFFEA4335)
+    SecurityEventType.ENTRY_RESTORED -> Icons.Filled.RestoreFromTrash to Color(0xFF34A853)
     SecurityEventType.ENTRY_FAVORITED -> Icons.Filled.Star to Color(0xFFFFC107)
     SecurityEventType.PASSWORD_REVEALED -> Icons.Filled.Visibility to Color(0xFF9C27B0)
     SecurityEventType.PASSWORD_COPIED -> Icons.Filled.ContentCopy to Color(0xFF9C27B0)
