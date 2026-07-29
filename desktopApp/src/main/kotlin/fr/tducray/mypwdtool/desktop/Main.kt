@@ -343,7 +343,7 @@ private fun VaultScreen(
         }
     }
     LaunchedEffect(syncManager) {
-        onSessionChanged(fr.tducray.mypwdtool.nativehost.UnlockedSession(dek, syncManager, securityLogger))
+        onSessionChanged(fr.tducray.mypwdtool.nativehost.UnlockedSession(dek, syncManager, securityLogger, onVaultChanged = { refresh() }))
     }
     LaunchedEffect(dek) { securityLogger.log(SecurityEventType.VAULT_UNLOCKED) }
     // Once per unlock session — the desktop-app equivalent of Swift's "on every app

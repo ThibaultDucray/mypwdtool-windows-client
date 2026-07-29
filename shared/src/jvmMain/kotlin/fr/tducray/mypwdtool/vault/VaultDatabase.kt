@@ -23,6 +23,20 @@ data class KDFParams(val salt: ByteArray, val iterations: Int, val algorithm: St
  */
 class VaultDatabase private constructor(private val connection: Connection) : AutoCloseable {
 
+    // A single sqlite-jdbc Connection has no built-in guarantee of being safe for concurrent use
+    // from multiple threads at once — and this one genuinely is used concurrently: the Compose UI
+    // thread, SyncManager's coroutine dispatcher, and (since the Chrome-extension IPC work)
+    // NativeHostSocketServer's per-client background threads all call into this class. Without
+    // this lock, two overlapping read-modify-write sequences (e.g. a UI-driven save() racing an
+    // extension-driven password update on the same entry) can interleave: one thread's write can
+    // silently be built from a stale snapshot fetched before the other thread's write landed,
+    // clobbering it. Observed live (2026-07-29): an entry updated via the Chrome extension
+    // permanently stopped syncing afterward, including later normal-UI edits to the same entry —
+    // consistent with exactly this kind of corruption, not a sync-protocol bug. `synchronized` is
+    // reentrant on the JVM, so nested calls on the same thread (e.g. saveV1Keys/rewrapDEK calling
+    // withTransaction, or insertEntry/upsertEntry calling upsertEntryInternal) don't deadlock.
+    private val lock = Any()
+
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -124,51 +138,52 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
 
     // MARK: - Settings
 
-    fun getSetting(key: String): String? {
+    fun getSetting(key: String): String? = synchronized(lock) {
         connection.prepareStatement("SELECT value FROM settings WHERE key = ?;").use { ps ->
             ps.setString(1, key)
-            ps.executeQuery().use { rs -> if (rs.next()) return rs.getString(1) }
+            ps.executeQuery().use { rs -> if (rs.next()) return@synchronized rs.getString(1) }
         }
-        return null
+        null
     }
 
-    fun setSetting(key: String, value: String) {
+    fun setSetting(key: String, value: String): Unit = synchronized(lock) {
         connection.prepareStatement("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?);").use { ps ->
             ps.setString(1, key)
             ps.setString(2, value)
             ps.executeUpdate()
         }
+        Unit
     }
 
     // MARK: - Vault / KDF / keys
 
     val vaultId: UUID?
-        get() {
+        get() = synchronized(lock) {
             connection.createStatement().use { stmt ->
                 stmt.executeQuery("SELECT vault_id FROM vault LIMIT 1;").use { rs ->
-                    if (rs.next()) return UUID.fromString(rs.getString(1))
+                    if (rs.next()) return@synchronized UUID.fromString(rs.getString(1))
                 }
             }
-            return null
+            null
         }
 
     val isV1Schema: Boolean get() = vaultId != null
 
     val hasWrappedDEK: Boolean
-        get() {
+        get() = synchronized(lock) {
             connection.createStatement().use { stmt ->
                 stmt.executeQuery("SELECT COUNT(*) FROM vault_keys;").use { rs ->
-                    if (rs.next()) return rs.getInt(1) > 0
+                    if (rs.next()) return@synchronized rs.getInt(1) > 0
                 }
             }
-            return false
+            false
         }
 
-    fun getKDFParams(): KDFParams? {
+    fun getKDFParams(): KDFParams? = synchronized(lock) {
         connection.createStatement().use { stmt ->
             stmt.executeQuery("SELECT kdf_salt, kdf_iterations, kdf_algorithm FROM vault_kdf LIMIT 1;").use { rs ->
                 if (rs.next()) {
-                    return KDFParams(
+                    return@synchronized KDFParams(
                         salt = rs.getBytes(1),
                         iterations = rs.getInt(2),
                         algorithm = rs.getString(3) ?: "PBKDF2_SHA256",
@@ -176,20 +191,20 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
                 }
             }
         }
-        return null
+        null
     }
 
-    fun getWrappedDEK(): ByteArray? {
+    fun getWrappedDEK(): ByteArray? = synchronized(lock) {
         connection.createStatement().use { stmt ->
             stmt.executeQuery("SELECT wrapped_dek FROM vault_keys LIMIT 1;").use { rs ->
-                if (rs.next()) return rs.getBytes(1)
+                if (rs.next()) return@synchronized rs.getBytes(1)
             }
         }
-        return null
+        null
     }
 
     /** Creates the vault row and stores KDF params + wrapped DEK (first v1 setup). */
-    fun saveV1Keys(vaultId: UUID, kdfSalt: ByteArray, kdfIterations: Int, wrappedDek: ByteArray) {
+    fun saveV1Keys(vaultId: UUID, kdfSalt: ByteArray, kdfIterations: Int, wrappedDek: ByteArray) = synchronized(lock) {
         val now = formatInstant(Instant.now())
         withTransaction {
             connection.prepareStatement(
@@ -220,7 +235,7 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
     }
 
     /** Rewraps the DEK under a new KEK (master password change). */
-    fun rewrapDEK(vaultId: UUID, newKdfSalt: ByteArray, newIterations: Int, newWrappedDek: ByteArray) {
+    fun rewrapDEK(vaultId: UUID, newKdfSalt: ByteArray, newIterations: Int, newWrappedDek: ByteArray) = synchronized(lock) {
         val now = formatInstant(Instant.now())
         withTransaction {
             connection.prepareStatement(
@@ -262,7 +277,7 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
 
     fun upsertEntry(entry: Entry) = upsertEntryInternal(entry, replace = true)
 
-    private fun upsertEntryInternal(entry: Entry, replace: Boolean) {
+    private fun upsertEntryInternal(entry: Entry, replace: Boolean): Unit = synchronized(lock) {
         val verb = if (replace) "INSERT OR REPLACE" else "INSERT"
         val sql = """
             $verb INTO entries
@@ -278,9 +293,10 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
             bindEntry(ps, entry)
             ps.executeUpdate()
         }
+        Unit
     }
 
-    fun updateEntry(entry: Entry) {
+    fun updateEntry(entry: Entry) = synchronized(lock) {
         val sql = """
             UPDATE entries SET
                 name = ?, username = ?, website = ?,
@@ -318,35 +334,38 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
             ps.setString(21, entry.id.toString())
             ps.executeUpdate()
         }
+        Unit
     }
 
-    fun deleteEntry(id: UUID) {
+    fun deleteEntry(id: UUID): Unit = synchronized(lock) {
         connection.prepareStatement("DELETE FROM entries WHERE id = ?;").use { ps ->
             ps.setString(1, id.toString())
             ps.executeUpdate()
         }
+        Unit
     }
 
-    fun deleteAllEntries() {
+    fun deleteAllEntries(): Unit = synchronized(lock) {
         connection.createStatement().use { it.executeUpdate("DELETE FROM entries;") }
+        Unit
     }
 
-    fun fetchEntry(id: UUID): Entry? {
+    fun fetchEntry(id: UUID): Entry? = synchronized(lock) {
         connection.prepareStatement("SELECT * FROM entries WHERE id = ?;").use { ps ->
             ps.setString(1, id.toString())
-            ps.executeQuery().use { rs -> if (rs.next()) return rowToEntry(rs) }
+            ps.executeQuery().use { rs -> if (rs.next()) return@synchronized rowToEntry(rs) }
         }
-        return null
+        null
     }
 
-    fun fetchAllEntries(): List<Entry> {
+    fun fetchAllEntries(): List<Entry> = synchronized(lock) {
         val result = mutableListOf<Entry>()
         connection.createStatement().use { stmt ->
             stmt.executeQuery("SELECT * FROM entries ORDER BY updated_at DESC;").use { rs ->
                 while (rs.next()) result.add(rowToEntry(rs))
             }
         }
-        return result
+        result
     }
 
     // MARK: - Security events (activity log)
@@ -358,7 +377,7 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
         deviceName: String? = null,
         detail: String? = null,
         encryptedDetail: String? = null,
-    ) {
+    ): Unit = synchronized(lock) {
         connection.prepareStatement(
             "INSERT INTO security_events (id, event_type, occurred_at, device_name, detail, encrypted_detail) VALUES (?,?,?,?,?,?);"
         ).use { ps ->
@@ -370,9 +389,10 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
             ps.setStringOrNull(6, encryptedDetail)
             ps.executeUpdate()
         }
+        Unit
     }
 
-    fun fetchSecurityEvents(limit: Int = 200): List<SecurityEventRow> {
+    fun fetchSecurityEvents(limit: Int = 200): List<SecurityEventRow> = synchronized(lock) {
         val result = mutableListOf<SecurityEventRow>()
         connection.prepareStatement("SELECT * FROM security_events ORDER BY occurred_at DESC LIMIT ?;").use { ps ->
             ps.setInt(1, limit)
@@ -391,20 +411,20 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
                 }
             }
         }
-        return result
+        result
     }
 
     // MARK: - Favicons
 
-    fun getFavicon(domain: String): ByteArray? {
+    fun getFavicon(domain: String): ByteArray? = synchronized(lock) {
         connection.prepareStatement("SELECT data FROM favicons WHERE domain = ?;").use { ps ->
             ps.setString(1, domain)
-            ps.executeQuery().use { rs -> if (rs.next()) return rs.getBytes(1) }
+            ps.executeQuery().use { rs -> if (rs.next()) return@synchronized rs.getBytes(1) }
         }
-        return null
+        null
     }
 
-    fun setFavicon(domain: String, data: ByteArray, fetchedAt: Instant = Instant.now()) {
+    fun setFavicon(domain: String, data: ByteArray, fetchedAt: Instant = Instant.now()): Unit = synchronized(lock) {
         connection.prepareStatement(
             "INSERT OR REPLACE INTO favicons (domain, data, fetched_at) VALUES (?,?,?);"
         ).use { ps ->
@@ -413,6 +433,7 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
             ps.setString(3, formatInstant(fetchedAt))
             ps.executeUpdate()
         }
+        Unit
     }
 
     // MARK: - Row <-> Entry mapping

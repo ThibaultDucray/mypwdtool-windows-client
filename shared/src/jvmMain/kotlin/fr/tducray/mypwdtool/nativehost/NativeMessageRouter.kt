@@ -15,6 +15,15 @@ class UnlockedSession(
     val dek: ByteArray,
     val syncManager: SyncManager,
     val securityLogger: SecurityEventLogger,
+    /** Called after a write that changed the vault (currently just savePassword) — this router
+     * writes to the DB directly, bypassing whatever mechanism the Compose UI normally uses to
+     * learn an entry changed (its own Save button, or SyncManager's onVaultChanged callback for
+     * inbound sync messages), so nothing would otherwise tell the already-open window to
+     * refresh. Observed live (2026-07-29): a password updated via the Chrome extension only
+     * showed up in the running app after a full quit/restart — same shape of problem as Swift's
+     * NativeMessageRouter posting `.databaseDidOpen` after handleSavePassword, for the same
+     * reason. */
+    val onVaultChanged: () -> Unit,
 )
 
 /**
@@ -132,6 +141,7 @@ class NativeMessageRouter(
                     db.updateEntry(updated)
                     session.securityLogger.log(SecurityEventType.ENTRY_UPDATED, detail = updated.name)
                     session.syncManager.enqueueUpsert(updated)
+                    session.onVaultChanged()
                     return mapOf("success" to true)
                 }
             }
@@ -146,6 +156,7 @@ class NativeMessageRouter(
             db.insertEntry(entry)
             session.securityLogger.log(SecurityEventType.ENTRY_CREATED, detail = entry.name)
             session.syncManager.enqueueUpsert(entry)
+            session.onVaultChanged()
             return mapOf("success" to true)
         } catch (e: Exception) {
             return mapOf("error" to "write_failed")
