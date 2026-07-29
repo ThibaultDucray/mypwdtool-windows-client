@@ -818,6 +818,35 @@ private fun EntryDetailPane(
     var isDirty by remember(key) { mutableStateOf(false) }
     LaunchedEffect(isDirty) { onDirtyChanged(isDirty) }
 
+    // Reloads the form fields whenever this exact entry changes underneath us — a sync message
+    // applying an inbound update, or the Chrome extension writing a new password directly to the
+    // DB, both refresh VaultScreen's `entries` list (see onVaultChanged), which flows a fresh
+    // `entry` (newer `updatedAt`) into this same still-open pane. Without this, the pane kept
+    // showing stale decrypted values until the user navigated away and back, which force-disposed
+    // and recreated it — observed live (2026-07-29). Skipped while the user has unsaved local
+    // edits, so an incoming external change never silently clobbers in-progress typing.
+    var loadedUpdatedAt by remember(key) { mutableStateOf(entry.updatedAt) }
+    LaunchedEffect(entry.updatedAt) {
+        if (entry.updatedAt != loadedUpdatedAt && !isDirty) {
+            entryType = entry.entryType
+            name = entry.name
+            username = entry.username ?: ""
+            websites = entry.websites.ifEmpty { listOf("") }
+            password = dec(entry.encryptedPassword, "password")
+            note = dec(entry.encryptedNote, "note")
+            cardNumber = dec(entry.encryptedCardNumber, "cardNumber")
+            cardExpiry = dec(entry.encryptedCardExpiry, "cardExpiry")
+            cardCvv = dec(entry.encryptedCardCVV, "cardCvv")
+            cardPin = dec(entry.encryptedCardPin, "cardPin")
+            totpSecret = dec(entry.encryptedTOTPSecret, "totpSecret")
+            passkeyRelyingPartyId = entry.passkeyRelyingPartyId ?: ""
+            passkeyCredentialId = dec(entry.encryptedPasskeyCredentialId, "passkeyCredentialId")
+            passkeyUserHandle = dec(entry.encryptedPasskeyUserHandle, "passkeyUserHandle")
+            isFavorite = entry.isFavorite
+            loadedUpdatedAt = entry.updatedAt
+        }
+    }
+
     fun <T> dirty(set: (T) -> Unit): (T) -> Unit = { isDirty = true; set(it) }
 
     fun enc(plain: String, field: String): String? =
@@ -892,29 +921,14 @@ private fun EntryDetailPane(
     }
 
     val scrollState = rememberScrollState()
-    Column(
-        Modifier.fillMaxSize().padding(20.dp).verticalScroll(scrollState),
-    ) {
-        if (entry.deletedAt != null) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFEA4335).copy(alpha = 0.08f))
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "In Bin — deleted ${entry.deletedAt}. Permanently removed after 30 days.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize()) {
+        // Sticky header — name/Save/favorite — deliberately outside the scrollable area below
+        // (see Save's own comment for why: it used to live inside the scroll and could scroll
+        // out of view entirely on a tall entry, observed live 2026-07-29).
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 entry.name,
                 style = MaterialTheme.typography.titleMedium,
@@ -936,7 +950,29 @@ private fun EntryDetailPane(
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        HorizontalDivider()
+        Column(
+            Modifier.weight(1f).padding(horizontal = 20.dp).verticalScroll(scrollState).padding(vertical = 16.dp),
+        ) {
+        if (entry.deletedAt != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFEA4335).copy(alpha = 0.08f))
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "In Bin — deleted ${entry.deletedAt}. Permanently removed after 30 days.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
 
         SegmentedTypePicker(entryType, onChange = dirty { entryType = it })
         Spacer(Modifier.height(10.dp))
@@ -1113,6 +1149,7 @@ private fun EntryDetailPane(
                 Text("Delete Entry", fontSize = 13.sp)
             }
         }
+        }
     }
 
     if (showDeleteConfirm) {
@@ -1247,6 +1284,12 @@ internal fun SmallIconButton(onClick: () -> Unit, content: @Composable () -> Uni
 @Composable
 internal fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String, onCopied: () -> Unit = {}) {
     var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1500)
+            copied = false
+        }
+    }
     SmallIconButton(onClick = {
         clipboard.setText(AnnotatedString(value))
         copied = true

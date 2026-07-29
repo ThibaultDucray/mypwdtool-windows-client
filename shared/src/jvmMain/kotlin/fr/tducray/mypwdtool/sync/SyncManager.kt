@@ -202,28 +202,49 @@ class SyncManager(
     // MARK: - Outbox
 
     fun enqueueUpsert(entry: Entry) {
+        println("[Sync] enqueueUpsert entry=${entry.id} name=${entry.name} updatedAt=${entry.updatedAt}")
         outbox.enqueue(SyncOutbox.Item(SyncOp.UPSERT, entry.id, VaultDatabase.formatInstant(entry.updatedAt), entry))
         kickDrain()
     }
 
     fun enqueueDelete(entryId: UUID, updatedAt: Instant = Instant.now()) {
+        println("[Sync] enqueueDelete entry=$entryId")
         outbox.enqueue(SyncOutbox.Item(SyncOp.DELETE, entryId, VaultDatabase.formatInstant(updatedAt), null))
         kickDrain()
     }
 
+    // enqueueUpsert (and therefore kickDrain) can now be called from the Chrome-extension
+    // socket server's background threads, not just the Compose UI thread/sync coroutines — this
+    // lock keeps the cancel-then-reassign of kickDrainJob atomic against that, so two
+    // near-simultaneous callers can't race and silently drop the scheduled drain (same class of
+    // bug as VaultDatabase's — see its own lock's doc comment for the live-observed symptom this
+    // general pattern causes).
+    private val kickDrainLock = Any()
+
     private fun kickDrain() {
-        kickDrainJob?.cancel()
-        kickDrainJob = scope.launch {
-            delay(100)
-            sendOutboxItems()
+        synchronized(kickDrainLock) {
+            kickDrainJob?.cancel()
+            kickDrainJob = scope.launch {
+                delay(100)
+                sendOutboxItems()
+            }
         }
     }
 
     private suspend fun sendOutboxItems() {
-        val sendToken = store.sendToken ?: return
-        if (store.sgk == null) return
+        val sendToken = store.sendToken ?: run {
+            println("[Sync] sendOutboxItems: no sendToken, skipping drain (items stay queued)")
+            return
+        }
+        if (store.sgk == null) {
+            println("[Sync] sendOutboxItems: no sgk, skipping drain (items stay queued)")
+            return
+        }
         val recipients = store.peers.filterNot { it.isSuspended }.map { it.inboxId }
-        if (recipients.isEmpty()) return
+        if (recipients.isEmpty()) {
+            println("[Sync] sendOutboxItems: no non-suspended peers, skipping drain (items stay queued)")
+            return
+        }
         sendItems(outbox.drain(), recipients, sendToken)
     }
 
@@ -248,6 +269,12 @@ class SyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Previously silent — a permanently-failing item (e.g. a decrypt failure on a
+                // corrupted field) would re-enqueue here forever with zero diagnostic output,
+                // which is exactly what made a real live bug (2026-07-29: an entry updated via
+                // the Chrome extension stopped syncing, with "no sync log in IntelliJ, no
+                // message on the relay") impossible to diagnose after the fact.
+                println("[Sync] send failed for entry=${item.entryId} op=${item.op}, re-enqueuing: $e")
                 outbox.enqueue(item)
             }
         }
@@ -257,7 +284,14 @@ class SyncManager(
         val vaultId = db.vaultId?.toString() ?: "unknown-vault"
         val entry = item.entry
         fun dec(fieldName: String, blob: String?): String? =
-            blob?.let { CryptoManager.decrypt(it, dek, CryptoManager.aad(vaultId, item.entryId.toString(), fieldName)) }
+            blob?.let {
+                try {
+                    CryptoManager.decrypt(it, dek, CryptoManager.aad(vaultId, item.entryId.toString(), fieldName))
+                } catch (e: Exception) {
+                    println("[Sync] decrypt failed for entry=${item.entryId} field=$fieldName: $e")
+                    throw e
+                }
+            }
 
         return SyncPayload(
             eventId = UUID.randomUUID().toString(),
