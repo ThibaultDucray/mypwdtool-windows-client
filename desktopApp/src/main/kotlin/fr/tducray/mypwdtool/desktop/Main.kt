@@ -141,6 +141,33 @@ private fun AppRoot() {
     var dek by remember { mutableStateOf<ByteArray?>(null) }
     var unlockTime by remember { mutableStateOf<Instant?>(null) }
 
+    // Chrome-extension IPC — runs app-wide, independent of lock state (matches Swift's
+    // ChromeHostSocketListener.shared.start(), called unconditionally in app init). The router
+    // reads `chromeHostSession.value` fresh on every request rather than being reconstructed per
+    // unlock, so it stays a single long-lived instance while VaultScreen supplies/clears the
+    // session as the user unlocks/locks.
+    var chromeHostSession by remember { mutableStateOf<fr.tducray.mypwdtool.nativehost.UnlockedSession?>(null) }
+    var showPairingDialog by remember { mutableStateOf(false) }
+    val chromeHostServer = remember {
+        val router = fr.tducray.mypwdtool.nativehost.NativeMessageRouter(db) { chromeHostSession }
+        fr.tducray.mypwdtool.nativehost.NativeHostSocketServer(
+            db = db,
+            router = router,
+            onPairingRequired = { showPairingDialog = true },
+        ).also { it.start() }
+    }
+    if (showPairingDialog) {
+        AlertDialog(
+            onDismissRequest = { showPairingDialog = false },
+            title = { Text("Allow Chrome extension to connect?") },
+            text = { Text("A Chrome extension on this computer is requesting access to MyPwdTool. Only approve this if you just installed or used the My Pwd Tool Chrome extension yourself.") },
+            confirmButton = {
+                TextButton(onClick = { chromeHostServer.approvePairing(); showPairingDialog = false }) { Text("Allow") }
+            },
+            dismissButton = { TextButton(onClick = { showPairingDialog = false }) { Text("Deny") } },
+        )
+    }
+
     val currentDek = dek
     if (currentDek == null) {
         UnlockScreen(db = db, onUnlocked = { dek = it; unlockTime = Instant.now() })
@@ -162,7 +189,12 @@ private fun AppRoot() {
                 }
             }
         }
-        VaultScreen(db = db, dek = currentDek, onLock = { dek = null; unlockTime = null })
+        VaultScreen(
+            db = db,
+            dek = currentDek,
+            onLock = { dek = null; unlockTime = null },
+            onSessionChanged = { chromeHostSession = it },
+        )
     }
 }
 
@@ -258,7 +290,12 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
 // Existing split, no more of the slot-table-identity juggling that used to require here.
 
 @Composable
-private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
+private fun VaultScreen(
+    db: VaultDatabase,
+    dek: ByteArray,
+    onLock: () -> Unit,
+    onSessionChanged: (fr.tducray.mypwdtool.nativehost.UnlockedSession?) -> Unit = {},
+) {
     var entries by remember { mutableStateOf(db.fetchAllEntries()) }
     var query by remember { mutableStateOf("") }
     var selection by remember { mutableStateOf<UUID?>(null) }
@@ -299,7 +336,15 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             securityLogger = securityLogger,
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
-    DisposableEffect(syncManager) { onDispose { syncManager.stopEngine() } }
+    DisposableEffect(syncManager) {
+        onDispose {
+            syncManager.stopEngine()
+            onSessionChanged(null)
+        }
+    }
+    LaunchedEffect(syncManager) {
+        onSessionChanged(fr.tducray.mypwdtool.nativehost.UnlockedSession(dek, syncManager, securityLogger))
+    }
     LaunchedEffect(dek) { securityLogger.log(SecurityEventType.VAULT_UNLOCKED) }
     // Once per unlock session — the desktop-app equivalent of Swift's "on every app
     // foreground" hook (see BinPurger.kt doc comment).

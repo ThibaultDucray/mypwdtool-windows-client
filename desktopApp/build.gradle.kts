@@ -25,6 +25,23 @@ dependencies {
     implementation(compose.materialIconsExtended)
 }
 
+// Bundles the :chromeHost native-messaging host's runnable distribution (its own launcher
+// script + jars, produced by the `application` plugin's installDist) as a plain resource inside
+// this app's own jar — NativeHostInstaller.kt extracts it to disk and points the Windows
+// registry's NativeMessagingHosts key at the extracted chromeHost.bat on first launch. Kept as a
+// bundled resource rather than a separate installer-bundled artifact for now, since Compose
+// Desktop's jpackage-based nativeDistributions packaging has no built-in hook for shipping a
+// second, unrelated executable alongside the main app — see project_roadmap.md memory's
+// 2026-07-29 Windows Chrome extension scoping note.
+val bundleChromeHost by tasks.registering(Copy::class) {
+    dependsOn(":chromeHost:installDist")
+    from(project(":chromeHost").layout.buildDirectory.dir("install/chromeHost"))
+    into(layout.buildDirectory.dir("resources/main/chromehost-dist"))
+}
+tasks.named("processResources") {
+    dependsOn(bundleChromeHost)
+}
+
 compose.desktop {
     application {
         mainClass = "fr.tducray.mypwdtool.desktop.MainKt"

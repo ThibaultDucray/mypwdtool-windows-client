@@ -26,10 +26,12 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -114,6 +116,43 @@ fun SettingsDialog(
                     SettingsRow(icon = Icons.Filled.History, label = "Activity Log", onClick = onShowActivityLog)
                     SettingsDivider()
                     SettingsRow(icon = Icons.Filled.CloudQueue, label = "Sync", onClick = onShowSync)
+                }
+
+                Spacer(Modifier.height(16.dp))
+                SectionLabel("Chrome Extension (Windows)")
+                SettingsCard {
+                    var extensionId by remember { mutableStateOf(db.getSetting("chrome_extension_id") ?: "") }
+                    var status by remember { mutableStateOf<String?>(null) }
+                    Text(
+                        "Load the extension unpacked from chrome://extensions (Developer mode), copy its ID, paste it here, then Register.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = extensionId,
+                        onValueChange = { extensionId = it; status = null },
+                        label = { Text("Extension ID", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                db.setSetting("chrome_extension_id", extensionId)
+                                status = NativeHostInstaller.install(extensionId).fold(
+                                    onSuccess = { "Registered." },
+                                    onFailure = { "Failed: ${it.message}" },
+                                )
+                            },
+                            enabled = extensionId.isNotBlank(),
+                        ) { Text("Register", fontSize = 13.sp) }
+                        status?.let {
+                            Spacer(Modifier.width(8.dp))
+                            Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(16.dp))
