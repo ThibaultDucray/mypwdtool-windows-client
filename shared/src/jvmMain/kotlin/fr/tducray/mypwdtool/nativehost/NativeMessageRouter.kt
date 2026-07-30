@@ -127,14 +127,25 @@ class NativeMessageRouter(
 
         fun enc(field: String, plain: String, entryId: UUID) =
             CryptoManager.encrypt(plain, session.dek, CryptoManager.aad(vaultId, entryId.toString(), field))
+        fun dec(field: String, blob: String, entryId: UUID) =
+            CryptoManager.decrypt(blob, session.dek, CryptoManager.aad(vaultId, entryId.toString(), field))
 
         try {
             if (kind == "update") {
                 val entryId = entryIdString?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                 val existing = entryId?.let { id -> db.fetchAllEntries().firstOrNull { it.id == id } }
                 if (existing != null) {
+                    // AES-GCM's AAD is bound to the field name ("password" vs
+                    // "previousPassword") — moving old ciphertext into the previousPassword
+                    // slot as-is (as this used to do) leaves it permanently undecryptable under
+                    // its new field's AAD, which silently poisons every future sync attempt for
+                    // this entry (buildOutboundPayload tries to decrypt every field on every
+                    // send). Must decrypt under the OLD field name, then re-encrypt under the
+                    // NEW one. Observed live (2026-07-29): an entry updated this way stopped
+                    // syncing forever, with a decrypt failure logged for exactly this field.
+                    val oldPassword = existing.encryptedPassword?.let { dec("password", it, existing.id) }
                     val updated = existing.copy(
-                        encryptedPreviousPassword = existing.encryptedPassword,
+                        encryptedPreviousPassword = oldPassword?.let { enc("previousPassword", it, existing.id) },
                         encryptedPassword = enc("password", password, existing.id),
                         updatedAt = Instant.now(),
                     )
