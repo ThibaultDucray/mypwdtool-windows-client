@@ -37,7 +37,7 @@ dependencies {
 // Desktop's jpackage-based nativeDistributions packaging has no built-in hook for shipping a
 // second, unrelated executable alongside the main app — see project_roadmap.md memory's
 // 2026-07-29 Windows Chrome extension scoping note.
-val bundleChromeHost by tasks.registering(Copy::class) {
+val bundleChromeHost = tasks.register<Copy>("bundleChromeHost") {
     dependsOn(":chromeHost:installDist")
     from(project(":chromeHost").layout.buildDirectory.dir("install/chromeHost"))
     into(layout.buildDirectory.dir("resources/main/chromehost-dist"))

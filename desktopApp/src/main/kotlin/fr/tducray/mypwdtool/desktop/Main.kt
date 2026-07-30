@@ -984,7 +984,23 @@ private fun EntryDetailPane(
                 .getOrNull()?.let { h.changedAt to it }
         }
     }
-    LaunchedEffect(key) { loadPasswordHistory() }
+    // One-time cleanup for a legacy encryptedPreviousPassword left over from before the
+    // handleSavePassword AAD-mismatch fix (2026-07-30) — this client's UI never surfaced that
+    // field, but an entry synced in from a not-yet-updated device could still carry a stale
+    // value. Migrate it into Password History (matching Swift's own equivalent cleanup) instead
+    // of leaving it to linger forever, then clear it.
+    LaunchedEffect(key) {
+        val legacy = entry.encryptedPreviousPassword
+        if (legacy != null) {
+            val decrypted = runCatching { CryptoManager.decrypt(legacy, dek, CryptoManager.aad(vaultId, entry.id.toString(), "previousPassword")) }.getOrNull()
+            if (!decrypted.isNullOrEmpty()) {
+                val reEncrypted = CryptoManager.encrypt(decrypted, dek, CryptoManager.aad(vaultId, entry.id.toString(), "password"))
+                db.insertPasswordHistory(PasswordHistoryEntry(entryId = entry.id, encryptedPassword = reEncrypted))
+            }
+            db.updateEntry(entry.copy(encryptedPreviousPassword = null))
+        }
+        loadPasswordHistory()
+    }
 
     // Reloads the form fields whenever this exact entry changes underneath us — a sync message
     // applying an inbound update, or the Chrome extension writing a new password directly to the
