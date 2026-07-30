@@ -650,6 +650,15 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                     Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Add a device…", fontSize = 13.sp)
+                    // Windows/Linux has no purchase flow at all, so this is always the one-shot
+                    // limit — see SyncManager.canShowPairingCode. Surfaces it before the user
+                    // taps through and hits the error. Reported live (2026-07-30).
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (syncManager.canShowPairingCode) "(1 left)" else "(0 left)",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         },
