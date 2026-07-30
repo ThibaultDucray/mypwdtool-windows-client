@@ -15,17 +15,12 @@ import java.net.URI
  * against the update-check endpoint. */
 internal const val APP_VERSION = "0.9.1"
 
-/** TODO before any real release: point this at the real hosted endpoint (a plain static JSON
- * file on tducray.fr, no PHP — see the update-check design discussion, 2026-07-30) instead of
- * this local-filesystem placeholder. Using a `file://` URL for now purely so the whole
- * check→compare→prompt flow is exercisable without that hosting existing yet — the fetch code
- * itself (`URI(...).toURL().openStream()`) works identically for `file://` and `https://`, so
- * swapping this one constant is the entire migration once real hosting exists. */
-internal const val VERSION_CHECK_URL_PLACEHOLDER =
-    "file://\${HOME}/.mypwdtool/version-check-placeholder.json"
-
-private fun resolvedVersionCheckUrl(): String =
-    VERSION_CHECK_URL_PLACEHOLDER.replace("\${HOME}", System.getProperty("user.home"))
+/** Plain static JSON file (no PHP — see the update-check design discussion, 2026-07-30), hosted
+ * on tducray.fr's Hugo-generated static output. Previously a `file://` placeholder under
+ * `~/.mypwdtool/` while this hosting didn't exist yet — swapping to the real `https://` URL
+ * needed no other code change, since `URI(...).toURL().openStream()` works identically for both
+ * schemes. */
+internal const val VERSION_CHECK_URL = "https://tducray.fr/mypwdtool/version-check-placeholder.json"
 
 @Serializable
 data class VersionInfo(
@@ -57,12 +52,13 @@ internal fun isNewerVersion(latest: String, current: String): Boolean {
 
 /** Fetches the update-check JSON and compares it against [APP_VERSION]. Runs the blocking
  * URLConnection read on Dispatchers.IO — deliberately plain `java.net.URI`/`URLConnection`
- * rather than `java.net.http.HttpClient` (already used elsewhere, e.g. RelayAPIClient) because
- * HttpClient has no `file://` scheme support at all, and this needs to work against both the
- * local-filesystem placeholder today and a real `https://` URL later without two code paths. */
+ * rather than `java.net.http.HttpClient` (already used elsewhere, e.g. RelayAPIClient), which
+ * has no `file://` scheme support at all; kept even now that [VERSION_CHECK_URL] is a real
+ * `https://` URL, since local-filesystem testing (e.g. against a not-yet-deployed version.json)
+ * is still occasionally useful and costs nothing extra to support. */
 suspend fun checkForUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
     try {
-        val json = URI(resolvedVersionCheckUrl()).toURL().openStream().use { it.readBytes() }
+        val json = URI(VERSION_CHECK_URL).toURL().openStream().use { it.readBytes() }
             .toString(Charsets.UTF_8)
         val info = Json { ignoreUnknownKeys = true }.decodeFromString(VersionInfo.serializer(), json)
         if (isNewerVersion(info.latest, APP_VERSION)) UpdateCheckResult.UpdateAvailable(info)
