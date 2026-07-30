@@ -11,6 +11,17 @@ import java.util.UUID
  * just not showing it. See project_windows_client_scope.md in memory for what the *UI* covers in
  * v1, which is narrower than what this data model carries.
  */
+/** Port of Swift's `PasswordHistoryEntry` — one archived old password for an entry. Inserted
+ * whenever a password actually changes (see EntryDetailPane.save() and
+ * NativeMessageRouter.handleSavePassword), matching `entry_id`'s "password" AAD unchanged since
+ * the ciphertext is just carried over as-is, not re-encrypted under a different field name. */
+data class PasswordHistoryEntry(
+    val id: UUID = UUID.randomUUID(),
+    val entryId: UUID,
+    val encryptedPassword: String,
+    val changedAt: Instant = Instant.now(),
+)
+
 enum class EntryType(val rawValue: String) {
     LOGIN("login"),
     CARD("card");

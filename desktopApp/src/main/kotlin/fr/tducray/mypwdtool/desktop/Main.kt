@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -57,6 +58,7 @@ import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.sync.SyncStore
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
+import fr.tducray.mypwdtool.vault.PasswordHistoryEntry
 import fr.tducray.mypwdtool.vault.VaultDatabase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -818,6 +820,19 @@ private fun EntryDetailPane(
     var isDirty by remember(key) { mutableStateOf(false) }
     LaunchedEffect(isDirty) { onDirtyChanged(isDirty) }
 
+    // Port of Swift's EntryDetailViewModel.loadPasswordHistory: each row's ciphertext is the
+    // entry's own former encryptedPassword, carried into password_history unchanged (still
+    // decryptable under the same "password" AAD it was originally encrypted with), newest first.
+    var passwordHistory by remember(key) { mutableStateOf<List<Pair<Instant, String>>>(emptyList()) }
+    var showHistory by remember(key) { mutableStateOf(false) }
+    fun loadPasswordHistory() {
+        passwordHistory = db.fetchPasswordHistory(entry.id).mapNotNull { h ->
+            runCatching { CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, entry.id.toString(), "password")) }
+                .getOrNull()?.let { h.changedAt to it }
+        }
+    }
+    LaunchedEffect(key) { loadPasswordHistory() }
+
     // Reloads the form fields whenever this exact entry changes underneath us — a sync message
     // applying an inbound update, or the Chrome extension writing a new password directly to the
     // DB, both refresh VaultScreen's `entries` list (see onVaultChanged), which flows a fresh
@@ -844,6 +859,7 @@ private fun EntryDetailPane(
             passkeyUserHandle = dec(entry.encryptedPasskeyUserHandle, "passkeyUserHandle")
             isFavorite = entry.isFavorite
             loadedUpdatedAt = entry.updatedAt
+            loadPasswordHistory()
         }
     }
 
@@ -854,6 +870,13 @@ private fun EntryDetailPane(
 
     fun save() {
         val now = Instant.now()
+        // Archive the outgoing password into Password History before overwriting it — matches
+        // Swift's EntryDetailViewModel.save() (compares decrypted old vs. new so a no-op edit
+        // doesn't spam history with identical entries).
+        val oldEncryptedPassword = entry.encryptedPassword
+        if (oldEncryptedPassword != null && dec(oldEncryptedPassword, "password") != password) {
+            db.insertPasswordHistory(PasswordHistoryEntry(entryId = entry.id, encryptedPassword = oldEncryptedPassword))
+        }
         val toSave = entry.copy(
             name = name,
             username = username.takeIf { it.isNotEmpty() },
@@ -876,6 +899,8 @@ private fun EntryDetailPane(
         syncManager.enqueueUpsert(toSave)
         securityLogger.log(SecurityEventType.ENTRY_UPDATED, detail = name)
         isDirty = false
+        loadedUpdatedAt = now
+        loadPasswordHistory()
         onSaved(toSave)
     }
 
@@ -1055,6 +1080,15 @@ private fun EntryDetailPane(
                 clipboard,
             )
             Spacer(Modifier.height(10.dp))
+
+            if (passwordHistory.isNotEmpty()) {
+                TextButton(onClick = { showHistory = true }) {
+                    Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Password history (${passwordHistory.size})", fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+            }
         }
 
         if (entryType == EntryType.CARD) {
@@ -1163,6 +1197,26 @@ private fun EntryDetailPane(
                 }) { Text("Delete Permanently") }
             },
             dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showHistory) {
+        LaunchedEffect(Unit) { securityLogger.log(SecurityEventType.PASSWORD_HISTORY_REVEALED, detail = entry.name) }
+        AlertDialog(
+            onDismissRequest = { showHistory = false },
+            title = { Text("Password History") },
+            text = {
+                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                    passwordHistory.forEach { (changedAt, pwd) ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(pwd, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                            Text(changedAt.toString(), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } },
         )
     }
 }
@@ -1392,6 +1446,7 @@ private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compo
     SecurityEventType.ENTRY_RESTORED -> Icons.Filled.RestoreFromTrash to Color(0xFF34A853)
     SecurityEventType.ENTRY_FAVORITED -> Icons.Filled.Star to Color(0xFFFFC107)
     SecurityEventType.PASSWORD_REVEALED -> Icons.Filled.Visibility to Color(0xFF9C27B0)
+    SecurityEventType.PASSWORD_HISTORY_REVEALED -> Icons.Filled.History to Color(0xFF9C27B0)
     SecurityEventType.PASSWORD_COPIED -> Icons.Filled.ContentCopy to Color(0xFF9C27B0)
     SecurityEventType.SYNC_GROUP_JOINED -> Icons.Filled.CloudDone to Color(0xFF009688)
     SecurityEventType.DEVICE_REVOKED -> Icons.Filled.GppBad to Color(0xFFEA4335)

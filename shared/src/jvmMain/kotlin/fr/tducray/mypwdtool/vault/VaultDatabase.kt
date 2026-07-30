@@ -414,6 +414,43 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
         result
     }
 
+    // MARK: - Password history
+
+    fun insertPasswordHistory(history: PasswordHistoryEntry): Unit = synchronized(lock) {
+        connection.prepareStatement(
+            "INSERT INTO password_history (id, entry_id, encrypted_password, changed_at) VALUES (?,?,?,?);"
+        ).use { ps ->
+            ps.setString(1, history.id.toString())
+            ps.setString(2, history.entryId.toString())
+            ps.setString(3, history.encryptedPassword)
+            ps.setString(4, formatInstant(history.changedAt))
+            ps.executeUpdate()
+        }
+        Unit
+    }
+
+    fun fetchPasswordHistory(entryId: UUID): List<PasswordHistoryEntry> = synchronized(lock) {
+        val result = mutableListOf<PasswordHistoryEntry>()
+        connection.prepareStatement(
+            "SELECT * FROM password_history WHERE entry_id = ? ORDER BY changed_at DESC;"
+        ).use { ps ->
+            ps.setString(1, entryId.toString())
+            ps.executeQuery().use { rs ->
+                while (rs.next()) {
+                    result.add(
+                        PasswordHistoryEntry(
+                            id = UUID.fromString(rs.getString("id")),
+                            entryId = UUID.fromString(rs.getString("entry_id")),
+                            encryptedPassword = rs.getString("encrypted_password"),
+                            changedAt = parseInstant(rs.getString("changed_at")),
+                        )
+                    )
+                }
+            }
+        }
+        result
+    }
+
     // MARK: - Favicons
 
     fun getFavicon(domain: String): ByteArray? = synchronized(lock) {

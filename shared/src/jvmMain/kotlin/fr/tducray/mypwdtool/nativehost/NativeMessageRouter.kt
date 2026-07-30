@@ -6,6 +6,7 @@ import fr.tducray.mypwdtool.security.SecurityEventLogger
 import fr.tducray.mypwdtool.security.SecurityEventType
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.vault.Entry
+import fr.tducray.mypwdtool.vault.PasswordHistoryEntry
 import fr.tducray.mypwdtool.vault.VaultDatabase
 import java.time.Instant
 import java.util.UUID
@@ -127,25 +128,29 @@ class NativeMessageRouter(
 
         fun enc(field: String, plain: String, entryId: UUID) =
             CryptoManager.encrypt(plain, session.dek, CryptoManager.aad(vaultId, entryId.toString(), field))
-        fun dec(field: String, blob: String, entryId: UUID) =
-            CryptoManager.decrypt(blob, session.dek, CryptoManager.aad(vaultId, entryId.toString(), field))
 
         try {
             if (kind == "update") {
                 val entryId = entryIdString?.let { runCatching { UUID.fromString(it) }.getOrNull() }
                 val existing = entryId?.let { id -> db.fetchAllEntries().firstOrNull { it.id == id } }
                 if (existing != null) {
-                    // AES-GCM's AAD is bound to the field name ("password" vs
-                    // "previousPassword") — moving old ciphertext into the previousPassword
-                    // slot as-is (as this used to do) leaves it permanently undecryptable under
-                    // its new field's AAD, which silently poisons every future sync attempt for
-                    // this entry (buildOutboundPayload tries to decrypt every field on every
-                    // send). Must decrypt under the OLD field name, then re-encrypt under the
-                    // NEW one. Observed live (2026-07-29): an entry updated this way stopped
-                    // syncing forever, with a decrypt failure logged for exactly this field.
-                    val oldPassword = existing.encryptedPassword?.let { dec("password", it, existing.id) }
+                    // Archive the old password into Password History (matching the normal
+                    // EntryDetailPane.save() flow) rather than the encryptedPreviousPassword
+                    // slot: that field is meant as a short-lived, interactive "start password
+                    // change" undo helper (Swift auto-expires it after 24h), not a permanent
+                    // record — using it here made a remote password change show up in the UI as
+                    // a spurious "Previous" row forever, instead of a normal Password History
+                    // entry like every other edit. It also used to be a real correctness bug: AAD
+                    // is bound to the field name, and moving ciphertext into a differently-named
+                    // field without re-encrypting left it permanently undecryptable, silently
+                    // poisoning every future sync attempt for the entry (observed live,
+                    // 2026-07-29). Not touching encryptedPreviousPassword at all sidesteps that
+                    // whole class of bug rather than just re-encrypting correctly.
+                    val oldEncryptedPassword = existing.encryptedPassword
+                    if (oldEncryptedPassword != null) {
+                        db.insertPasswordHistory(PasswordHistoryEntry(entryId = existing.id, encryptedPassword = oldEncryptedPassword))
+                    }
                     val updated = existing.copy(
-                        encryptedPreviousPassword = oldPassword?.let { enc("previousPassword", it, existing.id) },
                         encryptedPassword = enc("password", password, existing.id),
                         updatedAt = Instant.now(),
                     )

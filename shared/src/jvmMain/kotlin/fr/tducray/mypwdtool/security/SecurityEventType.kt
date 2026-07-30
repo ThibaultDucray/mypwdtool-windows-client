@@ -2,9 +2,9 @@ package fr.tducray.mypwdtool.security
 
 /**
  * Trimmed port of `Models/SecurityEvent.swift`'s `SecurityEventType` — only the cases this
- * client actually has code paths for (no CSV import, backup, breach-check, password-history,
- * vault-transfer, or biometric variants; those features aren't in v1 scope, see
- * `project_windows_client_scope.md`). Raw values match Swift's exactly even though this table
+ * client actually has code paths for (no CSV import, backup, breach-check, vault-transfer, or
+ * biometric variants; those features aren't in v1 scope, see `project_windows_client_scope.md`).
+ * Password history was added 2026-07-30. Raw values match Swift's exactly even though this table
  * is purely local/per-device (never synced) — no wire-compat requirement, just consistency.
  */
 enum class SecurityEventType(val rawValue: String, val displayName: String) {
@@ -18,6 +18,7 @@ enum class SecurityEventType(val rawValue: String, val displayName: String) {
     ENTRY_RESTORED("entry_restored", "Entry restored from Bin"),
     ENTRY_FAVORITED("entry_favorited", "Entry favorited"),
     PASSWORD_REVEALED("password_revealed", "Password revealed"),
+    PASSWORD_HISTORY_REVEALED("password_history_revealed", "Password history revealed"),
     PASSWORD_COPIED("password_copied", "Password copied"),
     SYNC_GROUP_JOINED("sync_group_joined", "Sync group joined"),
     DEVICE_REVOKED("device_revoked", "Device revoked"),
