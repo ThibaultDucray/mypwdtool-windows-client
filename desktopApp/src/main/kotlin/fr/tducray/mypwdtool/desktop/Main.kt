@@ -162,6 +162,19 @@ private fun AppRoot() {
     var dek by remember { mutableStateOf<ByteArray?>(null) }
     var unlockTime by remember { mutableStateOf<Instant?>(null) }
 
+    // Startup update check — Settings' "Check for updates" (VersionCheck.kt) is manual-only by
+    // design, but a user has no reason to go looking for it unprompted; reported live
+    // (2026-07-30) as "no message about update when starting app." Runs once per app launch
+    // (LaunchedEffect(Unit), not tied to lock state, since checking for updates doesn't need the
+    // vault open), and — same principle as the manual button — only ever shows a dismissible
+    // banner linking to a browser download, never silently replaces anything.
+    var updateInfo by remember { mutableStateOf<VersionInfo?>(null) }
+    var updateBannerDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val result = checkForUpdate()
+        if (result is UpdateCheckResult.UpdateAvailable) updateInfo = result.info
+    }
+
     // Chrome-extension IPC — runs app-wide, independent of lock state (matches Swift's
     // ChromeHostSocketListener.shared.start(), called unconditionally in app init). The router
     // reads `chromeHostSession.value` fresh on every request rather than being reconstructed per
@@ -189,33 +202,69 @@ private fun AppRoot() {
         )
     }
 
-    val currentDek = dek
-    if (currentDek == null) {
-        UnlockScreen(db = db, onUnlocked = { dek = it; unlockTime = Instant.now() })
-    } else {
-        // "Require master password every" (Settings) — port of the auto-lock timer Swift drives
-        // via biometricExpiryHours (checkAndLockIfExpired/scheduleExpiryTimer); this client has
-        // no biometric layer to separate it from, so one setting covers it. Re-reads the setting
-        // each tick rather than capturing it once, so changing it in Settings takes effect
-        // without needing to relock/unlock first.
-        LaunchedEffect(currentDek) {
-            while (true) {
-                delay(60_000)
-                val startedAt = unlockTime ?: break
-                val elapsedMinutes = java.time.Duration.between(startedAt, Instant.now()).toMinutes()
-                if (elapsedMinutes >= getRequirePasswordInterval(db).minutes) {
-                    dek = null
-                    unlockTime = null
-                    break
+    Column(Modifier.fillMaxSize()) {
+        val info = updateInfo
+        if (info != null && !updateBannerDismissed) {
+            UpdateBanner(
+                info = info,
+                onDismiss = { updateBannerDismissed = true },
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            val currentDek = dek
+            if (currentDek == null) {
+                UnlockScreen(db = db, onUnlocked = { dek = it; unlockTime = Instant.now() })
+            } else {
+                // "Require master password every" (Settings) — port of the auto-lock timer Swift
+                // drives via biometricExpiryHours (checkAndLockIfExpired/scheduleExpiryTimer);
+                // this client has no biometric layer to separate it from, so one setting covers
+                // it. Re-reads the setting each tick rather than capturing it once, so changing it
+                // in Settings takes effect without needing to relock/unlock first.
+                LaunchedEffect(currentDek) {
+                    while (true) {
+                        delay(60_000)
+                        val startedAt = unlockTime ?: break
+                        val elapsedMinutes = java.time.Duration.between(startedAt, Instant.now()).toMinutes()
+                        if (elapsedMinutes >= getRequirePasswordInterval(db).minutes) {
+                            dek = null
+                            unlockTime = null
+                            break
+                        }
+                    }
                 }
+                VaultScreen(
+                    db = db,
+                    dek = currentDek,
+                    onLock = { dek = null; unlockTime = null },
+                    onSessionChanged = { chromeHostSession = it },
+                )
             }
         }
-        VaultScreen(
-            db = db,
-            dek = currentDek,
-            onLock = { dek = null; unlockTime = null },
-            onSessionChanged = { chromeHostSession = it },
+    }
+}
+
+@Composable
+private fun UpdateBanner(info: VersionInfo, onDismiss: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "MyPwdTool ${info.latest} is available.",
+            color = MaterialTheme.colorScheme.onPrimary,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f),
         )
+        TextButton(onClick = {
+            runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(info.url)) }
+        }) {
+            Text("Download", color = MaterialTheme.colorScheme.onPrimary, fontSize = 13.sp)
+        }
+        SmallIconButton(onClick = onDismiss) {
+            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
