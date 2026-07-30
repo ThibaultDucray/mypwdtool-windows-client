@@ -817,7 +817,10 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
                         TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
                             Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Copy code", fontSize = 13.sp)
+                            // fontSize alone, without an explicit lineHeight, left the text's own
+                            // line box too tight for its descenders ("y", "p") at this size —
+                            // clipped the bottom of "Copy" live (2026-07-30 screenshot).
+                            Text("Copy code", fontSize = 13.sp, lineHeight = 18.sp)
                         }
                     }
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
