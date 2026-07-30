@@ -100,6 +100,14 @@ data class SyncPayload(
 
 @Serializable
 data class PairingCode(
+    // Same gotcha as SyncPayload.schema above: this always equals its default, so
+    // kotlinx.serialization's encodeDefaults=false silently drops it from the wire JSON — but
+    // Swift's Codable still requires the "v" key present regardless of its own default, so a
+    // Kotlin-generated pairing code failed to decode on every Swift device ("missing data" /
+    // "cannot find data", the French/OS-localized text for DecodingError.keyNotFound). Reported
+    // live (2026-07-30). @EncodeDefault forces it to always be written, exactly like schema.
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val v: Int = 1,
     val url: String,
     @SerialName("stream_id") val streamId: String,
