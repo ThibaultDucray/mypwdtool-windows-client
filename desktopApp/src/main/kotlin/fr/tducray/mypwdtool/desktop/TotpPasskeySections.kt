@@ -50,12 +50,19 @@ import kotlinx.coroutines.delay
  */
 @Composable
 internal fun TotpSection(
+    key: Any,
     secret: String,
     onSecretChange: (String) -> Unit,
     clipboard: ClipboardManager,
 ) {
-    var expanded by remember { mutableStateOf(secret.isNotBlank()) }
-    var showClearConfirm by remember { mutableStateOf(false) }
+    // Keyed by the entry, not just remembered bare — EntryDetailPane's caller doesn't wrap it in
+    // a Compose key() block, so this composable's slot-table identity is reused across different
+    // entries. An unkeyed `expanded` latched onto whichever entry was viewed first and silently
+    // applied to every entry after that (a real TOTP/passkey hidden behind "Add …", or an empty
+    // one shown expanded) until the app was restarted. Reported live (2026-07-30) — no data was
+    // ever actually lost, purely a stale UI toggle.
+    var expanded by remember(key) { mutableStateOf(secret.isNotBlank()) }
+    var showClearConfirm by remember(key) { mutableStateOf(false) }
 
     SectionLabel("Two-Factor Auth")
     if (!expanded) {
@@ -157,6 +164,7 @@ internal fun TotpSection(
  */
 @Composable
 internal fun PasskeySection(
+    key: Any,
     relyingPartyId: String,
     onRelyingPartyIdChange: (String) -> Unit,
     credentialId: String,
@@ -165,7 +173,8 @@ internal fun PasskeySection(
     onUserHandleChange: (String) -> Unit,
     clipboard: ClipboardManager,
 ) {
-    var expanded by remember { mutableStateOf(relyingPartyId.isNotBlank() || credentialId.isNotBlank() || userHandle.isNotBlank()) }
+    // See TotpSection's identical fix — same unkeyed-remember-reused-across-entries bug.
+    var expanded by remember(key) { mutableStateOf(relyingPartyId.isNotBlank() || credentialId.isNotBlank() || userHandle.isNotBlank()) }
 
     SectionLabel("Passkey")
     if (!expanded) {

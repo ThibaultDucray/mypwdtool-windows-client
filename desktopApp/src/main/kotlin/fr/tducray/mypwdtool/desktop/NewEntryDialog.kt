@@ -206,10 +206,11 @@ fun NewEntryDialog(
                         }
                         Spacer(Modifier.height(12.dp))
 
-                        TotpSection(totpSecret, { totpSecret = it }, clipboard)
+                        TotpSection("new-entry", totpSecret, { totpSecret = it }, clipboard)
                         Spacer(Modifier.height(12.dp))
 
                         PasskeySection(
+                            "new-entry",
                             passkeyRelyingPartyId, { passkeyRelyingPartyId = it },
                             passkeyCredentialId, { passkeyCredentialId = it },
                             passkeyUserHandle, { passkeyUserHandle = it },

@@ -1269,10 +1269,11 @@ private fun EntryDetailPane(
             }
             Spacer(Modifier.height(10.dp))
 
-            TotpSection(totpSecret, dirty { totpSecret = it }, clipboard)
+            TotpSection(key, totpSecret, dirty { totpSecret = it }, clipboard)
             Spacer(Modifier.height(10.dp))
 
             PasskeySection(
+                key,
                 passkeyRelyingPartyId, dirty { passkeyRelyingPartyId = it },
                 passkeyCredentialId, dirty { passkeyCredentialId = it },
                 passkeyUserHandle, dirty { passkeyUserHandle = it },
