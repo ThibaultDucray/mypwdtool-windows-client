@@ -171,3 +171,46 @@ them). None of these block continuing to roadmap items 6 (Windows Chrome extensi
 Smaller polish items, not blocking: delete-propagation and key-rotation-on-leave have unit
 coverage but haven't been exercised in a live multi-device test yet; the peer-introduction
 relaying simplification vs. Swift's exact behavior is unverified on edge cases; no dark theme.
+
+## Status (2026-07-30)
+
+- **Windows Chrome extension IPC** — live-tested and working end-to-end. `:chromeHost` (new
+  Gradle module, JVM console app, `application` plugin) is bundled into `desktopApp`'s own jar as
+  a resource (`bundleChromeHost` Gradle task) and extracted to disk on first launch;
+  `NativeHostInstaller.kt` self-registers it with Chrome via the Windows registry
+  (`HKCU\Software\Google\Chrome\NativeMessagingHosts\<id>`, shelling out to `reg.exe`). IPC is a
+  loopback-only TCP socket (`NativeHostSocketServer`, 127.0.0.1:51837,
+  `NativeHostProtocol.AUTH_TOKEN` shared secret + a first-connection pairing-approval dialog) —
+  `NativeMessageRouter` (in `:shared`) runs in-process against the already-open vault, mirroring
+  the same action vocabulary as Swift's `NativeMessageRouter.swift`/
+  `SafariWebExtensionHandler.swift` (getMatches/unlock/getCredential/checkSaveCandidate/
+  savePassword/getLockState). The extension's own JS lives in `chrome-extension/` (copied from
+  the macOS `Chrome Extension/` folder, since the Windows dev machine only has this repo cloned).
+- **Bin-exclusion fix** — `NativeMessageRouter.kt`'s three entry-lookup paths
+  (`entriesMatching`/`handleGetCredential`/`handleSavePassword`'s update branch) now funnel
+  through `VaultDatabase.fetchActiveEntries()` (excludes `deletedAt != null`), so a soft-deleted
+  entry can no longer be autofilled, revealed, or silently updated via the extension. Mirrors the
+  equivalent Swift fix across `NativeMessageRouter.swift`, `SafariWebExtensionHandler.swift`, and
+  the AutoFill credential provider (all funneled through `DatabaseManager.fetchActiveEntries()`).
+- **Password History now syncs** — `SyncPayload` gained a `passwordHistory` array (full history,
+  not just the latest change, so a device joining late or catching up after being offline still
+  gets the complete trail) — well within the relay's 262144-byte message cap. Receiving side
+  merges it via `insertPasswordHistory`, now `INSERT OR IGNORE` on id so re-applying the same
+  message is a no-op.
+- **Sync IAP anti-abuse: one-shot pairing code** — Windows/Linux has no purchase flow, so
+  `SyncManager.currentPairingCode()` now throws `SyncError.OneShotInviteAlreadyUsed` after its
+  first use per vault (tracked via the existing settings table), with the remaining count shown
+  on the "Add a device…" button. Mirrors Swift, where the same limit applies to any device
+  without an active sync subscription (`StoreManager.isSyncPurchased`) — a subscribed device has
+  no limit. Client-side only, by design (the relay stays deliberately blind) — see memory's
+  `project_sync_iap_antiabuse.md` for the full design discussion/rationale.
+- **UI fixes** — dialogs (Settings, Sync) had a pink/lavender cast because `lightColorScheme()`
+  only overrode `primary`/`surfaceVariant`/`background`/`surface`, leaving `surfaceContainerHigh`
+  (what `AlertDialog`'s default background actually reads) and `surfaceTint` at Compose
+  Material3's baseline purple palette — fixed by pinning the full `surfaceContainer*`/
+  `surfaceTint`/`onSurface`/`outline` role set to neutral grays. Also fixed a clipped descender on
+  the "Copy code" button text (`fontSize` alone without an explicit `lineHeight`).
+- **Build note**: this machine's `java`/`javac` aren't on PATH, but
+  `JAVA_HOME=/opt/homebrew/opt/openjdk@21` (Homebrew) builds this project cleanly — IntelliJ's
+  bundled JBR (JBR 25) crashes this project's Kotlin compiler with
+  `IllegalArgumentException: 25.0.3` in `JavaVersion.parse`, so don't use it for this repo.
