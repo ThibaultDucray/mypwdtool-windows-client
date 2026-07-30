@@ -182,7 +182,15 @@ class SyncManager(
      * without needing a fresh relay round-trip (unlike joining, generating an invite is purely
      * local: it's just this device's own streamId/sgk/inboxId/deviceName, re-encoded). Port of
      * Swift's `SyncManager.currentPairingCode()`. */
+    /** Whether this device may currently mint a pairing code to invite another device. Windows/
+     * Linux has no purchase flow at all, so this is always the one-shot-per-vault check — see the
+     * doc comment on SyncError.OneShotInviteAlreadyUsed and Swift's identical
+     * SyncManager.canShowPairingCode. */
+    val canShowPairingCode: Boolean
+        get() = db.getSetting("sync_one_shot_invite_used") != "1"
+
     fun currentPairingCode(): String {
+        if (!canShowPairingCode) throw SyncError.OneShotInviteAlreadyUsed
         val sgk = store.sgk ?: throw SyncError.InvalidPairingCode
         val streamId = store.streamId ?: throw SyncError.InvalidPairingCode
         val inboxId = store.inboxId ?: throw SyncError.InvalidPairingCode
@@ -193,7 +201,9 @@ class SyncManager(
             inboxId = inboxId,
             deviceName = store.deviceName ?: "",
         )
-        return Base64Url.encode(json.encodeToString(PairingCode.serializer(), pairing).encodeToByteArray())
+        val code = Base64Url.encode(json.encodeToString(PairingCode.serializer(), pairing).encodeToByteArray())
+        db.setSetting("sync_one_shot_invite_used", "1")
+        return code
     }
 
     /** Removes `peer` from the local group immediately and unconditionally — the local removal
