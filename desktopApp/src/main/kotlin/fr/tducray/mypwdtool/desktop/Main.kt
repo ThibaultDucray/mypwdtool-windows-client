@@ -125,11 +125,29 @@ internal val appLogo: Painter by lazy {
     BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }
 
+// lightColorScheme() only overriding primary/surfaceVariant/background/surface leaves every other
+// role — notably surfaceContainer/surfaceContainerHigh (what AlertDialog's default containerColor
+// actually reads) and surfaceTint (blended into any Surface/Card's tonal-elevation background) —
+// at Compose Material3's own baseline purple palette, not derived from our indigo primary. That's
+// what gave every dialog (Settings, Sync) a pink/lavender cast the rest of the app, which
+// explicitly sets background/surface to white, never showed. Reported live (2026-07-30) from
+// screenshots. Pin every surface role to a neutral gray scale instead, matching the plain
+// white/gray look of the macOS/iOS SwiftUI app's own sheets.
 private val appColorScheme = lightColorScheme(
     primary = Color(0xFF5457E6),
     surfaceVariant = Color(0xFFF3F3F6),
     background = Color.White,
     surface = Color.White,
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F7F8),
+    surfaceContainer = Color(0xFFF3F3F5),
+    surfaceContainerHigh = Color(0xFFEEEEF0),
+    surfaceContainerHighest = Color(0xFFE8E8EB),
+    onSurface = Color(0xFF1C1C1E),
+    onSurfaceVariant = Color(0xFF5C5C63),
+    outline = Color(0xFFD0D0D5),
+    outlineVariant = Color(0xFFE4E4E8),
 )
 
 private val vaultPath: String by lazy {
