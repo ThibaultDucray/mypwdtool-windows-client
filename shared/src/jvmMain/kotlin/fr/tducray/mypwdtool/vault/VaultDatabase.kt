@@ -368,6 +368,11 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
         result
     }
 
+    /** [fetchAllEntries] minus anything in the Bin — the single funnel point every
+     *  autofill/extension surface (Chrome native host matching, credential reveal, update
+     *  detection) must go through, mirroring Swift's DatabaseManager.fetchActiveEntries(). */
+    fun fetchActiveEntries(): List<Entry> = fetchAllEntries().filter { it.deletedAt == null }
+
     // MARK: - Security events (activity log)
 
     fun logSecurityEvent(
