@@ -170,6 +170,75 @@ class SyncManager(
         )
         // Sealed under the OLD sgk deliberately — that's the key every remaining peer still has.
         sendPayload(payload, recipients, oldSgk, streamId, deviceId, sendToken)
+        // Only switch our own key once the announcement is durably queued on the relay —
+        // matches Swift's sendKeyRotation. leaveGroup ignores this (it clears the whole store
+        // right after anyway); revokeDevice needs it so this device keeps syncing with the
+        // remaining peers under the new key.
+        store.sgk = newSgk
+    }
+
+    /** The current device's own pairing code — lets an already-joined device invite another one,
+     * without needing a fresh relay round-trip (unlike joining, generating an invite is purely
+     * local: it's just this device's own streamId/sgk/inboxId/deviceName, re-encoded). Port of
+     * Swift's `SyncManager.currentPairingCode()`. */
+    fun currentPairingCode(): String {
+        val sgk = store.sgk ?: throw SyncError.InvalidPairingCode
+        val streamId = store.streamId ?: throw SyncError.InvalidPairingCode
+        val inboxId = store.inboxId ?: throw SyncError.InvalidPairingCode
+        val pairing = PairingCode(
+            url = SERVER_URL,
+            streamId = streamId,
+            sgk = Base64Url.encode(sgk),
+            inboxId = inboxId,
+            deviceName = store.deviceName ?: "",
+        )
+        return Base64Url.encode(json.encodeToString(PairingCode.serializer(), pairing).encodeToByteArray())
+    }
+
+    /** Removes `peer` from the local group immediately and unconditionally — the local removal
+     * is what actually enforces the revoke from this device's point of view (every outbound path
+     * only ever sends to `store.peers`, so once `peer` is gone from that list this device never
+     * queues anything addressed to it again, regardless of whether the relay is reachable right
+     * now). The broadcast + key rotation below are still attempted, best-effort, since they're
+     * what lets the target itself (self-wipe) and other peers learn about the revoke — but their
+     * failure doesn't block the local suppression the user actually needs. Port of Swift's
+     * `SyncManager.revokeDevice(peer:)`. */
+    suspend fun revokeDevice(peer: SyncPeer) {
+        val allRecipients = store.peers.map { it.inboxId }
+        store.peers = store.peers.filterNot { it.inboxId == peer.inboxId }
+        securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.DEVICE_REVOKED, detail = peer.deviceName)
+
+        val sendToken = store.sendToken
+        val sgk = store.sgk
+        if (sendToken == null || sgk == null || allRecipients.isEmpty()) return
+
+        try {
+            sendDeviceRevokeMessage(peer, allRecipients, sgk, sendToken)
+        } catch (e: Exception) {
+            println("[Sync] device_revoke broadcast failed: $e — revoked locally regardless")
+        }
+        val remaining = store.peers.map { it.inboxId }
+        if (remaining.isNotEmpty()) {
+            try {
+                sendKeyRotationMessage(sgk, remaining, sendToken)
+            } catch (e: Exception) {
+                println("[Sync] key rotation after revoke failed: $e — group keeps the old SGK until next revoke")
+            }
+        }
+    }
+
+    private suspend fun sendDeviceRevokeMessage(peer: SyncPeer, recipients: List<String>, sgk: ByteArray, sendToken: String) {
+        val streamId = store.streamId ?: return
+        val deviceId = store.deviceId ?: return
+        val payload = SyncPayload(
+            eventId = UUID.randomUUID().toString(),
+            senderDeviceId = deviceId,
+            senderCounter = store.incrementSenderCounter(),
+            op = SyncOp.DEVICE_REVOKE.rawValue,
+            inboxId = peer.inboxId,       // target's inbox — receivers remove this device
+            deviceName = peer.deviceName,
+        )
+        sendPayload(payload, recipients, sgk, streamId, deviceId, sendToken)
     }
 
     // MARK: - Lifecycle

@@ -23,6 +23,10 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
+    // Pure-Java QR code generation for the "Add a device" pairing-code display — no native
+    // dependency, fits the "stay plain JVM" principle. Swift's equivalent (QRCodeView) uses
+    // CoreImage's CIFilter.qrCodeGenerator, which has no JVM/cross-platform counterpart.
+    implementation("com.google.zxing:core:3.5.3")
 }
 
 // Bundles the :chromeHost native-messaging host's runnable distribution (its own launcher

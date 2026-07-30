@@ -55,6 +55,7 @@ import fr.tducray.mypwdtool.favicon.extractDomain
 import fr.tducray.mypwdtool.security.SecurityEventLogger
 import fr.tducray.mypwdtool.security.SecurityEventType
 import fr.tducray.mypwdtool.sync.SyncManager
+import fr.tducray.mypwdtool.sync.SyncPeer
 import fr.tducray.mypwdtool.sync.SyncStore
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
@@ -585,11 +586,19 @@ private fun VaultScreen(
     }
 }
 
+/** Port of Swift's SyncSettingsView "configured" state — device list with per-peer
+ * suspend/resume + revoke, an "Add a device" QR/code invite, and an overall
+ * "Disconnect & Revoke" for this device leaving the whole group. No "Create a sync group"
+ * button here (Apple-IAP exclusive per the agreed business model — see project_sync_model.md
+ * memory), matching this client's join-only v1 scope. */
 @Composable
 private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
     var isLeaving by remember { mutableStateOf(false) }
     var showConfirmLeave by remember { mutableStateOf(false) }
-    val peers = remember { syncStore.peers }
+    var showAddDevice by remember { mutableStateOf(false) }
+    var peerToRevoke by remember { mutableStateOf<SyncPeer?>(null) }
+    var peers by remember { mutableStateOf(syncStore.peers) }
+    fun refreshPeers() { peers = syncStore.peers }
 
     AlertDialog(
         onDismissRequest = { if (!isLeaving) onDismiss() },
@@ -606,8 +615,23 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                     Text("No other devices yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     peers.forEach { peer ->
-                        Text("• ${peer.deviceName}", style = MaterialTheme.typography.bodyMedium)
+                        SyncPeerRow(
+                            peer = peer,
+                            onToggleSuspend = {
+                                syncStore.peers = syncStore.peers.map {
+                                    if (it.inboxId == peer.inboxId) it.copy(isSuspended = !it.isSuspended) else it
+                                }
+                                refreshPeers()
+                            },
+                            onRevoke = { peerToRevoke = peer },
+                        )
                     }
+                }
+                Spacer(Modifier.height(12.dp))
+                TextButton(onClick = { showAddDevice = true }) {
+                    Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add a device…", fontSize = 13.sp)
                 }
             }
         },
@@ -622,6 +646,37 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
             TextButton(onClick = onDismiss, enabled = !isLeaving) { Text("Close") }
         },
     )
+
+    if (showAddDevice) {
+        AddDeviceDialog(syncManager = syncManager, onDismiss = { showAddDevice = false })
+    }
+
+    peerToRevoke?.let { peer ->
+        AlertDialog(
+            onDismissRequest = { peerToRevoke = null },
+            title = { Text("Revoke ${peer.deviceName}?") },
+            text = {
+                Text(
+                    "A revocation message will be sent to all devices. If ${peer.deviceName} is online, " +
+                        "it will delete its vault contents and leave the sync group. This cannot be undone.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        peerToRevoke = null
+                        scope.launch {
+                            syncManager.revokeDevice(peer)
+                            refreshPeers()
+                        }
+                    },
+                ) { Text("Revoke") }
+            },
+            dismissButton = { TextButton(onClick = { peerToRevoke = null }) { Text("Cancel") } },
+        )
+    }
 
     if (showConfirmLeave) {
         AlertDialog(
@@ -656,6 +711,104 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
             },
         )
     }
+}
+
+@Composable
+private fun SyncPeerRow(peer: SyncPeer, onToggleSuspend: () -> Unit, onRevoke: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(peer.deviceName, style = MaterialTheme.typography.bodyMedium)
+                if (peer.isSuspended) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFFFF9800).copy(alpha = 0.15f))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    ) {
+                        Text("Suspended", fontSize = 10.sp, color = Color(0xFFFF9800))
+                    }
+                }
+            }
+            peer.lastSeenAt?.let {
+                Text("Last seen $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        SmallIconButton(onClick = onToggleSuspend) {
+            Icon(
+                if (peer.isSuspended) Icons.Filled.PlayCircle else Icons.Filled.PauseCircle,
+                contentDescription = if (peer.isSuspended) "Resume ${peer.deviceName}" else "Suspend ${peer.deviceName}",
+                tint = if (peer.isSuspended) Color(0xFF34A853) else Color(0xFFFF9800),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        SmallIconButton(onClick = onRevoke) {
+            Icon(
+                Icons.Filled.GppBad,
+                contentDescription = "Revoke ${peer.deviceName}",
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** Port of Swift's SyncShowPairingCodeView — shows this device's own pairing code (QR + text +
+ * copy) so another device can join without this one needing a network round-trip. */
+@Composable
+private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    var pairingCode by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            pairingCode = syncManager.currentPairingCode()
+        } catch (e: Exception) {
+            error = e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add a device") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "On the new device, go to Settings › Sync › Join and paste this code.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                val code = pairingCode
+                when {
+                    code != null -> {
+                        Image(generateQrCodeImage(code), contentDescription = "Pairing QR code", modifier = Modifier.size(220.dp))
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            code,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState()),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy code", fontSize = 13.sp)
+                        }
+                    }
+                    error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    else -> CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable
