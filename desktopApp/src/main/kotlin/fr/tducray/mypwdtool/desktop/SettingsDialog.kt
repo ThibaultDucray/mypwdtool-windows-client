@@ -38,7 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -164,11 +166,13 @@ fun SettingsDialog(
                         Text("MyPwdTool", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     Spacer(Modifier.height(10.dp))
-                    AboutRow("Version", "beta 0.9.1")
+                    AboutRow("Version", "beta $APP_VERSION")
                     AboutRow("Encryption", "AES-256-GCM (DEK + KEK)")
                     AboutRow("Key derivation", "PBKDF2-SHA256 · 400k iter.")
                     AboutRow("Associated data", "vault - entry - field")
                     AboutRow("Storage", "SQLite (local)")
+                    SettingsDivider()
+                    UpdateCheckRow()
                 }
             }
             VerticalScrollbar(
@@ -216,6 +220,42 @@ private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, l
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(10.dp))
         Text(label, fontSize = 13.sp, color = color)
+    }
+}
+
+/** Manual "Check for updates" — no background/periodic check, and no silent self-update: on a
+ * newer version, this just opens the download page in the system browser for the user to fetch
+ * and run by hand. Deliberately minimal (see the update-check design discussion, 2026-07-30) —
+ * a real silent updater would need to replace a running .exe via a separate helper process and
+ * verify the downloaded binary's signature first, not worth building before real code signing
+ * exists (Azure Trusted Signing, parked pending community signal). */
+@Composable
+private fun UpdateCheckRow() {
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    var checking by remember { mutableStateOf(false) }
+
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = {
+                checking = true
+                result = null
+                scope.launch {
+                    result = checkForUpdate()
+                    checking = false
+                }
+            },
+            enabled = !checking,
+        ) { Text(if (checking) "Checking…" else "Check for updates", fontSize = 12.sp) }
+
+        when (val r = result) {
+            is UpdateCheckResult.UpToDate -> Text("Up to date", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            is UpdateCheckResult.Error -> Text("Check failed: ${r.message}", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            is UpdateCheckResult.UpdateAvailable -> TextButton(onClick = {
+                runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(r.info.url)) }
+            }) { Text("Update ${r.info.latest} available — Download", fontSize = 12.sp) }
+            null -> {}
+        }
     }
 }
 

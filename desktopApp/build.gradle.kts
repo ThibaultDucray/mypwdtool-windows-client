@@ -4,6 +4,7 @@ plugins {
     kotlin("jvm")
     id("org.jetbrains.compose")
     kotlin("plugin.compose")
+    kotlin("plugin.serialization")
 }
 
 kotlin {
@@ -27,6 +28,9 @@ dependencies {
     // dependency, fits the "stay plain JVM" principle. Swift's equivalent (QRCodeView) uses
     // CoreImage's CIFilter.qrCodeGenerator, which has no JVM/cross-platform counterpart.
     implementation("com.google.zxing:core:3.5.3")
+    // For the update-check endpoint's tiny JSON response — :shared already depends on this but
+    // only as `implementation`, which doesn't expose it to desktopApp's own compile classpath.
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 }
 
 // Bundles the :chromeHost native-messaging host's runnable distribution (its own launcher
