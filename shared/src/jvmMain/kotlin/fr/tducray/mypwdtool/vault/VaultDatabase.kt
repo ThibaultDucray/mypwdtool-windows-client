@@ -421,9 +421,12 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
 
     // MARK: - Password history
 
+    // OR IGNORE: sync re-sends the full history on every upsert (see SyncManager.applyUpsert) so
+    // the same id can legitimately arrive more than once — a plain INSERT would throw on the
+    // primary-key collision instead of silently no-opping. Matches Swift's DatabaseManager.
     fun insertPasswordHistory(history: PasswordHistoryEntry): Unit = synchronized(lock) {
         connection.prepareStatement(
-            "INSERT INTO password_history (id, entry_id, encrypted_password, changed_at) VALUES (?,?,?,?);"
+            "INSERT OR IGNORE INTO password_history (id, entry_id, encrypted_password, changed_at) VALUES (?,?,?,?);"
         ).use { ps ->
             ps.setString(1, history.id.toString())
             ps.setString(2, history.entryId.toString())

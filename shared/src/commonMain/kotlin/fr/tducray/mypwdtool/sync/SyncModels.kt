@@ -22,6 +22,17 @@ enum class SyncOp(val rawValue: String) {
     }
 }
 
+/** One archived past password, carried inside a `SyncPayload` upsert — see Swift's
+ * `SyncPasswordHistoryItem`. Sending the whole history (not just the latest change) means a
+ * device that joins the group late, or was offline through several password changes, still ends
+ * up with the complete trail. */
+@Serializable
+data class SyncPasswordHistoryItem(
+    val id: String,
+    @SerialName("changed_at") val changedAt: String,
+    val password: String,
+)
+
 @Serializable
 data class SyncPayload(
     // Swift's `var schema: Int = 1` has a default at the property level, but its auto-synthesized
@@ -49,6 +60,7 @@ data class SyncPayload(
     val websites: List<String>? = null,
     val password: String? = null,
     @SerialName("previous_password") val previousPassword: String? = null,
+    @SerialName("password_history") val passwordHistory: List<SyncPasswordHistoryItem>? = null,
     val note: String? = null,
     @SerialName("card_number") val cardNumber: String? = null,
     @SerialName("card_expiry") val cardExpiry: String? = null,

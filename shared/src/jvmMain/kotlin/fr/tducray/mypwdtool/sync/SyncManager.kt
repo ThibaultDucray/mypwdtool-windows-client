@@ -7,6 +7,7 @@ import fr.tducray.mypwdtool.relay.RelayAPIClient
 import fr.tducray.mypwdtool.relay.RelayError
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
+import fr.tducray.mypwdtool.vault.PasswordHistoryEntry
 import fr.tducray.mypwdtool.vault.VaultDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -381,6 +382,20 @@ class SyncManager(
             websites = entry?.websites,
             password = entry?.let { dec("password", it.encryptedPassword) },
             previousPassword = entry?.let { dec("previousPassword", it.encryptedPreviousPassword) },
+            // Send the complete history, not just this change — see SyncPasswordHistoryItem.
+            // Well within the relay's 262144-byte message cap even for a long history.
+            passwordHistory = entry?.let { e ->
+                db.fetchPasswordHistory(e.id).mapNotNull { h ->
+                    val pwd = runCatching {
+                        CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, e.id.toString(), "password"))
+                    }.getOrNull() ?: return@mapNotNull null
+                    SyncPasswordHistoryItem(
+                        id = h.id.toString(),
+                        changedAt = VaultDatabase.formatInstant(h.changedAt),
+                        password = pwd,
+                    )
+                }
+            },
             note = entry?.let { dec("note", it.encryptedNote) },
             cardNumber = entry?.let { dec("cardNumber", it.encryptedCardNumber) },
             cardExpiry = entry?.let { dec("cardExpiry", it.encryptedCardExpiry) },
@@ -658,6 +673,17 @@ class SyncManager(
             )
             db.insertEntry(entry)
             onVaultChanged()
+        }
+
+        // Merge the sender's full history rather than just this one change, so a device that
+        // joined the group late (or was offline for several password changes) still ends up with
+        // every entry another device already has. insertPasswordHistory is INSERT OR IGNORE on
+        // id (see VaultDatabase), so re-applying the same message is a no-op.
+        payload.passwordHistory?.forEach { item ->
+            val historyId = runCatching { UUID.fromString(item.id) }.getOrNull() ?: return@forEach
+            val encPwd = enc("password", item.password) ?: return@forEach
+            val changedAt = runCatching { VaultDatabase.parseInstant(item.changedAt) }.getOrNull() ?: Instant.now()
+            db.insertPasswordHistory(PasswordHistoryEntry(id = historyId, entryId = entryId, encryptedPassword = encPwd, changedAt = changedAt))
         }
         return true
     }
