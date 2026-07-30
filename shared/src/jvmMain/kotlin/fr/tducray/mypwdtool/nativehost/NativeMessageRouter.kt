@@ -85,7 +85,7 @@ class NativeMessageRouter(
         val session = sessionProvider() ?: return mapOf("error" to "locked")
         val entryId = runCatching { UUID.fromString(idString) }.getOrNull()
             ?: return mapOf("error" to "not_found")
-        val entry = db.fetchAllEntries().firstOrNull { it.id == entryId }
+        val entry = db.fetchAllEntries().firstOrNull { it.id == entryId && it.deletedAt == null }
             ?: return mapOf("error" to "not_found")
         val vaultId = db.vaultId?.toString() ?: return mapOf("error" to "not_found")
         val encPwd = entry.encryptedPassword ?: return mapOf("error" to "not_found")
@@ -132,7 +132,7 @@ class NativeMessageRouter(
         try {
             if (kind == "update") {
                 val entryId = entryIdString?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-                val existing = entryId?.let { id -> db.fetchAllEntries().firstOrNull { it.id == id } }
+                val existing = entryId?.let { id -> db.fetchAllEntries().firstOrNull { it.id == id && it.deletedAt == null } }
                 if (existing != null) {
                     // Archive the old password into Password History (matching the normal
                     // EntryDetailPane.save() flow) rather than the encryptedPreviousPassword
@@ -184,8 +184,12 @@ class NativeMessageRouter(
     private fun entriesMatching(domain: String): List<Entry> {
         if (domain.isEmpty()) return emptyList()
         val targetDomain = extractDomain(domain) ?: domain.lowercase()
+        // A binned entry must never be offered for autofill or "update this entry" — same fix as
+        // Swift's NativeMessageRouter.swift/SafariWebExtensionHandler.swift. Reported live
+        // (2026-07-30) across both platforms.
         return db.fetchAllEntries().filter { entry ->
-            entry.websites.any { extractDomain(it) == targetDomain }
+            entry.deletedAt == null &&
+                entry.websites.any { extractDomain(it) == targetDomain }
         }
     }
 
