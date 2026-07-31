@@ -694,6 +694,16 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                         )
                     }
                 }
+                Spacer(Modifier.height(4.dp))
+                // Peer discovery relies on short-polling, not a push notification — a device
+                // that just joined only becomes visible here once this device's own next poll
+                // happens to pick up its announcement, up to a full poll interval away. Reported
+                // live (2026-07-31) as "didn't appear" when checked before that window elapsed.
+                Text(
+                    "A newly added device can take up to a minute to appear here.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(12.dp))
                 TextButton(onClick = { showAddDevice = true }) {
                     Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
