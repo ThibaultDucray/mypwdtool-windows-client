@@ -59,6 +59,17 @@ compose.desktop {
         // JDK; this just opts in early instead of letting it print on every run.
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
 
+        // Forces Skiko (Compose Desktop's rendering layer) to render in software instead of via
+        // the GPU driver. Reported live (2026-08-05): a fatal EXCEPTION_ACCESS_VIOLATION crash
+        // inside ig75icd64.dll — Intel's own OpenGL ICD graphics driver, crashing outside the JVM
+        // entirely (native code, not catchable/fixable from Kotlin) — right after a sync poll
+        // triggered a UI redraw. This is a known class of bug in some Intel integrated-GPU
+        // drivers under Skia/OpenGL hardware acceleration, not specific to this app's code. This
+        // app's UI (forms, lists, a QR code) has no real performance need for GPU acceleration,
+        // so software rendering is a safe global default that avoids the whole class of
+        // GPU-driver-specific crash rather than only working around this one reported machine.
+        jvmArgs += "-Dskiko.renderApi=SOFTWARE"
+
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "MyPwdTool"
