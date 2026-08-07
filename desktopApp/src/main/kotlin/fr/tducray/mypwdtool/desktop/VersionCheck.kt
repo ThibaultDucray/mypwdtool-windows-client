@@ -15,12 +15,13 @@ import java.net.URI
  * against the update-check endpoint. */
 internal const val APP_VERSION = "0.9.1"
 
-/** Plain static JSON file (no PHP — see the update-check design discussion, 2026-07-30), hosted
- * on tducray.fr's Hugo-generated static output. Previously a `file://` placeholder under
- * `~/.mypwdtool/` while this hosting didn't exist yet — swapping to the real `https://` URL
- * needed no other code change, since `URI(...).toURL().openStream()` works identically for both
- * schemes. */
-internal const val VERSION_CHECK_URL = "https://tducray.fr/mypwdtool/version-check-placeholder.json"
+/** Plain static JSON file, committed at `sitePerso/static/mypwdtool/version.json` in the Hugo
+ * site's own repo (no PHP, no manual server upload) — publishing a new site build republishes
+ * this automatically along with everything else, same as any other static asset. Previously a
+ * manually-uploaded file at a `-placeholder` URL while that Hugo integration didn't exist yet;
+ * swapping the URL needed no other code change, since `URI(...).toURL().openStream()` works
+ * identically for `file://` and `https://`. */
+internal const val VERSION_CHECK_URL = "https://tducray.fr/mypwdtool/version.json"
 
 @Serializable
 data class VersionInfo(
