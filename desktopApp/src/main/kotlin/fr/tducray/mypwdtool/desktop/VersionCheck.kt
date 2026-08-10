@@ -10,10 +10,10 @@ import java.net.URI
 /** Single source of truth for the running app's own version — also shown in Settings' About
  * section (`AboutRow("Version", ...)`). Plain string compared field-by-field against
  * [VersionInfo.latest] by [compareVersions]; keep this in sync with `packageVersion` in
- * `build.gradle.kts` only loosely — that one is installer-metadata (MSI/.dmg require numeric
- * MAJOR>0, no suffix), this one is the human-facing "beta 0.9.1" shown to the user and compared
- * against the update-check endpoint. */
-internal const val APP_VERSION = "0.9.1"
+ * `build.gradle.kts` (already "1.0.0") and with the Swift app's `MARKETING_VERSION` (also "1.0")
+ * — decided 2026-08-10 that all three platforms should carry the same version number rather than
+ * Windows trailing behind at "0.9.1" while macOS/iOS show "1.0". */
+internal const val APP_VERSION = "1.0"
 
 /** Plain static JSON file, committed at `sitePerso/static/mypwdtool/version.json` in the Hugo
  * site's own repo (no PHP, no manual server upload) — publishing a new site build republishes
