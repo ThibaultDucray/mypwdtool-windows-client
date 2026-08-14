@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Help
@@ -124,20 +125,15 @@ fun SettingsDialog(
                 Spacer(Modifier.height(16.dp))
                 SectionLabel("Chrome Extension (Windows)")
                 SettingsCard {
-                    var extensionId by remember { mutableStateOf(db.getSetting("chrome_extension_id") ?: "") }
                     var status by remember { mutableStateOf<String?>(null) }
+                    var showAdvanced by remember { mutableStateOf(false) }
+                    var extensionId by remember {
+                        mutableStateOf(db.getSetting("chrome_extension_id") ?: NativeHostInstaller.PUBLISHED_EXTENSION_ID)
+                    }
                     Text(
-                        "Load the extension unpacked from chrome://extensions (Developer mode), copy its ID, paste it here, then Register.",
+                        "Install MyPwdTool from the Chrome Web Store, then click Register.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = extensionId,
-                        onValueChange = { extensionId = it; status = null },
-                        label = { Text("Extension ID", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,12 +145,33 @@ fun SettingsDialog(
                                     onFailure = { "Failed: ${it.message}" },
                                 )
                             },
-                            enabled = extensionId.isNotBlank(),
                         ) { Text("Register", fontSize = 13.sp) }
                         status?.let {
                             Spacer(Modifier.width(8.dp))
                             Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    SettingsRow(
+                        icon = Icons.Filled.Build,
+                        label = if (showAdvanced) "Hide advanced" else "Advanced: use a different extension ID",
+                        onClick = { showAdvanced = !showAdvanced },
+                    )
+                    if (showAdvanced) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = extensionId,
+                            onValueChange = { extensionId = it; status = null },
+                            label = { Text("Extension ID", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
 

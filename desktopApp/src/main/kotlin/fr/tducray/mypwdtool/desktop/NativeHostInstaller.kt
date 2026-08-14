@@ -15,10 +15,11 @@ private const val BUNDLED_RESOURCE_PREFIX = "chromehost-dist/"
  * approach chosen over baking it into the MSI installer (see `desktopApp/build.gradle.kts`'s
  * `bundleChromeHost` task doc comment and `project_roadmap.md` memory's 2026-07-29 scoping note).
  *
- * Requires the Chrome extension ID, which — same as the existing macOS
- * `Chrome Extension/native-messaging-host/install.sh` — can only be known once the user has
- * loaded the (currently unpacked, pre-Web-Store) extension and copied its ID from
- * chrome://extensions. Wired into SettingsDialog.kt as a one-time paste-and-register step.
+ * Defaults to [PUBLISHED_EXTENSION_ID] — the Chrome Web Store item's ID is derived from its
+ * public key and stays fixed across draft/review/publish, so it can be baked in directly, no
+ * copy-paste from chrome://extensions needed anymore for the normal case. The override still
+ * exists in SettingsDialog.kt for local/unpacked dev builds, whose ID differs since they aren't
+ * signed with that same key.
  *
  * NOT tested against a real Chrome install — this repo's development happens on macOS; the
  * loopback-socket protocol and JSON action vocabulary are verified by the shared module's own
@@ -26,6 +27,9 @@ private const val BUNDLED_RESOURCE_PREFIX = "chromehost-dist/"
  * Chrome to spawn :chromeHost" round trip needs a real Windows + Chrome test.
  */
 object NativeHostInstaller {
+
+    /** Chrome Web Store item ID (fixed once the item is created, unaffected by draft/review/publish state). */
+    const val PUBLISHED_EXTENSION_ID = "bjiohdihkilmeeonjmniaajdneimfoaj"
 
     private val installDir: File
         get() = Paths.get(System.getProperty("user.home"), ".mypwdtool", "chromehost").toFile()
@@ -113,7 +117,7 @@ object NativeHostInstaller {
 
     /** Full one-shot flow: extract distribution, write manifest for `extensionId`, register the
      * registry key. Called from SettingsDialog.kt once the user pastes their extension ID. */
-    fun install(extensionId: String): Result<Unit> = runCatching {
+    fun install(extensionId: String = PUBLISHED_EXTENSION_ID): Result<Unit> = runCatching {
         val distDir = extractDistribution()
         val manifest = writeManifest(distDir, extensionId)
         registerWindowsHost(manifest).getOrThrow()
