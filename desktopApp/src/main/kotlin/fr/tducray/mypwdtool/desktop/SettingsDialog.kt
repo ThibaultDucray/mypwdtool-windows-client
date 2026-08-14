@@ -151,6 +151,12 @@ fun SettingsDialog(
                             Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "ID: $extensionId",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    )
                     Spacer(Modifier.height(6.dp))
                     SettingsRow(
                         icon = Icons.Filled.Build,
