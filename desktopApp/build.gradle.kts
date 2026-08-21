@@ -73,6 +73,14 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "MyPwdTool"
+            // jlink's default module detection (via jdeps static analysis) can't see
+            // sqlite-jdbc's java.sql.Driver, which it loads via ServiceLoader/reflection at
+            // runtime, not a static import — so the trimmed runtime image silently excludes
+            // java.sql entirely. Confirmed live 2026-08-21: installed MSI throws
+            // "java/sql/Driver" NoClassDefFoundError then "Failed to launch JVM" on startup.
+            // includeAllModules avoids having to hand-maintain a module list that's fragile to
+            // exactly this class of reflection-based dependency.
+            includeAllModules = true
             // Installer version fields (MSI/.dmg/.deb) require MAJOR > 0 and reject any
             // non-numeric suffix, so "0.9.1"/"beta" can't be expressed here — that marketing
             // label lives in SettingsDialog.kt's About section instead, where free text is fine.
@@ -84,7 +92,14 @@ compose.desktop {
             // packaged installer/app-bundle icon; the *running* window/dock/taskbar icon is set
             // separately in Main.kt via Window(icon = ...), using the transparent logo variant.
             macOS { iconFile.set(project.file("icons/mypwdtool.icns")) }
-            windows { iconFile.set(project.file("icons/mypwdtool.ico")) }
+            windows {
+                iconFile.set(project.file("icons/mypwdtool.ico"))
+                // Without these, jpackage's --win-shortcut/--win-menu flags never get passed —
+                // confirmed live 2026-08-21: MSI installed files into Program Files correctly but
+                // created no desktop shortcut or Start Menu entry at all.
+                shortcut = true
+                menuGroup = "MyPwdTool"
+            }
             linux { iconFile.set(project.file("icons/mypwdtool.png")) }
         }
     }
