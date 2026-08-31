@@ -1076,6 +1076,25 @@ private fun EntryDetailPane(
     // decryptable under the same "password" AAD it was originally encrypted with), newest first.
     var passwordHistory by remember(key) { mutableStateOf<List<Pair<Instant, String>>>(emptyList()) }
     var showHistory by remember(key) { mutableStateOf(false) }
+
+    // Port of Swift's EntryDetailViewModel.clearSensitiveFields(): decrypted secrets shouldn't
+    // linger in memory once this entry is no longer being viewed. Keyed on `key` (not just
+    // fired once on final unmount) so it also fires when the user switches to a different entry,
+    // not only when the pane closes entirely.
+    DisposableEffect(key) {
+        onDispose {
+            password = ""
+            note = ""
+            cardNumber = ""
+            cardExpiry = ""
+            cardCvv = ""
+            cardPin = ""
+            totpSecret = ""
+            passkeyCredentialId = ""
+            passkeyUserHandle = ""
+            passwordHistory = emptyList()
+        }
+    }
     fun loadPasswordHistory() {
         passwordHistory = db.fetchPasswordHistory(entry.id).mapNotNull { h ->
             runCatching { CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, entry.id.toString(), "password")) }
@@ -1606,6 +1625,7 @@ internal fun SmallIconButton(onClick: () -> Unit, content: @Composable () -> Uni
 @Composable
 internal fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String, onCopied: () -> Unit = {}) {
     var copied by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(copied) {
         if (copied) {
             delay(1500)
@@ -1616,6 +1636,15 @@ internal fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardMan
         clipboard.setText(AnnotatedString(value))
         copied = true
         onCopied()
+        // Port of Swift's ClipboardClearGuard: clear the clipboard ~45s after a copy, but only
+        // if it still holds exactly what we put there (so we don't wipe something the user
+        // copied from elsewhere in the meantime).
+        scope.launch {
+            delay(45_000)
+            if (clipboard.getText()?.text == value) {
+                clipboard.setText(AnnotatedString(""))
+            }
+        }
     }) {
         Icon(
             if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
