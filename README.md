@@ -214,3 +214,43 @@ relaying simplification vs. Swift's exact behavior is unverified on edge cases; 
   `JAVA_HOME=/opt/homebrew/opt/openjdk@21` (Homebrew) builds this project cleanly — IntelliJ's
   bundled JBR (JBR 25) crashes this project's Kotlin compiler with
   `IllegalArgumentException: 25.0.3` in `JavaVersion.parse`, so don't use it for this repo.
+
+## Status (2026-08-31)
+
+- **First-launch Terms and Conditions acceptance gate** — mirrors the same gate added to the
+  Swift app. `AppRoot()` (`Main.kt`) shows `TermsAcceptanceScreen` before `UnlockScreen`/
+  `VaultScreen` until accepted; the flag is persisted via `getHasAcceptedTerms`/
+  `setHasAcceptedTerms` (`AppSettings.kt`), following the existing `RequirePasswordInterval`
+  convention of storing simple settings as key/value strings in the vault DB's `settings` table
+  (there's no DataStore/SharedPreferences layer in this app). Links to the (currently placeholder)
+  `https://tducray.fr/mypwdtool/terms-and-conditions/` page.
+- **Decrypted-field memory hygiene, ported from Swift** — two gaps closed, matching the security
+  documentation on the website (`/mypwdtool/security/`):
+  - `EntryDetailPane` (`Main.kt`) now clears its decrypted password/note/card/TOTP/passkey fields
+    and password history via a `DisposableEffect(key) { onDispose { ... } }` block when the pane
+    closes or the user switches to a different entry — port of Swift's
+    `EntryDetailViewModel.clearSensitiveFields()`.
+  - `CopyIconButton` (`Main.kt`) — the single shared component every entry-secret copy (password,
+    username, card number, TOTP code, passkey fields) already routed through — now schedules a
+    ~45s clipboard auto-clear after each copy, only wiping it if it still holds exactly what was
+    copied (so it never clobbers something copied from elsewhere afterward). Port of Swift's
+    `ClipboardClearGuard`.
+  - Confirmed (not changed): the entry list already only ever touches plaintext metadata
+    (name/username/website) — decryption happens strictly per-opened-entry in `EntryDetailPane`,
+    no bulk/eager decrypt anywhere. This already matched the website's description before this
+    pass.
+- **Intel (x86_64) macOS DMG via Rosetta** — `scripts/package-macos-intel-dmg.sh` builds an Intel
+  DMG on an Apple Silicon Mac, for older Intel Macs (e.g. Monterey). Requires an Intel Homebrew
+  prefix at `/usr/local` (`arch -x86_64 /bin/bash -c "$(curl -fsSL
+  https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`, run interactively — it
+  needs `sudo`) with `openjdk@21` installed under it (`arch -x86_64 /usr/local/bin/brew install
+  openjdk@21`, landing at `/usr/local/opt/openjdk@21`). Gradle's own `packageDmg` task doesn't
+  work on newer macOS: jpackage tags every `.app` bundle with a `com.apple.FinderInfo` extended
+  attribute (regardless of whether a custom icon is set), and this OS's `codesign` now rejects
+  that outright — a jpackage/codesign incompatibility, not a project or JDK-vendor issue. The
+  script works around it: runs `createDistributable` (builds the full `.app`, only fails at
+  jpackage's own internal codesign step at the very end), strips the offending attribute with
+  `xattr -cr`, re-signs ad hoc with `codesign`, then packages the DMG with `hdiutil` instead of
+  Gradle's `packageDmg`. Confirmed working end-to-end (verified the resulting `.app`'s binary is
+  genuinely `x86_64`, and it previously installed and ran correctly on a real Intel MacBook
+  running Monterey).
