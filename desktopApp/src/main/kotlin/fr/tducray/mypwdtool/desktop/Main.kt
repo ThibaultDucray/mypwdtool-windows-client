@@ -161,6 +161,15 @@ private fun AppRoot() {
     val db = remember { VaultDatabase.open(vaultPath) }
     var dek by remember { mutableStateOf<ByteArray?>(null) }
     var unlockTime by remember { mutableStateOf<Instant?>(null) }
+    var hasAcceptedTerms by remember { mutableStateOf(getHasAcceptedTerms(db)) }
+
+    if (!hasAcceptedTerms) {
+        TermsAcceptanceScreen(onAccept = {
+            setHasAcceptedTerms(db, true)
+            hasAcceptedTerms = true
+        })
+        return
+    }
 
     // Startup update check — Settings' "Check for updates" (VersionCheck.kt) is manual-only by
     // design, but a user has no reason to go looking for it unprompted; reported live

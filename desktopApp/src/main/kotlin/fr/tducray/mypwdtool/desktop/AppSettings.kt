@@ -32,3 +32,12 @@ fun getRequirePasswordInterval(db: VaultDatabase): RequirePasswordInterval =
 fun setRequirePasswordInterval(db: VaultDatabase, interval: RequirePasswordInterval) {
     db.setSetting(REQUIRE_PASSWORD_INTERVAL_KEY, interval.minutes.toString())
 }
+
+private const val HAS_ACCEPTED_TERMS_KEY = "has_accepted_terms"
+
+fun getHasAcceptedTerms(db: VaultDatabase): Boolean =
+    db.getSetting(HAS_ACCEPTED_TERMS_KEY)?.toBoolean() ?: false
+
+fun setHasAcceptedTerms(db: VaultDatabase, accepted: Boolean) {
+    db.setSetting(HAS_ACCEPTED_TERMS_KEY, accepted.toString())
+}
