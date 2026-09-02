@@ -123,7 +123,7 @@ fun SettingsDialog(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Chrome Extension (Windows)")
+                SectionLabel("Chrome / Edge Extension (Windows)")
                 SettingsCard {
                     var status by remember { mutableStateOf<String?>(null) }
                     var showAdvanced by remember { mutableStateOf(false) }
@@ -131,7 +131,8 @@ fun SettingsDialog(
                         mutableStateOf(db.getSetting("chrome_extension_id") ?: NativeHostInstaller.PUBLISHED_EXTENSION_ID)
                     }
                     Text(
-                        "Install MyPwdTool from the Chrome Web Store, then click Register.",
+                        "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click Register. " +
+                            "One registration covers both browsers.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

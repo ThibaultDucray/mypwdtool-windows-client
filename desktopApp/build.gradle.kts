@@ -84,7 +84,7 @@ compose.desktop {
             // Installer version fields (MSI/.dmg/.deb) require MAJOR > 0 and reject any
             // non-numeric suffix, so "0.9.1"/"beta" can't be expressed here — that marketing
             // label lives in SettingsDialog.kt's About section instead, where free text is fine.
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
 
             // Same shield+padlock mark as the Swift app's AppIcon.appiconset, regenerated into
             // each platform's native icon format (iconutil for .icns, Pillow for .ico — see

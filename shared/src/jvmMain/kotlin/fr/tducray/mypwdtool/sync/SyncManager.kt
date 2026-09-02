@@ -625,6 +625,7 @@ class SyncManager(
      * share a display name, which `inboxId` can't, since it's relay-assigned and unique. */
     private fun touchPeerLastSeen(relayDeviceId: String, senderInboxId: String?, senderDeviceName: String?) {
         var peer = senderInboxId?.let { id -> store.peers.firstOrNull { it.inboxId == id } }
+        val matchedByInboxId = peer != null
         if (peer == null) peer = store.peers.firstOrNull { it.relayDeviceId == relayDeviceId }
         if (peer == null && senderDeviceName != null) {
             peer = store.peers.firstOrNull { it.deviceName == senderDeviceName }
@@ -637,8 +638,13 @@ class SyncManager(
         // tell its peers — it just rides along on whatever it next sends, heartbeat included, in
         // the already-optional `sender_device_name` field. Older peer builds that never populate
         // this field pass `null` here, which correctly leaves the stored name untouched (matches
-        // the same fix in Swift's SyncManager.swift).
-        val newName = senderDeviceName?.takeIf { it.isNotEmpty() && it != peer.deviceName }
+        // the same fix in Swift's SyncManager.swift). Only applied when matched via `inboxId` —
+        // the one unique, relay-assigned identifier that can't collide. Live-tested 2026-09-02:
+        // pairing an old build (relayDeviceId not yet reliably populated) hit the `relayDeviceId`
+        // fallback match here against the WRONG existing peer, overwriting that peer's name with
+        // the new device's name — exactly the false-match risk already called out above for name
+        // overwriting, just not previously guarded against.
+        val newName = senderDeviceName?.takeIf { matchedByInboxId && it.isNotEmpty() && it != peer.deviceName }
         store.upsertPeer(peer.copy(
             lastSeenAt = Instant.now().toString(),
             relayDeviceId = relayDeviceId,

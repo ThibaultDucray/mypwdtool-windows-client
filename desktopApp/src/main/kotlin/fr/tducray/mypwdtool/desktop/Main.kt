@@ -409,7 +409,7 @@ private fun VaultScreen(
             store = syncStore,
             dek = dek,
             platform = "Kotlin",
-            clientVersion = "1.0.0",
+            clientVersion = APP_VERSION,
             scope = syncScope,
             onVaultChanged = { refresh(); refreshSyncConfigured() },
             securityLogger = securityLogger,

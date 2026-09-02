@@ -31,6 +31,14 @@ object NativeHostInstaller {
     /** Chrome Web Store item ID (fixed once the item is created, unaffected by draft/review/publish state). */
     const val PUBLISHED_EXTENSION_ID = "bjiohdihkilmeeonjmniaajdneimfoaj"
 
+    /** Microsoft Edge Add-ons store item ID — Edge has its own store (separate from the Chrome
+     * Web Store), so a Chromium-based extension published to both gets two different IDs. Null
+     * until that listing exists; `install()` simply skips Edge's `allowed_origins` entry and
+     * registry key while this is null, so v1.1 ships with Chrome-only registration and Edge
+     * support is a one-line fill-in once the listing is live (see project_roadmap.md's Edge
+     * extension entry, added 2026-09-02). */
+    val PUBLISHED_EDGE_EXTENSION_ID: String? = null
+
     private val installDir: File
         get() = Paths.get(System.getProperty("user.home"), ".mypwdtool", "chromehost").toFile()
 
@@ -77,14 +85,20 @@ object NativeHostInstaller {
     private fun hostBinaryPath(distDir: File): File =
         File(distDir, if (isWindows) "bin/chromeHost.bat" else "bin/chromeHost")
 
-    fun writeManifest(distDir: File, extensionId: String): File {
+    /** Both browsers read the exact same native-messaging manifest shape and can share one file
+     * on disk — only the registry location each browser scans differs (see
+     * [registerWindowsHost]). `allowed_origins` lists every extension ID (Chrome + Edge) allowed
+     * to talk to this host; a blank/null ID is dropped rather than emitted as an empty entry. */
+    fun writeManifest(distDir: File, extensionIds: List<String>): File {
+        val origins = extensionIds.filter { it.isNotBlank() }
+            .joinToString(", ") { "\"chrome-extension://$it/\"" }
         val manifest = """
             {
               "name": "$HOST_NAME",
               "description": "My Pwd Tool native messaging host",
               "path": "${hostBinaryPath(distDir).absolutePath.replace("\\", "\\\\")}",
               "type": "stdio",
-              "allowed_origins": ["chrome-extension://$extensionId/"]
+              "allowed_origins": [$origins]
             }
         """.trimIndent()
         val manifestFile = File(distDir, "$HOST_NAME.json")
@@ -92,34 +106,50 @@ object NativeHostInstaller {
         return manifestFile
     }
 
-    /** Writes `HKCU\Software\Google\Chrome\NativeMessagingHosts\<host>` → manifest path, via
-     * `reg.exe` — the only way to reach that exact registry location from pure JVM without JNI
+    /** Registry roots each Chromium browser scans for native-messaging hosts. Both point at the
+     * same manifest file — Edge is just Chromium with its own browser-specific registry subtree,
+     * not a different host protocol, so registering it is "one more `reg add` call," not a
+     * separate binary/manifest (see the 2026-09-02 Edge-support scoping discussion). */
+    private val nativeMessagingHostRoots = listOf(
+        "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts",
+        "HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts",
+    )
+
+    /** Writes `<root>\<host>` → manifest path under every root in [nativeMessagingHostRoots], via
+     * `reg.exe` — the only way to reach these exact registry locations from pure JVM without JNI
      * (`java.util.prefs.Preferences` writes under a fixed `JavaSoft\Prefs` subtree it doesn't
-     * let callers escape, so it can't target this key). No-ops with a log line on non-Windows. */
+     * let callers escape, so it can't target these keys). No-ops with a log line on non-Windows.
+     * Registering Edge's key is harmless even before an Edge Add-ons listing exists — an unused
+     * registry entry pointing at a host no Edge extension is yet allowed to reach. */
     fun registerWindowsHost(manifestFile: File): Result<Unit> {
         if (!isWindows) {
             println("[ChromeHost] registerWindowsHost: not Windows, skipping (manifest written to ${manifestFile.absolutePath})")
             return Result.success(Unit)
         }
         return runCatching {
-            val process = ProcessBuilder(
-                "reg", "add",
-                "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\$HOST_NAME",
-                "/ve", "/d", manifestFile.absolutePath, "/f",
-            ).redirectErrorStream(true).start()
-            val exitCode = process.waitFor()
-            if (exitCode != 0) {
-                val output = process.inputStream.bufferedReader().readText()
-                error("reg.exe exited $exitCode: $output")
+            for (root in nativeMessagingHostRoots) {
+                val process = ProcessBuilder(
+                    "reg", "add", "$root\\$HOST_NAME",
+                    "/ve", "/d", manifestFile.absolutePath, "/f",
+                ).redirectErrorStream(true).start()
+                val exitCode = process.waitFor()
+                if (exitCode != 0) {
+                    val output = process.inputStream.bufferedReader().readText()
+                    error("reg.exe exited $exitCode for $root: $output")
+                }
             }
         }
     }
 
-    /** Full one-shot flow: extract distribution, write manifest for `extensionId`, register the
-     * registry key. Called from SettingsDialog.kt once the user pastes their extension ID. */
-    fun install(extensionId: String = PUBLISHED_EXTENSION_ID): Result<Unit> = runCatching {
+    /** Full one-shot flow: extract distribution, write one manifest allowing both the Chrome and
+     * Edge extension IDs, register the registry key under both browsers' roots. Called from
+     * SettingsDialog.kt once the user pastes their extension ID(s). */
+    fun install(
+        extensionId: String = PUBLISHED_EXTENSION_ID,
+        edgeExtensionId: String? = PUBLISHED_EDGE_EXTENSION_ID,
+    ): Result<Unit> = runCatching {
         val distDir = extractDistribution()
-        val manifest = writeManifest(distDir, extensionId)
+        val manifest = writeManifest(distDir, listOfNotNull(extensionId, edgeExtensionId))
         registerWindowsHost(manifest).getOrThrow()
     }
 }
