@@ -91,6 +91,22 @@ class RelayAPIClient(
         performRequest(request)
     }
 
+    // MARK: - PATCH /devices
+
+    /** Updates the relay's own `device_name` record for this device (§4.4) — stored
+     * server-side for diagnostics only, distinct from the `sender_device_name` field gossiped
+     * peer-to-peer in the encrypted heartbeat/upsert payloads (see SyncManager's
+     * `renameDevice`), which is what other paired devices actually display. */
+    suspend fun renameDevice(sendToken: String, name: String) {
+        val body = buildJsonObject { put("device_name", name) }
+        val request = HttpRequest.newBuilder(URI.create("$baseUrl/devices"))
+            .header("Content-Type", "application/json")
+            .header("Authorization", "Bearer $sendToken")
+            .method("PATCH", HttpRequest.BodyPublishers.ofString(body.toString()))
+            .build()
+        performRequest(request)
+    }
+
     // MARK: - POST /messages
 
     suspend fun sendMessage(msg: OutboundRelayMessage, sendToken: String): SendResponse {

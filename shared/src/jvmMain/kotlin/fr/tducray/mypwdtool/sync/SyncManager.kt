@@ -278,17 +278,30 @@ class SyncManager(
         if (store.isConfigured) startEngine()
     }
 
-    /** Renames this device locally and pushes the new name to peers on the next heartbeat.
-     * There's deliberately no dedicated "rename" wire message — peers only learn about a
-     * renamed device the next time it sends anything, heartbeat included, via the already
-     * -optional `sender_device_name` field. Resetting `lastHeartbeatSentAt` and kicking the
-     * engine makes that "next time" now instead of up to 30 minutes away (matches the same
-     * fix in Swift's SyncManager.swift). */
+    /** Renames this device: updates the relay's own `device_name` record (§4.4, diagnostics
+     * only) via PATCH /devices, and separately pushes the new name to paired peers on the next
+     * heartbeat via the encrypted `sender_device_name` payload field — the two are unrelated on
+     * the wire (one is a plaintext relay-visible field, the other is inside the E2EE payload
+     * peers actually display), so both need updating for the rename to be visible everywhere.
+     * Resetting `lastHeartbeatSentAt` and kicking the engine makes the peer-facing heartbeat go
+     * out now instead of up to 30 minutes away (matches the same fix in Swift's
+     * SyncManager.swift). */
     fun renameDevice(newName: String) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
         store.deviceName = trimmed
         lastHeartbeatSentAt = null
+        store.sendToken?.let { sendToken ->
+            scope.launch {
+                try {
+                    client.renameDevice(sendToken, trimmed)
+                } catch (e: Exception) {
+                    // Best-effort: the relay's copy is diagnostics-only, so a failed PATCH here
+                    // (offline, transient error) shouldn't block the peer-facing rename below.
+                    println("[Sync] relay device rename failed (non-fatal): $e")
+                }
+            }
+        }
         forceSyncNow()
     }
 
