@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
@@ -79,11 +80,33 @@ import javax.crypto.AEADBadTagException
  * scope, see `project_windows_client_scope.md`), no real favicon fetching yet (gradient fallback
  * tile only, see [EntryIcon]).
  */
-fun main() = application {
+fun main() {
+    // Hiding to the tray on close (see below) means a user unaware of that behavior can launch
+    // the app a second time (e.g. double-clicking the desktop icon) while the first instance is
+    // still running in the background — a second full instance against the same vault DB is
+    // untested and not something to risk. Must run before `application { }` builds any window or
+    // opens the vault, and must actually stop the process (`return`) rather than merely skip UI.
+    if (!SingleInstanceGuard.acquireOrNotifyExisting()) return
+    application { mainWindow() }
+}
+
+@Composable
+private fun ApplicationScope.mainWindow() {
     // Password managers conventionally hide to a tray/menu-bar icon on close rather than quitting
     // outright (per explicit direction, 2026-07-24) — the window's close button hides it, and
     // "Quit" in the tray menu is the only way to actually exit.
     var isWindowVisible by remember { mutableStateOf(true) }
+
+    // A later launch (blocked by SingleInstanceGuard from ever opening its own window) connects
+    // to this instance's guard socket instead, which flips `showRequested` from a background
+    // thread — polled here rather than mutated directly from that thread, since Compose state is
+    // meant to be touched from the UI/applier thread.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(300)
+            if (SingleInstanceGuard.showRequested.getAndSet(false)) isWindowVisible = true
+        }
+    }
 
     Tray(
         icon = appLogo,
