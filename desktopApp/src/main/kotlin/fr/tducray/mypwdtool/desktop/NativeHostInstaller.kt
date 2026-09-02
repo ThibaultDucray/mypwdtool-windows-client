@@ -31,13 +31,11 @@ object NativeHostInstaller {
     /** Chrome Web Store item ID (fixed once the item is created, unaffected by draft/review/publish state). */
     const val PUBLISHED_EXTENSION_ID = "bjiohdihkilmeeonjmniaajdneimfoaj"
 
-    /** Microsoft Edge Add-ons store item ID — Edge has its own store (separate from the Chrome
-     * Web Store), so a Chromium-based extension published to both gets two different IDs. Null
-     * until that listing exists; `install()` simply skips Edge's `allowed_origins` entry and
-     * registry key while this is null, so v1.1 ships with Chrome-only registration and Edge
-     * support is a one-line fill-in once the listing is live (see project_roadmap.md's Edge
-     * extension entry, added 2026-09-02). */
-    val PUBLISHED_EDGE_EXTENSION_ID: String? = null
+    /** Microsoft Edge Add-ons store item's CRX ID — the identifier Edge actually uses in the
+     * `chrome-extension://<id>/` origin (equivalent to Chrome's extension ID; the store's
+     * separate "Store ID" is a Microsoft catalog identifier, not this). Submitted for review
+     * 2026-09-03; the ID itself is fixed regardless of review outcome. */
+    val PUBLISHED_EDGE_EXTENSION_ID: String? = "cdnbdaglgchhepajhknfbbhlnglpfokk"
 
     private val installDir: File
         get() = Paths.get(System.getProperty("user.home"), ".mypwdtool", "chromehost").toFile()
