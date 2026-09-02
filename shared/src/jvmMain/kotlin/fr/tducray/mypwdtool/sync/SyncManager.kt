@@ -278,6 +278,20 @@ class SyncManager(
         if (store.isConfigured) startEngine()
     }
 
+    /** Renames this device locally and pushes the new name to peers on the next heartbeat.
+     * There's deliberately no dedicated "rename" wire message — peers only learn about a
+     * renamed device the next time it sends anything, heartbeat included, via the already
+     * -optional `sender_device_name` field. Resetting `lastHeartbeatSentAt` and kicking the
+     * engine makes that "next time" now instead of up to 30 minutes away (matches the same
+     * fix in Swift's SyncManager.swift). */
+    fun renameDevice(newName: String) {
+        val trimmed = newName.trim()
+        if (trimmed.isEmpty()) return
+        store.deviceName = trimmed
+        lastHeartbeatSentAt = null
+        forceSyncNow()
+    }
+
     fun resumeIfNeeded() {
         if (pollJob == null) startEngine()
     }
@@ -606,7 +620,17 @@ class SyncManager(
             println("[Sync] last-seen update skipped: no peer matched senderDeviceId=$relayDeviceId senderInboxId=$senderInboxId senderDeviceName=$senderDeviceName — known peers: ${store.peers.map { Triple(it.deviceName, it.inboxId, it.relayDeviceId) }}")
             return
         }
-        store.upsertPeer(peer.copy(lastSeenAt = Instant.now().toString(), relayDeviceId = relayDeviceId))
+        // A device can rename itself locally (see AppSettings/Main.kt) and has no other way to
+        // tell its peers — it just rides along on whatever it next sends, heartbeat included, in
+        // the already-optional `sender_device_name` field. Older peer builds that never populate
+        // this field pass `null` here, which correctly leaves the stored name untouched (matches
+        // the same fix in Swift's SyncManager.swift).
+        val newName = senderDeviceName?.takeIf { it.isNotEmpty() && it != peer.deviceName }
+        store.upsertPeer(peer.copy(
+            lastSeenAt = Instant.now().toString(),
+            relayDeviceId = relayDeviceId,
+            deviceName = newName ?: peer.deviceName
+        ))
     }
 
     // MARK: - Applying inbound payloads

@@ -675,17 +675,45 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
     var peerToRevoke by remember { mutableStateOf<SyncPeer?>(null) }
     var peers by remember { mutableStateOf(syncStore.peers) }
     fun refreshPeers() { peers = syncStore.peers }
+    var isRenaming by remember { mutableStateOf(false) }
+    var renameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
 
     AlertDialog(
         onDismissRequest = { if (!isLeaving) onDismiss() },
         title = { Text("Sync") },
         text = {
             Column {
-                Text(
-                    "This device (\"${syncStore.deviceName ?: "unnamed"}\") is in a sync group with:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (isRenaming) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = renameDraft,
+                            onValueChange = { renameDraft = it },
+                            label = { Text("This device's name") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = {
+                            syncManager.renameDevice(renameDraft)
+                            isRenaming = false
+                        }, enabled = renameDraft.isNotBlank()) { Text("Save") }
+                        TextButton(onClick = { isRenaming = false }) { Text("Cancel") }
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "This device (\"${syncStore.deviceName ?: "unnamed"}\") is in a sync group with:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SmallIconButton(onClick = {
+                            renameDraft = syncStore.deviceName ?: ""
+                            isRenaming = true
+                        }) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Rename this device", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 if (peers.isEmpty()) {
                     Text("No other devices yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
