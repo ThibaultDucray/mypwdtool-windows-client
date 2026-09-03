@@ -23,11 +23,15 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 APP_NAME="MyPwdTool"
 APP_BUNDLE="$REPO_ROOT/desktopApp/build/compose/binaries/main/app/$APP_NAME.app"
 DMG_DIR="$REPO_ROOT/desktopApp/build/compose/binaries/main/dmg"
-# Was hardcoded "-1.0.dmg" regardless of the app's actual packageVersion — confirmed live
+# Was hardcoded "-1.0.dmg" regardless of the app's actual appVersion — confirmed live
 # 2026-09-03: produced a file literally named MyPwdTool-1.0.dmg containing a 1.1.0 build. Read
-# the real version out of build.gradle.kts instead of letting the two silently drift apart again.
-APP_VERSION="$(grep -m1 'packageVersion = "' "$REPO_ROOT/desktopApp/build.gradle.kts" | sed -E 's/.*"([^"]+)".*/\1/')"
-DMG_PATH="$DMG_DIR/$APP_NAME-$APP_VERSION.dmg"
+# the real version out of build.gradle.kts's `appVersion` val instead of letting the two silently
+# drift apart again. Major.minor only (matching the MSI's own "-windows" naming via
+# renameWindowsInstaller in build.gradle.kts) plus an explicit "-intel-mac" suffix — ambiguous
+# without it once distributed alongside a same-version-numbered Apple Silicon/Windows build.
+APP_VERSION_FULL="$(grep -m1 '^val appVersion = "' "$REPO_ROOT/desktopApp/build.gradle.kts" | sed -E 's/.*"([^"]+)".*/\1/')"
+APP_VERSION="$(echo "$APP_VERSION_FULL" | cut -d. -f1,2)"
+DMG_PATH="$DMG_DIR/$APP_NAME-$APP_VERSION-intel-mac.dmg"
 STAGE_DIR="$(mktemp -d /tmp/mypwdtool-dmg-stage.XXXXXX)"
 
 if [ ! -x "$JAVA_HOME_X86/bin/java" ]; then

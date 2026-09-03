@@ -50,6 +50,16 @@ tasks.named("processResources") {
     dependsOn(bundleChromeHost)
 }
 
+// Single source of truth for the installer version field — was a separate hardcoded "1.1.0"
+// literal inside nativeDistributions, easy to forget to bump alongside APP_VERSION in
+// VersionCheck.kt (see that file's own doc comment on keeping all three platforms' version
+// numbers in sync). Also referenced by renameWindowsInstaller below.
+val appVersion = "1.1.0"
+// Major.minor only (not the full 3-component appVersion) — matches what's shown to users
+// elsewhere (e.g. Settings' About "beta $APP_VERSION") and the macOS Intel DMG script's own
+// "-intel-mac" naming convention (windows-client/scripts/package-macos-intel-dmg.sh).
+val majorMinorVersion = appVersion.split(".").take(2).joinToString(".")
+
 compose.desktop {
     application {
         mainClass = "fr.tducray.mypwdtool.desktop.MainKt"
@@ -84,7 +94,7 @@ compose.desktop {
             // Installer version fields (MSI/.dmg/.deb) require MAJOR > 0 and reject any
             // non-numeric suffix, so "0.9.1"/"beta" can't be expressed here — that marketing
             // label lives in SettingsDialog.kt's About section instead, where free text is fine.
-            packageVersion = "1.1.0"
+            packageVersion = appVersion
 
             // Same shield+padlock mark as the Swift app's AppIcon.appiconset, regenerated into
             // each platform's native icon format (iconutil for .icns, Pillow for .ico — see
@@ -104,3 +114,28 @@ compose.desktop {
         }
     }
 }
+
+// jpackage's own MSI naming is just "<packageName>-<packageVersion>.msi" — ambiguous once
+// distributed alongside a same-version-numbered macOS build (see the Intel DMG script's
+// "-intel-mac" suffix). Renames in place after packageMsi runs, rather than a Copy task, so
+// there's exactly one MSI in the output directory, not a duplicate under two names.
+tasks.register("renameWindowsInstaller") {
+    dependsOn("packageMsi")
+    doLast {
+        val msiDir = layout.buildDirectory.dir("compose/binaries/main/msi").get().asFile
+        msiDir.listFiles { f -> f.extension == "msi" }?.forEach { f ->
+            val target = File(msiDir, "MyPwdTool-$majorMinorVersion-windows.msi")
+            if (f.name != target.name) {
+                f.copyTo(target, overwrite = true)
+                f.delete()
+            }
+        }
+    }
+}
+// Compose Desktop only registers packageMsi when actually running on Windows (jpackage can't
+// build a Windows installer from macOS/Linux even though targetFormats lists Msi for all hosts)
+// — tasks.named() eagerly resolves and would fail the whole build script's evaluation on
+// non-Windows hosts (confirmed live 2026-09-03, broke every :desktopApp task on macOS).
+// tasks.matching{}.configureEach{} is lazy and simply matches nothing where packageMsi doesn't
+// exist, so cross-platform dev machines building other targets are unaffected.
+tasks.matching { it.name == "packageMsi" }.configureEach { finalizedBy("renameWindowsInstaller") }
