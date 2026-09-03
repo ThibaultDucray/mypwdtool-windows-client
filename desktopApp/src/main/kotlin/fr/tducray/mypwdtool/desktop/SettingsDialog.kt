@@ -202,7 +202,7 @@ fun SettingsDialog(
                         Text("MyPwdTool", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     Spacer(Modifier.height(10.dp))
-                    AboutRow("Version", "beta $APP_VERSION")
+                    AboutRow("Version", APP_VERSION)
                     AboutRow("Encryption", "AES-256-GCM (DEK + KEK)")
                     AboutRow("Key derivation", "PBKDF2-SHA256 · 400k iter.")
                     AboutRow("Associated data", "vault - entry - field")
