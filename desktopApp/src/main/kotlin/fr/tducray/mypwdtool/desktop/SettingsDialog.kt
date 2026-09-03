@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -125,39 +127,39 @@ fun SettingsDialog(
                 Spacer(Modifier.height(16.dp))
                 SectionLabel("Chrome / Edge Extension (Windows)")
                 SettingsCard {
-                    var status by remember { mutableStateOf<String?>(null) }
+                    // Keyed by Browser.name rather than one remembered var per browser, so a
+                    // future Firefox case (see project_roadmap.md item 7b) is one more enum entry,
+                    // not new state/UI here — matches Swift's SettingsView equivalent.
                     var showAdvanced by remember { mutableStateOf(false) }
-                    var extensionId by remember {
-                        mutableStateOf(db.getSetting("chrome_extension_id") ?: NativeHostInstaller.PUBLISHED_EXTENSION_ID)
-                    }
-                    Text(
-                        "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click Register. " +
-                            "One registration covers both browsers.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(
-                            onClick = {
-                                db.setSetting("chrome_extension_id", extensionId)
-                                status = NativeHostInstaller.install(extensionId).fold(
-                                    onSuccess = { "Registered." },
-                                    onFailure = { "Failed: ${it.message}" },
-                                )
-                            },
-                        ) { Text("Register", fontSize = 13.sp) }
-                        status?.let {
-                            Spacer(Modifier.width(8.dp))
-                            Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val customIds = remember {
+                        mutableStateMapOf<String, String>().apply {
+                            NativeHostInstaller.Browser.entries.forEach {
+                                put(it.name, db.getSetting("${it.name.lowercase()}_extension_id") ?: "")
+                            }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "ID: $extensionId",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    )
+                    val statuses = remember { mutableStateMapOf<String, String>() }
+
+                    fun register(browser: NativeHostInstaller.Browser) {
+                        val customId = customIds[browser.name].orEmpty()
+                        db.setSetting("${browser.name.lowercase()}_extension_id", customId)
+                        statuses[browser.name] = NativeHostInstaller.install(browser, customId.ifBlank { null }).fold(
+                            onSuccess = { "Registered." },
+                            onFailure = { "Failed: ${it.message}" },
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeHostInstaller.Browser.entries.forEach { browser ->
+                            Button(onClick = { register(browser) }) { Text("Register ${browser.displayName}", fontSize = 13.sp) }
+                        }
+                    }
+                    NativeHostInstaller.Browser.entries.forEach { browser ->
+                        statuses[browser.name]?.let {
+                            Spacer(Modifier.height(2.dp))
+                            Text("${browser.displayName}: $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     Spacer(Modifier.height(6.dp))
                     SettingsRow(
                         icon = Icons.Filled.Build,
@@ -167,19 +169,28 @@ fun SettingsDialog(
                     if (showAdvanced) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Only needed for a locally loaded unpacked build (chrome://extensions, Developer mode) — its ID differs from the published one.",
+                            "Only needed for a locally loaded unpacked build (Developer mode) — its ID differs from the published one. Leave empty to use the published ID.",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = extensionId,
-                            onValueChange = { extensionId = it; status = null },
-                            label = { Text("Extension ID", fontSize = 12.sp) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        NativeHostInstaller.Browser.entries.forEach { browser ->
+                            OutlinedTextField(
+                                value = customIds[browser.name].orEmpty(),
+                                onValueChange = { customIds[browser.name] = it; statuses.remove(browser.name) },
+                                label = { Text("${browser.displayName} extension ID", fontSize = 12.sp) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 Spacer(Modifier.height(16.dp))

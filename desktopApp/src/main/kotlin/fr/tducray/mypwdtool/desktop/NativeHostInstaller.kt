@@ -37,6 +37,15 @@ object NativeHostInstaller {
      * 2026-09-03; the ID itself is fixed regardless of review outcome. */
     val PUBLISHED_EDGE_EXTENSION_ID: String? = "cdnbdaglgchhepajhknfbbhlnglpfokk"
 
+    /** Registered independently per browser (not one shared multi-origin manifest) — a user
+     * running only Chrome shouldn't need Edge's extension ID (or vice versa) just to register
+     * the one they actually use. Ready for a future `FIREFOX` case (see project_roadmap.md's
+     * item 7b) — matches Swift's `ChromeExtensionInstaller.Browser`. */
+    enum class Browser(val displayName: String, val registryRoot: String, val publishedExtensionId: String?) {
+        CHROME("Chrome", "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts", NativeHostInstaller.PUBLISHED_EXTENSION_ID),
+        EDGE("Edge", "HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts", NativeHostInstaller.PUBLISHED_EDGE_EXTENSION_ID),
+    }
+
     private val installDir: File
         get() = Paths.get(System.getProperty("user.home"), ".mypwdtool", "chromehost").toFile()
 
@@ -83,71 +92,56 @@ object NativeHostInstaller {
     private fun hostBinaryPath(distDir: File): File =
         File(distDir, if (isWindows) "bin/chromeHost.bat" else "bin/chromeHost")
 
-    /** Both browsers read the exact same native-messaging manifest shape and can share one file
-     * on disk — only the registry location each browser scans differs (see
-     * [registerWindowsHost]). `allowed_origins` lists every extension ID (Chrome + Edge) allowed
-     * to talk to this host; a blank/null ID is dropped rather than emitted as an empty entry. */
-    fun writeManifest(distDir: File, extensionIds: List<String>): File {
-        val origins = extensionIds.filter { it.isNotBlank() }
-            .joinToString(", ") { "\"chrome-extension://$it/\"" }
+    /** Writes a manifest with `allowed_origins` naming exactly `extensionId` — one file per
+     * browser (named distinctly per browser so a Chrome install and an Edge install don't
+     * overwrite each other's manifest on disk), matching Swift's per-browser
+     * `ChromeExtensionInstaller.install`. */
+    private fun writeManifest(distDir: File, browser: Browser, extensionId: String): File {
         val manifest = """
             {
               "name": "$HOST_NAME",
               "description": "My Pwd Tool native messaging host",
               "path": "${hostBinaryPath(distDir).absolutePath.replace("\\", "\\\\")}",
               "type": "stdio",
-              "allowed_origins": [$origins]
+              "allowed_origins": ["chrome-extension://$extensionId/"]
             }
         """.trimIndent()
-        val manifestFile = File(distDir, "$HOST_NAME.json")
+        val manifestFile = File(distDir, "$HOST_NAME.${browser.name.lowercase()}.json")
         manifestFile.writeText(manifest)
         return manifestFile
     }
 
-    /** Registry roots each Chromium browser scans for native-messaging hosts. Both point at the
-     * same manifest file — Edge is just Chromium with its own browser-specific registry subtree,
-     * not a different host protocol, so registering it is "one more `reg add` call," not a
-     * separate binary/manifest (see the 2026-09-02 Edge-support scoping discussion). */
-    private val nativeMessagingHostRoots = listOf(
-        "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts",
-        "HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts",
-    )
-
-    /** Writes `<root>\<host>` → manifest path under every root in [nativeMessagingHostRoots], via
-     * `reg.exe` — the only way to reach these exact registry locations from pure JVM without JNI
-     * (`java.util.prefs.Preferences` writes under a fixed `JavaSoft\Prefs` subtree it doesn't
-     * let callers escape, so it can't target these keys). No-ops with a log line on non-Windows.
-     * Registering Edge's key is harmless even before an Edge Add-ons listing exists — an unused
-     * registry entry pointing at a host no Edge extension is yet allowed to reach. */
-    fun registerWindowsHost(manifestFile: File): Result<Unit> {
+    /** Writes `<browser.registryRoot>\<host>` → manifest path via `reg.exe` — the only way to
+     * reach this exact registry location from pure JVM without JNI (`java.util.prefs.Preferences`
+     * writes under a fixed `JavaSoft\Prefs` subtree it doesn't let callers escape, so it can't
+     * target this key). No-ops with a log line on non-Windows. */
+    private fun registerWindowsHost(browser: Browser, manifestFile: File): Result<Unit> {
         if (!isWindows) {
-            println("[ChromeHost] registerWindowsHost: not Windows, skipping (manifest written to ${manifestFile.absolutePath})")
+            println("[ChromeHost] registerWindowsHost(${browser.displayName}): not Windows, skipping (manifest written to ${manifestFile.absolutePath})")
             return Result.success(Unit)
         }
         return runCatching {
-            for (root in nativeMessagingHostRoots) {
-                val process = ProcessBuilder(
-                    "reg", "add", "$root\\$HOST_NAME",
-                    "/ve", "/d", manifestFile.absolutePath, "/f",
-                ).redirectErrorStream(true).start()
-                val exitCode = process.waitFor()
-                if (exitCode != 0) {
-                    val output = process.inputStream.bufferedReader().readText()
-                    error("reg.exe exited $exitCode for $root: $output")
-                }
+            val process = ProcessBuilder(
+                "reg", "add", "${browser.registryRoot}\\$HOST_NAME",
+                "/ve", "/d", manifestFile.absolutePath, "/f",
+            ).redirectErrorStream(true).start()
+            val exitCode = process.waitFor()
+            if (exitCode != 0) {
+                val output = process.inputStream.bufferedReader().readText()
+                error("reg.exe exited $exitCode for ${browser.registryRoot}: $output")
             }
         }
     }
 
-    /** Full one-shot flow: extract distribution, write one manifest allowing both the Chrome and
-     * Edge extension IDs, register the registry key under both browsers' roots. Called from
-     * SettingsDialog.kt once the user pastes their extension ID(s). */
-    fun install(
-        extensionId: String = PUBLISHED_EXTENSION_ID,
-        edgeExtensionId: String? = PUBLISHED_EDGE_EXTENSION_ID,
-    ): Result<Unit> = runCatching {
+    /** Full one-shot flow for one browser: extract distribution, write its manifest, register its
+     * registry key. Pass `extensionId` to override [Browser.publishedExtensionId] (e.g. a locally
+     * loaded unpacked dev build's ID) — called from SettingsDialog.kt's per-browser Register
+     * button. */
+    fun install(browser: Browser, extensionId: String? = null): Result<Unit> = runCatching {
+        val resolvedId = extensionId?.takeIf { it.isNotBlank() } ?: browser.publishedExtensionId
+        requireNotNull(resolvedId) { "${browser.displayName}'s extension isn't published yet — enter its ID manually." }
         val distDir = extractDistribution()
-        val manifest = writeManifest(distDir, listOfNotNull(extensionId, edgeExtensionId))
-        registerWindowsHost(manifest).getOrThrow()
+        val manifest = writeManifest(distDir, browser, resolvedId)
+        registerWindowsHost(browser, manifest).getOrThrow()
     }
 }
