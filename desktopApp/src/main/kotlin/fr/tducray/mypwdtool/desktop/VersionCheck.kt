@@ -24,6 +24,8 @@ internal const val APP_VERSION = "1.1"
  * identically for `file://` and `https://`. */
 internal const val VERSION_CHECK_URL = "https://tducray.fr/mypwdtool/version.json"
 
+private val versionCheckJson = Json { ignoreUnknownKeys = true }
+
 @Serializable
 data class VersionInfo(
     val latest: String,
@@ -62,7 +64,7 @@ suspend fun checkForUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
     try {
         val json = URI(VERSION_CHECK_URL).toURL().openStream().use { it.readBytes() }
             .toString(Charsets.UTF_8)
-        val info = Json { ignoreUnknownKeys = true }.decodeFromString(VersionInfo.serializer(), json)
+        val info = versionCheckJson.decodeFromString(VersionInfo.serializer(), json)
         if (isNewerVersion(info.latest, APP_VERSION)) UpdateCheckResult.UpdateAvailable(info)
         else UpdateCheckResult.UpToDate
     } catch (e: Exception) {

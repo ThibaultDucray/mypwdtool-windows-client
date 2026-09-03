@@ -20,10 +20,10 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudQueue
-import androidx.compose.material.icons.filled.Help
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
@@ -197,7 +197,7 @@ fun SettingsDialog(
                     AboutRow("Associated data", "vault - entry - field")
                     AboutRow("Storage", "SQLite (local)")
                     SettingsDivider()
-                    SettingsRow(icon = Icons.Filled.Help, label = "Help", onClick = {
+                    SettingsRow(icon = Icons.AutoMirrored.Filled.Help, label = "Help", onClick = {
                         runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://tducray.fr/mypwdtool/")) }
                     })
                     SettingsDivider()
