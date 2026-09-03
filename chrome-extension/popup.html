@@ -17,6 +17,12 @@
     <p class="muted">Loading…</p>
   </div>
 
+  <div id="view-native-error" class="view hidden">
+    <p class="error">Couldn't reach MyPwdTool.</p>
+    <p class="muted">Make sure the MyPwdTool app is installed, running, and its native messaging host is registered (Settings → Chrome / Edge Extension → Register).</p>
+    <p id="native-error-detail" class="muted"></p>
+  </div>
+
   <div id="view-locked" class="view hidden">
     <p class="muted">Vault is locked.</p>
     <form id="unlock-form">
