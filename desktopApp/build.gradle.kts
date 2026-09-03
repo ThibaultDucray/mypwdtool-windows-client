@@ -109,6 +109,13 @@ compose.desktop {
                 // created no desktop shortcut or Start Menu entry at all.
                 shortcut = true
                 menuGroup = "MyPwdTool"
+                // Without a FIXED upgradeUuid, jpackage generates a new random one on every
+                // build, so Windows Installer treats each MSI as an unrelated product and
+                // refuses to install over an existing one ("Another version of this product is
+                // already installed") instead of offering an in-place upgrade — confirmed live
+                // 2026-09-04. This value must never change once set, or every future release
+                // breaks upgrades from anything built before the change the same way.
+                upgradeUuid = "E41D5795-0EB2-424B-918C-F218712A0337"
             }
             linux { iconFile.set(project.file("icons/mypwdtool.png")) }
         }
