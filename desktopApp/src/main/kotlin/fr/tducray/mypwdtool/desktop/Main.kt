@@ -472,6 +472,28 @@ private fun VaultScreen(
         refresh()
     }
 
+    /** The real, irreversible removal — matches EntryDetailView's permanentlyDeleteEntry.
+     * Only meaningful for an entry already in the Bin (deletedAt != null). */
+    fun permanentlyDeleteEntry(entry: Entry) {
+        db.deleteEntry(entry.id)
+        syncManager.enqueueDelete(entryId = entry.id)
+        securityLogger.log(SecurityEventType.ENTRY_DELETED, detail = entry.name)
+        if (selection == entry.id) selection = null
+        refresh()
+    }
+
+    var listEntryToDelete by remember { mutableStateOf<Entry?>(null) }
+    var showListPermaDeleteConfirm by remember { mutableStateOf(false) }
+
+    fun requestDelete(entry: Entry) {
+        if (entry.deletedAt != null) {
+            listEntryToDelete = entry
+            showListPermaDeleteConfirm = true
+        } else {
+            trashEntry(entry)
+        }
+    }
+
     /** Gates any navigation away from the current entry — if it has unsaved edits, defer the
      * change behind a discard-confirm dialog instead of silently losing them. */
     fun requestSelectionChange(change: () -> Unit) {
@@ -581,7 +603,7 @@ private fun VaultScreen(
                                 isSelected = isSelected,
                                 faviconService = faviconService,
                                 onClick = { requestSelectionChange { selection = entry.id } },
-                                onDeleteRequested = { trashEntry(entry) },
+                                onDeleteRequested = { requestDelete(entry) },
                             )
                         }
                     }
@@ -713,6 +735,23 @@ private fun VaultScreen(
             onShowBackup = { showSettingsDialog = false; showBackupDialog = true },
             onLockVault = { securityLogger.log(SecurityEventType.VAULT_LOCKED); showSettingsDialog = false; onLock() },
             onDismiss = { showSettingsDialog = false },
+        )
+    }
+
+    if (showListPermaDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showListPermaDeleteConfirm = false },
+            title = { Text("Permanently delete this entry?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showListPermaDeleteConfirm = false
+                    listEntryToDelete?.let { permanentlyDeleteEntry(it) }
+                    listEntryToDelete = null
+                }) { Text("Delete Permanently") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showListPermaDeleteConfirm = false; listEntryToDelete = null }) { Text("Cancel") }
+            },
         )
     }
 }
@@ -1067,7 +1106,10 @@ private fun EntryRow(
     // Right-click → Delete, matching Swift's .contextMenu on each row exactly (confirm-before-
     // delete still happens one level up, in VaultScreen, same as the Swift confirmationDialog).
     androidx.compose.foundation.ContextMenuArea(
-        items = { listOf(androidx.compose.foundation.ContextMenuItem("Delete", onDeleteRequested)) },
+        items = {
+            val label = if (entry.deletedAt != null) "Delete Permanently" else "Delete"
+            listOf(androidx.compose.foundation.ContextMenuItem(label, onDeleteRequested))
+        },
     ) {
         Row(
             Modifier
