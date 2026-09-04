@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
                 background = AppBackground,
                 surface = androidx.compose.ui.graphics.Color.White,
                 surfaceVariant = AppSectionBackground,
+                outlineVariant = androidx.compose.ui.graphics.Color(0xFFDDDDE3),
             )) {
                 AppRoot(dbPath = dbPath)
             }
@@ -211,7 +213,7 @@ private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Passwords") },
+                title = { Text("My Passwords", fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
                 },
@@ -221,20 +223,28 @@ private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, 
             FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Add entry") }
         },
     ) { padding ->
-        if (entries.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("No entries yet — tap + to add one.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-                items(entries, key = { it.id }) { entry ->
-                    ListItem(
-                        headlineContent = { Text(entry.name) },
-                        supportingContent = entry.username?.let { { Text(it) } },
-                        leadingContent = { Icon(if (entry.entryType == EntryType.CARD) Icons.Filled.CreditCard else Icons.Filled.Lock, contentDescription = null) },
-                        modifier = Modifier.clickable { onEntryClick(entry.id) },
-                    )
-                    HorizontalDivider()
+        // A visible gap (app background showing through) between the header pane and the list,
+        // rather than the list sitting flush under the title/settings row.
+        Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
+            Spacer(Modifier.height(12.dp))
+            if (entries.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No entries yet — tap + to add one.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        items(entries, key = { it.id }) { entry ->
+                            ListItem(
+                                headlineContent = { Text(entry.name, fontWeight = FontWeight.Bold) },
+                                supportingContent = entry.username?.let { { Text(it) } },
+                                leadingContent = { Icon(if (entry.entryType == EntryType.CARD) Icons.Filled.CreditCard else Icons.Filled.Lock, contentDescription = null) },
+                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                                modifier = Modifier.clickable { onEntryClick(entry.id) },
+                            )
+                            HorizontalDivider()
+                        }
+                    }
                 }
             }
         }
@@ -395,12 +405,14 @@ private fun EntryTypeSegmentedControl(selected: EntryType, onSelect: (EntryType)
             selected = selected == EntryType.LOGIN,
             onClick = { onSelect(EntryType.LOGIN) },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            border = SegmentedButtonDefaults.borderStroke(color = MaterialTheme.colorScheme.outlineVariant),
             label = { Text("Login") },
         )
         SegmentedButton(
             selected = selected == EntryType.CARD,
             onClick = { onSelect(EntryType.CARD) },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            border = SegmentedButtonDefaults.borderStroke(color = MaterialTheme.colorScheme.outlineVariant),
             label = { Text("Card") },
         )
     }
