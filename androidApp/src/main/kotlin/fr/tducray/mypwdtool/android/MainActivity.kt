@@ -3,8 +3,10 @@ package fr.tducray.mypwdtool.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -50,12 +52,21 @@ class MainActivity : ComponentActivity() {
         // living under a per-user directory only that user account can read.
         val dbPath = getDatabasePath("vault.db").absolutePath
         setContent {
-            MaterialTheme {
+            // Grouped light-gray background + white section cards, matching the Swift app's
+            // grouped-form look, instead of Material's default flat white-on-white.
+            MaterialTheme(colorScheme = lightColorScheme(
+                background = AppBackground,
+                surface = androidx.compose.ui.graphics.Color.White,
+                surfaceVariant = AppSectionBackground,
+            )) {
                 AppRoot(dbPath = dbPath)
             }
         }
     }
 }
+
+private val AppBackground = androidx.compose.ui.graphics.Color(0xFFF2F2F7)
+private val AppSectionBackground = androidx.compose.ui.graphics.Color(0xFFEDEDF2)
 
 @Composable
 private fun AppRoot(dbPath: String) {
@@ -314,53 +325,46 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
         Column(
             Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
-            Row {
-                FilterChip(selected = entryType == EntryType.LOGIN, onClick = { entryType = EntryType.LOGIN }, label = { Text("Login") })
-                Spacer(Modifier.width(8.dp))
-                FilterChip(selected = entryType == EntryType.CARD, onClick = { entryType = EntryType.CARD }, label = { Text("Card") })
-            }
-            Spacer(Modifier.height(16.dp))
+            EntryTypeSegmentedControl(entryType, { entryType = it })
+            Spacer(Modifier.height(20.dp))
 
-            Text("General", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            if (entryType == EntryType.LOGIN) {
-                OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = website, onValueChange = { website = it }, label = { Text("Website") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            } else {
-                OutlinedTextField(value = cardNumber, onValueChange = { cardNumber = it }, label = { Text("Card number") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = cardExpiry, onValueChange = { cardExpiry = it }, label = { Text("Expiry") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = cardCvv, onValueChange = { cardCvv = it }, label = { Text("CVV") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            FormSectionLabel("General")
+            FormSection {
+                FormField(name, { name = it }, "Name")
+                if (entryType == EntryType.LOGIN) {
+                    FormField(username, { username = it }, "Username")
+                    FormField(website, { website = it }, "Website")
+                } else {
+                    FormField(cardNumber, { cardNumber = it }, "Card number", keyboardType = KeyboardType.Number)
+                    FormField(cardExpiry, { cardExpiry = it }, "Expiry")
+                    FormField(
+                        cardCvv, { cardCvv = it }, "CVV", keyboardType = KeyboardType.Number,
+                        visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { RevealCopyIcons(passwordRevealed, { passwordRevealed = !passwordRevealed }, cardCvv, clipboard) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            FormSectionLabel("Password")
+            FormSection {
+                FormField(
+                    password, { password = it }, "Password",
                     visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = { RevealCopyIcons(passwordRevealed, { passwordRevealed = !passwordRevealed }, cardCvv, clipboard) },
-                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = { RevealCopyIcons(passwordRevealed, { passwordRevealed = !passwordRevealed }, password, clipboard) },
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
-            Text("Password", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            OutlinedTextField(
-                value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true,
-                visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = { RevealCopyIcons(passwordRevealed, { passwordRevealed = !passwordRevealed }, password, clipboard) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(16.dp))
-            Text("Note", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            OutlinedTextField(value = note, onValueChange = { note = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(20.dp))
+            FormSectionLabel("Note")
+            FormSection {
+                FormField(note, { note = it }, placeholder = "Note", minLines = 3, showDivider = false)
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -380,6 +384,83 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             dismissButton = { TextButton(onClick = { showConfirmDelete = false }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun EntryTypeSegmentedControl(selected: EntryType, onSelect: (EntryType) -> Unit) {
+    // iOS-style pill segmented control (Swift's Connexion/Carte bancaire toggle) rather than
+    // Material's default filter chips — a single rounded track with a white selected segment.
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        SegmentedButton(
+            selected = selected == EntryType.LOGIN,
+            onClick = { onSelect(EntryType.LOGIN) },
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            label = { Text("Login") },
+        )
+        SegmentedButton(
+            selected = selected == EntryType.CARD,
+            onClick = { onSelect(EntryType.CARD) },
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            label = { Text("Card") },
+        )
+    }
+}
+
+@Composable
+private fun FormSectionLabel(text: String) {
+    Text(
+        text.uppercase(), style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+    )
+}
+
+/** A grouped white-on-gray card, matching the Swift app's rounded form sections. */
+@Composable
+private fun FormSection(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 4.dp), content = content)
+    }
+}
+
+/** A borderless white field inside a [FormSection], mirroring the Swift grouped-row style. */
+@Composable
+private fun FormField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    minLines: Int = 1,
+    showDivider: Boolean = true,
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        singleLine = minLines == 1,
+        minLines = minLines,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        visualTransformation = visualTransformation,
+        trailingIcon = trailingIcon,
+        shape = RoundedCornerShape(10.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            disabledContainerColor = MaterialTheme.colorScheme.surface,
+            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+    )
+    if (showDivider) Spacer(Modifier.height(1.dp))
 }
 
 @Composable
