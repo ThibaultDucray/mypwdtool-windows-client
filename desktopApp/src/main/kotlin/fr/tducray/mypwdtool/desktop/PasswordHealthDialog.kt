@@ -38,6 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -150,16 +151,7 @@ fun PasswordHealthDialog(db: VaultDatabase, dek: ByteArray, controller: Password
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Password Health", modifier = Modifier.weight(1f))
-                if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
-                } else {
-                    TextButton(onClick = { refresh() }) {
-                        Icon(Icons.Filled.Autorenew, contentDescription = "Refresh", modifier = Modifier.size(16.dp))
-                    }
-                }
-                TextButton(onClick = { controller.checkAllBreaches(issues) { loadFromDb() } }, enabled = !isLoading) {
-                    Icon(if (controller.isChecking) Icons.Filled.Stop else Icons.Filled.Shield, contentDescription = "Check breaches", modifier = Modifier.size(16.dp))
-                }
+                if (isLoading) CircularProgressIndicator(modifier = Modifier.size(16.dp))
             }
         },
         text = {
@@ -175,6 +167,24 @@ fun PasswordHealthDialog(db: VaultDatabase, dek: ByteArray, controller: Password
                 val scrollState = rememberScrollState()
                 Box(Modifier.heightIn(max = 480.dp).width(520.dp)) {
                     Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { refresh() }, enabled = !isLoading, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.Autorenew, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Refresh", fontSize = 13.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { controller.checkAllBreaches(issues) { loadFromDb() } },
+                                enabled = !isLoading,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(if (controller.isChecking) Icons.Filled.Stop else Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (controller.isChecking) "Stop check" else "Check breaches", fontSize = 13.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+
                         ScoreHeader(healthScore, issues.size, weakEntries.size, reusedEntries.size, outdatedEntries.size, breachedEntries.size, activeFilter) {
                             activeFilter = if (activeFilter == it) HealthFilter.ALL else it
                         }

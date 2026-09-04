@@ -118,16 +118,6 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: Password
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
                 title = { Text("Password Health", fontWeight = FontWeight.Bold) },
-                actions = {
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp).padding(end = 8.dp), strokeWidth = 2.dp)
-                    } else {
-                        IconButton(onClick = { refresh() }) { Icon(Icons.Filled.Autorenew, contentDescription = "Refresh") }
-                    }
-                    IconButton(onClick = { controller.checkAllBreaches(issues) { loadFromDb() } }, enabled = !isLoading) {
-                        Icon(if (controller.isChecking) Icons.Filled.Stop else Icons.Filled.Shield, contentDescription = "Check breaches")
-                    }
-                },
             )
         },
     ) { padding ->
@@ -148,6 +138,28 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: Password
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { refresh() }, enabled = !isLoading, modifier = Modifier.weight(1f)) {
+                        if (isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Autorenew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text("Refresh")
+                    }
+                    OutlinedButton(
+                        onClick = { controller.checkAllBreaches(issues) { loadFromDb() } },
+                        enabled = !isLoading,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(if (controller.isChecking) Icons.Filled.Stop else Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (controller.isChecking) "Stop check" else "Check breaches")
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
                 ScoreHeader(healthScore, issues.size, weakEntries.size, reusedEntries.size, outdatedEntries.size, breachedEntries.size, activeFilter) {
                     activeFilter = if (activeFilter == it) HealthFilter.ALL else it
                 }
