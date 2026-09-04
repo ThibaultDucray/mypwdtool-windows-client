@@ -102,9 +102,18 @@ private fun AppRoot(dbPath: String) {
 
     val currentDek = dek
     if (currentDek == null) {
-        UnlockScreen(db) { newDek -> dek = newDek }
+        UnlockScreen(db) { newDek ->
+            dek = newDek
+            fr.tducray.mypwdtool.security.SecurityEventLogger(db, newDek).log(fr.tducray.mypwdtool.security.SecurityEventType.VAULT_UNLOCKED)
+        }
     } else {
-        VaultScreen(db = db, dek = currentDek, onLock = { dek = null })
+        VaultScreen(
+            db = db, dek = currentDek,
+            onLock = {
+                fr.tducray.mypwdtool.security.SecurityEventLogger(db, currentDek).log(fr.tducray.mypwdtool.security.SecurityEventType.VAULT_LOCKED)
+                dek = null
+            },
+        )
     }
 }
 
@@ -217,7 +226,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 route = VaultRoute.List
             } else {
                 EntryFormScreen(
-                    db = db, dek = dek, existing = entry,
+                    db = db, dek = dek, existing = entry, securityLogger = securityLogger,
                     onBack = { route = VaultRoute.List },
                     onSaved = { refresh(); route = VaultRoute.List },
                     onDeleted = { refresh(); route = VaultRoute.List },
@@ -225,7 +234,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             }
         }
         is VaultRoute.New -> EntryFormScreen(
-            db = db, dek = dek, existing = null,
+            db = db, dek = dek, existing = null, securityLogger = securityLogger,
             onBack = { route = VaultRoute.List },
             onSaved = { refresh(); route = VaultRoute.List },
             onDeleted = {},
@@ -238,7 +247,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             onShowSync = { route = VaultRoute.Sync },
             onChangePassword = { showChangePassword = true },
         )
-        is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, onBack = { route = VaultRoute.Settings })
+        is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, dek = dek, onBack = { route = VaultRoute.Settings })
         is VaultRoute.Sync -> SyncScreen(db = db, dek = dek, securityLogger = securityLogger, onBack = { route = VaultRoute.Settings })
     }
 
@@ -298,7 +307,7 @@ private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, 
  * and edit into separate screens, so this doesn't either.
  */
 @Composable
-private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
+private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
     val vaultId = db.vaultId?.toString() ?: "unknown-vault"
     val entryId = existing?.id ?: UUID.randomUUID()
     val clipboard = LocalClipboardManager.current
@@ -339,6 +348,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                     entryType = entryType, createdAt = now, updatedAt = now,
                 )
             )
+            securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_CREATED, detail = name)
         } else {
             db.updateEntry(
                 existing.copy(
@@ -348,6 +358,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                     entryType = entryType, updatedAt = now,
                 )
             )
+            securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_UPDATED, detail = name)
         }
         onSaved()
     }
@@ -406,7 +417,17 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 FormField(
                     password, { password = it }, "Password",
                     visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = { RevealCopyIcons(passwordRevealed, { passwordRevealed = !passwordRevealed }, password, clipboard) },
+                    trailingIcon = {
+                        RevealCopyIcons(
+                            passwordRevealed,
+                            {
+                                if (!passwordRevealed) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_REVEALED, detail = name)
+                                passwordRevealed = !passwordRevealed
+                            },
+                            password, clipboard,
+                            onCopy = { securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED, detail = name) },
+                        )
+                    },
                 )
             }
 
@@ -427,6 +448,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             confirmButton = {
                 TextButton(onClick = {
                     db.deleteEntry(entryId)
+                    securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_DELETED, detail = name)
                     showConfirmDelete = false
                     onDeleted()
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
@@ -516,12 +538,12 @@ private fun FormField(
 }
 
 @Composable
-private fun RevealCopyIcons(revealed: Boolean, onToggleReveal: () -> Unit, value: String, clipboard: androidx.compose.ui.platform.ClipboardManager) {
+private fun RevealCopyIcons(revealed: Boolean, onToggleReveal: () -> Unit, value: String, clipboard: androidx.compose.ui.platform.ClipboardManager, onCopy: (() -> Unit)? = null) {
     Row {
         IconButton(onClick = onToggleReveal) {
             Icon(if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
         }
-        IconButton(onClick = { clipboard.setText(AnnotatedString(value)) }) {
+        IconButton(onClick = { clipboard.setText(AnnotatedString(value)); onCopy?.invoke() }) {
             Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
         }
     }
@@ -653,8 +675,11 @@ private fun AboutRow(label: String, value: String) {
 }
 
 @Composable
-private fun ActivityLogScreen(db: VaultDatabase, onBack: () -> Unit) {
+private fun ActivityLogScreen(db: VaultDatabase, dek: ByteArray, onBack: () -> Unit) {
     val events = remember { db.fetchSecurityEvents(200) }
+    val vaultId = db.vaultId?.toString() ?: "unknown-vault"
+    val formatter = remember { java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(java.time.ZoneId.systemDefault()) }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -671,9 +696,13 @@ private fun ActivityLogScreen(db: VaultDatabase, onBack: () -> Unit) {
             LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
                 items(events, key = { it.id }) { event ->
                     val type = fr.tducray.mypwdtool.security.SecurityEventType.entries.firstOrNull { it.rawValue == event.eventType }
+                    val detail = event.encryptedDetail?.let {
+                        runCatching { CryptoManager.decrypt(it, dek, CryptoManager.aad(vaultId, event.id.toString(), "security_event")) }.getOrNull()
+                    }
+                    val label = type?.displayName ?: event.eventType
                     ListItem(
-                        headlineContent = { Text(type?.displayName ?: event.eventType) },
-                        supportingContent = { Text(event.occurredAt.toString()) },
+                        headlineContent = { Text(if (detail.isNullOrEmpty()) label else "$label — $detail") },
+                        supportingContent = { Text(formatter.format(event.occurredAt)) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                     )
                     HorizontalDivider()
