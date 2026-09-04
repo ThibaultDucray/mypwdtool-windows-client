@@ -76,6 +76,30 @@ private fun AppRoot(dbPath: String) {
     val db = remember { VaultDatabase.open(context, dbPath) }
     var dek by remember { mutableStateOf<ByteArray?>(null) }
 
+    // Enforces "Require master password every" (SettingsScreen) — Android has no long-running
+    // foreground process to poll like desktopApp's Main.kt loop, so this reacts to ON_STOP/ON_START
+    // instead: remember when the app left the foreground, and re-lock on return if enough time
+    // passed. No effect while unlocked-and-foregrounded, or while already locked.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        var backgroundedAtMillis: Long? = null
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> backgroundedAtMillis = System.currentTimeMillis()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    val bg = backgroundedAtMillis
+                    if (bg != null && dek != null) {
+                        val elapsedMinutes = (System.currentTimeMillis() - bg) / 60_000
+                        if (elapsedMinutes >= getRequirePasswordInterval(db).minutes) dek = null
+                    }
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val currentDek = dek
     if (currentDek == null) {
         UnlockScreen(db) { newDek -> dek = newDek }
@@ -165,6 +189,9 @@ private sealed class VaultRoute {
     data object List : VaultRoute()
     data class Detail(val id: UUID) : VaultRoute()
     data object New : VaultRoute()
+    data object Settings : VaultRoute()
+    data object ActivityLog : VaultRoute()
+    data object Sync : VaultRoute()
 }
 
 @Composable
@@ -173,14 +200,16 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     fun refresh() { entries = db.fetchAllEntries().filter { it.deletedAt == null } }
 
     var route by remember { mutableStateOf<VaultRoute>(VaultRoute.List) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showChangePassword by remember { mutableStateOf(false) }
+    val securityLogger = remember { fr.tducray.mypwdtool.security.SecurityEventLogger(db, dek) }
 
     when (val current = route) {
         is VaultRoute.List -> EntryListScreen(
             entries = entries,
             onEntryClick = { route = VaultRoute.Detail(it) },
             onAdd = { route = VaultRoute.New },
-            onSettings = { showSettings = true },
+            onSettings = { route = VaultRoute.Settings },
+            onLock = onLock,
         )
         is VaultRoute.Detail -> {
             val entry = entries.firstOrNull { it.id == current.id }
@@ -201,20 +230,31 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             onSaved = { refresh(); route = VaultRoute.List },
             onDeleted = {},
         )
+        is VaultRoute.Settings -> SettingsScreen(
+            db = db,
+            onBack = { route = VaultRoute.List },
+            onLock = onLock,
+            onShowActivityLog = { route = VaultRoute.ActivityLog },
+            onShowSync = { route = VaultRoute.Sync },
+            onChangePassword = { showChangePassword = true },
+        )
+        is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, onBack = { route = VaultRoute.Settings })
+        is VaultRoute.Sync -> SyncScreen(db = db, dek = dek, securityLogger = securityLogger, onBack = { route = VaultRoute.Settings })
     }
 
-    if (showSettings) {
-        SettingsDialog(db = db, dek = dek, onDismiss = { showSettings = false }, onLock = onLock)
+    if (showChangePassword) {
+        ChangeMasterPasswordDialog(db = db, dek = dek, securityLogger = securityLogger, onDismiss = { showChangePassword = false })
     }
 }
 
 @Composable
-private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit) {
+private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("My Passwords", fontWeight = FontWeight.Bold) },
                 actions = {
+                    IconButton(onClick = onLock) { Icon(Icons.Filled.Lock, contentDescription = "Lock vault") }
                     IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
                 },
             )
@@ -487,47 +527,280 @@ private fun RevealCopyIcons(revealed: Boolean, onToggleReveal: () -> Unit, value
     }
 }
 
+/**
+ * "Require master password every" — matches desktopApp's AppSettings.kt/RequirePasswordInterval
+ * exactly (same setting key, same default), enforced in [AppRoot] via a lifecycle observer since
+ * Android has no long-running foreground process to poll like the desktop client's Main.kt loop.
+ */
+private enum class RequirePasswordInterval(val minutes: Int, val displayName: String) {
+    ONE_HOUR(60, "1 hour"),
+    TWO_HOURS(120, "2 hours"),
+    FOUR_HOURS(240, "4 hours"),
+    EIGHT_HOURS(480, "8 hours"),
+    ONE_DAY(1440, "1 day"),
+    TWO_DAYS(2880, "2 days"),
+    SEVEN_DAYS(10080, "7 days");
+
+    companion object {
+        val DEFAULT = FOUR_HOURS
+        fun fromMinutes(minutes: Int): RequirePasswordInterval = entries.firstOrNull { it.minutes == minutes } ?: DEFAULT
+    }
+}
+
+private const val REQUIRE_PASSWORD_INTERVAL_KEY = "require_password_every_minutes"
+
+private fun getRequirePasswordInterval(db: VaultDatabase): RequirePasswordInterval =
+    db.getSetting(REQUIRE_PASSWORD_INTERVAL_KEY)?.toIntOrNull()?.let { RequirePasswordInterval.fromMinutes(it) }
+        ?: RequirePasswordInterval.DEFAULT
+
+private fun setRequirePasswordInterval(db: VaultDatabase, interval: RequirePasswordInterval) {
+    db.setSetting(REQUIRE_PASSWORD_INTERVAL_KEY, interval.minutes.toString())
+}
+
 @Composable
-private fun SettingsDialog(db: VaultDatabase, dek: ByteArray, onDismiss: () -> Unit, onLock: () -> Unit) {
-    var showJoinSync by remember { mutableStateOf(false) }
+private fun SettingsScreen(
+    db: VaultDatabase,
+    onBack: () -> Unit,
+    onLock: () -> Unit,
+    onShowActivityLog: () -> Unit,
+    onShowSync: () -> Unit,
+    onChangePassword: () -> Unit,
+) {
+    var interval by remember { mutableStateOf(getRequirePasswordInterval(db)) }
+    var showIntervalMenu by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        ) {
+            FormSectionLabel("Security")
+            FormSection {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Require master password every", modifier = Modifier.weight(1f))
+                    Box {
+                        TextButton(onClick = { showIntervalMenu = true }) { Text(interval.displayName) }
+                        DropdownMenu(expanded = showIntervalMenu, onDismissRequest = { showIntervalMenu = false }) {
+                            RequirePasswordInterval.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.displayName) },
+                                    leadingIcon = if (option == interval) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
+                                    onClick = { interval = option; setRequirePasswordInterval(db, option); showIntervalMenu = false },
+                                )
+                            }
+                        }
+                    }
+                }
+                SettingsRow(Icons.Filled.Key, "Change master password", onChangePassword)
+                SettingsRow(Icons.Filled.Lock, "Lock vault", onLock, destructive = true)
+            }
+
+            Spacer(Modifier.height(20.dp))
+            FormSectionLabel("Vault")
+            FormSection {
+                SettingsRow(Icons.Filled.History, "Activity Log", onShowActivityLog)
+                SettingsRow(Icons.Filled.CloudQueue, "Sync", onShowSync)
+            }
+
+            Spacer(Modifier.height(20.dp))
+            FormSectionLabel("About")
+            FormSection {
+                Column(Modifier.padding(12.dp)) {
+                    AboutRow("Version", "1.1")
+                    AboutRow("Encryption", "AES-256-GCM (DEK + KEK)")
+                    AboutRow("Key derivation", "PBKDF2-SHA256 · 400k iter.")
+                    AboutRow("Storage", "SQLite (local)")
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
+    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = color)
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = color)
+    }
+}
+
+@Composable
+private fun AboutRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value)
+    }
+}
+
+@Composable
+private fun ActivityLogScreen(db: VaultDatabase, onBack: () -> Unit) {
+    val events = remember { db.fetchSecurityEvents(200) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text("Activity Log", fontWeight = FontWeight.Bold) },
+            )
+        },
+    ) { padding ->
+        if (events.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("No activity yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
+                items(events, key = { it.id }) { event ->
+                    val type = fr.tducray.mypwdtool.security.SecurityEventType.entries.firstOrNull { it.rawValue == event.eventType }
+                    ListItem(
+                        headlineContent = { Text(type?.displayName ?: event.eventType) },
+                        supportingContent = { Text(event.occurredAt.toString()) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                    )
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncScreen(db: VaultDatabase, dek: ByteArray, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val securityLogger = remember { fr.tducray.mypwdtool.security.SecurityEventLogger(db, dek) }
     val store = remember { SyncStore(db, dek) }
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
+    var joined by remember { mutableStateOf(store.isConfigured) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text("Sync", fontWeight = FontWeight.Bold) },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(padding)
+                .padding(16.dp),
+        ) {
+            if (joined) {
+                Text("Sync is enabled on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                FormSectionLabel("Join a sync group")
+                FormSection {
+                    FormField(deviceName, { deviceName = it }, "This device's name")
+                    FormField(pairingCode, { pairingCode = it }, "Pairing code")
+                }
+                syncStatus?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {
+                    scope.launch {
+                        try {
+                            val syncManager = SyncManager(db, store, dek, platform = "Android", clientVersion = "1.1", securityLogger = securityLogger)
+                            syncManager.joinGroup(pairingCode.trim(), deviceName.trim())
+                            syncStatus = null
+                            joined = true
+                        } catch (e: Exception) {
+                            syncStatus = "Failed: ${e.message}"
+                        }
+                    }
+                }) { Text("Join") }
+            }
+        }
+    }
+}
+
+/** Change-master-password flow: verify the current password actually unwraps the existing DEK,
+ * then rewrap that *same* DEK under a freshly-derived KEK — matches desktopApp's
+ * ChangeMasterPasswordDialog.kt exactly (entries never get re-encrypted). */
+@Composable
+private fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, onDismiss: () -> Unit) {
+    var currentPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var success by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Settings") },
+        title = { Text("Change master password") },
         text = {
-            Column {
-                Text("Sync", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(4.dp))
-                if (store.isConfigured) {
-                    Text("Sync is enabled.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else if (showJoinSync) {
-                    OutlinedTextField(value = deviceName, onValueChange = { deviceName = it }, label = { Text("This device's name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = pairingCode, onValueChange = { pairingCode = it }, label = { Text("Pairing code") }, modifier = Modifier.fillMaxWidth())
-                    syncStatus?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    Button(onClick = {
-                        scope.launch {
-                            try {
-                                val syncManager = SyncManager(db, store, dek, platform = "Android", clientVersion = "1.1", securityLogger = securityLogger)
-                                syncManager.joinGroup(pairingCode.trim(), deviceName.trim())
-                                syncStatus = "Joined!"
-                                showJoinSync = false
-                            } catch (e: Exception) {
-                                syncStatus = "Failed: ${e.message}"
-                            }
-                        }
-                    }) { Text("Join") }
-                } else {
-                    TextButton(onClick = { showJoinSync = true }) { Text("Join a sync group") }
+            if (success) {
+                Text("Master password changed.", color = MaterialTheme.colorScheme.primary)
+            } else {
+                Column {
+                    OutlinedTextField(value = currentPassword, onValueChange = { currentPassword = it; error = null }, label = { Text("Current password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it; error = null }, label = { Text("New password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it; error = null }, label = { Text("Confirm new password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onLock) { Text("Lock vault") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {
+            if (success) {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            } else {
+                TextButton(onClick = {
+                    val params = db.getKDFParams()
+                    val wrapped = db.getWrappedDEK()
+                    val vaultId = db.vaultId
+                    when {
+                        params == null || wrapped == null || vaultId == null -> error = "Vault is corrupted — missing keys"
+                        newPassword.isEmpty() -> error = "New password can't be empty"
+                        newPassword != confirmPassword -> error = "Passwords don't match"
+                        else -> {
+                            try {
+                                val currentKek = CryptoManager.deriveKey(currentPassword, params.salt, params.iterations)
+                                val unwrapped = CryptoManager.unwrapDEK(wrapped, currentKek)
+                                if (!unwrapped.contentEquals(dek)) {
+                                    error = "Wrong current password"
+                                } else {
+                                    val newSalt = CryptoManager.generateSalt()
+                                    val newKek = CryptoManager.deriveKey(newPassword, newSalt, params.iterations)
+                                    val newWrapped = CryptoManager.wrapDEK(dek, newKek)
+                                    db.rewrapDEK(vaultId, newSalt, params.iterations, newWrapped)
+                                    securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.MASTER_PASSWORD_CHANGED)
+                                    success = true
+                                }
+                            } catch (e: AEADBadTagException) {
+                                error = "Wrong current password"
+                            } catch (e: Exception) {
+                                error = "Wrong current password"
+                            }
+                        }
+                    }
+                }) { Text("Change") }
+            }
+        },
+        dismissButton = { if (!success) TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
