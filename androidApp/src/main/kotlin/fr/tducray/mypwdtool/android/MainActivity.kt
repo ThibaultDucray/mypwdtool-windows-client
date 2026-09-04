@@ -601,7 +601,8 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
         note != dec("note", existing.encryptedNote) || cardNumber != dec("cardNumber", existing.encryptedCardNumber) ||
         cardExpiry != dec("cardExpiry", existing.encryptedCardExpiry) || cardCvv != dec("cardCvv", existing.encryptedCardCVV) ||
         cardPin != dec("cardPin", existing.encryptedCardPin) ||
-        totpSecret != dec("totpSecret", existing.encryptedTOTPSecret)
+        totpSecret != dec("totpSecret", existing.encryptedTOTPSecret) ||
+        isFavorite != existing.isFavorite
     val canSave = name.isNotBlank() && isDirty
 
     fun enc(field: String, value: String): String? =
@@ -635,6 +636,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 entryType = entryType, isFavorite = isFavorite, updatedAt = now,
             ).also { db.updateEntry(it) }.also {
                 securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_UPDATED, detail = name)
+                if (isFavorite && !existing.isFavorite) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_FAVORITED, detail = name)
                 passwordHistory = db.fetchPasswordHistory(entryId).mapNotNull { h ->
                     runCatching { CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, entryId.toString(), "password")) }
                         .getOrNull()?.let { h.changedAt to it }
@@ -648,15 +650,15 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
         onSaved()
     }
 
-    // Immediate, independent of Save — matches desktopApp/Swift's toggleFavorite().
+    // Unlike desktopApp/Swift (which write it immediately), this just flips local state and goes
+    // through the normal Save flow like every other field — an immediate write here bypassed
+    // isDirty/canSave entirely (Save never lit up) and, since it wrote via `existing.copy(...)`
+    // without calling onSaved()/refresh(), the list never picked up the change until something
+    // else happened to refresh it — reported live as "favorite isn't saved" (it was, just never
+    // reflected after leaving the entry, 2026-09-04).
     fun toggleFavorite() {
         if (existing == null) return
-        val newValue = !isFavorite
-        isFavorite = newValue
-        val updated = existing.copy(isFavorite = newValue, updatedAt = java.time.Instant.now())
-        db.updateEntry(updated)
-        syncManager.enqueueUpsert(updated)
-        if (newValue) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_FAVORITED, detail = existing.name)
+        isFavorite = !isFavorite
     }
 
     // Soft delete — reversible via restoreEntry, purged after BinPurger.RETENTION_DAYS.
@@ -688,11 +690,18 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
         onDeleted()
     }
 
+    // Matches desktopApp's pendingSelectionChange guard — missing here entirely before
+    // (2026-09-04): leaving an edited-but-unsaved entry via back/Cancel silently discarded it,
+    // with no warning. Covers both the toolbar back arrow and the system back gesture/button.
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    fun requestBack() { if (isDirty) showDiscardConfirm = true else onBack() }
+    androidx.activity.compose.BackHandler(enabled = isDirty) { showDiscardConfirm = true }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::requestBack) {
                         Icon(if (existing == null) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (existing == null) "Cancel" else "Back")
                     }
                 },
@@ -814,6 +823,18 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 TextButton(onClick = { showConfirmDelete = false; permanentlyDeleteEntry() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { showConfirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = { Text("Discard changes?") },
+            text = { Text("This entry has unsaved changes that will be lost.") },
+            confirmButton = {
+                TextButton(onClick = { showDiscardConfirm = false; onBack() }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { showDiscardConfirm = false }) { Text("Cancel") } },
         )
     }
 }
