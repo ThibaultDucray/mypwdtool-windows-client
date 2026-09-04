@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -570,17 +571,26 @@ private fun VaultScreen(
                     Text("No entries yet", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             } else {
-                LazyColumn {
-                    items(filtered, key = { it.id }) { entry ->
-                        val isSelected = selection == entry.id
-                        EntryRow(
-                            entry = entry,
-                            isSelected = isSelected,
-                            faviconService = faviconService,
-                            onClick = { requestSelectionChange { selection = entry.id } },
-                            onDeleteRequested = { trashEntry(entry) },
-                        )
+                val listState = rememberLazyListState()
+                Box(Modifier.weight(1f)) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                        items(filtered, key = { it.id }) { entry ->
+                            val isSelected = selection == entry.id
+                            EntryRow(
+                                entry = entry,
+                                isSelected = isSelected,
+                                faviconService = faviconService,
+                                onClick = { requestSelectionChange { selection = entry.id } },
+                                onDeleteRequested = { trashEntry(entry) },
+                            )
+                        }
                     }
+                    // Only actually visible once content overflows the pane, matching every
+                    // other scrollable dialog in this app (ActivityLog, PasswordHealth, Settings).
+                    VerticalScrollbar(
+                        adapter = rememberScrollbarAdapter(listState),
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                    )
                 }
             }
         }
