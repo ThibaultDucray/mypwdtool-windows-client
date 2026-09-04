@@ -5,8 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -203,6 +205,46 @@ private sealed class VaultRoute {
     data object Sync : VaultRoute()
 }
 
+/** Port of desktopApp's SortAndFilter.kt SortOption — same four options, same default. */
+private enum class SortOption(val displayName: String) {
+    NAME_ASC("Name A→Z"), NAME_DESC("Name Z→A"), UPDATED_ASC("Updated ↑"), UPDATED_DESC("Updated ↓");
+
+    fun comparator(): Comparator<Entry> = when (this) {
+        NAME_ASC -> compareBy { it.name.lowercase() }
+        NAME_DESC -> compareByDescending { it.name.lowercase() }
+        UPDATED_ASC -> compareBy { it.updatedAt }
+        UPDATED_DESC -> compareByDescending { it.updatedAt }
+    }
+}
+
+/** Port of desktopApp's EntryTypeFilter, trimmed to FAVORITES/BIN-less v0 (no favorite flag or
+ * Bin UI on Android yet) — ALL/LOGINS/CARDS/TOTP only. */
+private enum class EntryTypeFilter(val displayName: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    ALL("All", Icons.Filled.GridView),
+    LOGINS("Login", Icons.Filled.Key),
+    CARDS("Cards", Icons.Filled.CreditCard),
+    TOTP("2FA", Icons.Filled.LockClock);
+
+    fun matches(entry: Entry): Boolean = when (this) {
+        ALL -> true
+        LOGINS -> entry.entryType == EntryType.LOGIN
+        CARDS -> entry.entryType == EntryType.CARD
+        TOTP -> !entry.encryptedTOTPSecret.isNullOrBlank()
+    }
+}
+
+/** Port of desktopApp's SearchScope — which entry field(s) the search text is matched against. */
+private enum class SearchScope(val displayName: String) {
+    ALL_FIELDS("All fields"), NAME("Name"), USERNAME("Username"), URL("URL");
+
+    fun matches(entry: Entry, query: String): Boolean = when (this) {
+        ALL_FIELDS -> entry.name.lowercase().contains(query) || (entry.username?.lowercase()?.contains(query) == true) || entry.websites.any { it.lowercase().contains(query) }
+        NAME -> entry.name.lowercase().contains(query)
+        USERNAME -> entry.username?.lowercase()?.contains(query) == true
+        URL -> entry.websites.any { it.lowercase().contains(query) }
+    }
+}
+
 @Composable
 private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var entries by remember { mutableStateOf(db.fetchAllEntries().filter { it.deletedAt == null }) }
@@ -212,9 +254,26 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var showChangePassword by remember { mutableStateOf(false) }
     val securityLogger = remember { fr.tducray.mypwdtool.security.SecurityEventLogger(db, dek) }
 
+    var query by remember { mutableStateOf("") }
+    var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
+    var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
+    var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
+    val displayedEntries = remember(entries, query, searchScope, typeFilter, sortOption) {
+        val q = query.trim().lowercase()
+        entries
+            .filter { typeFilter.matches(it) }
+            .filter { q.isEmpty() || searchScope.matches(it, q) }
+            .sortedWith(sortOption.comparator())
+    }
+
     when (val current = route) {
         is VaultRoute.List -> EntryListScreen(
-            entries = entries,
+            entries = displayedEntries,
+            allEntries = entries,
+            query = query, onQueryChange = { query = it },
+            searchScope = searchScope, onSearchScopeChange = { searchScope = it },
+            typeFilter = typeFilter, onTypeFilterChange = { typeFilter = it },
+            sortOption = sortOption, onSortChange = { sortOption = it },
             onEntryClick = { route = VaultRoute.Detail(it) },
             onAdd = { route = VaultRoute.New },
             onSettings = { route = VaultRoute.Settings },
@@ -257,7 +316,15 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
 }
 
 @Composable
-private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit) {
+private fun EntryListScreen(
+    entries: List<Entry>,
+    allEntries: List<Entry>,
+    query: String, onQueryChange: (String) -> Unit,
+    searchScope: SearchScope, onSearchScopeChange: (SearchScope) -> Unit,
+    typeFilter: EntryTypeFilter, onTypeFilterChange: (EntryTypeFilter) -> Unit,
+    sortOption: SortOption, onSortChange: (SortOption) -> Unit,
+    onEntryClick: (UUID) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onLock: () -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -276,9 +343,38 @@ private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, 
         // rather than the list sitting flush under the title/settings row.
         Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             Spacer(Modifier.height(12.dp))
+
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextField(
+                    value = query, onValueChange = onQueryChange,
+                    placeholder = { Text("Search…") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(4.dp))
+                SortMenuButton(sortOption, onSortChange)
+                TypeFilterMenuButton(typeFilter, allEntries, onTypeFilterChange)
+            }
+            if (query.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                SearchScopeChipsRow(searchScope, onSearchScopeChange)
+            }
+            Spacer(Modifier.height(8.dp))
+
             if (entries.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No entries yet — tap + to add one.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (allEntries.isEmpty()) "No entries yet — tap + to add one." else "No entries match.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             } else {
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
@@ -296,6 +392,67 @@ private fun EntryListScreen(entries: List<Entry>, onEntryClick: (UUID) -> Unit, 
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) { Icon(Icons.Filled.SwapVert, contentDescription = "Sort") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            SortOption.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.displayName) },
+                    leadingIcon = if (option == current) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
+                    onClick = { onChange(option); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, onChange: (EntryTypeFilter) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(current.icon, contentDescription = "Filter", tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            EntryTypeFilter.entries.forEach { filter ->
+                val count = entries.count { filter.matches(it) }
+                DropdownMenuItem(
+                    text = { Text(if (count > 0) "${filter.displayName}  ($count)" else filter.displayName) },
+                    leadingIcon = { Icon(filter.icon, contentDescription = null) },
+                    onClick = { onChange(filter); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchScopeChipsRow(current: SearchScope, onChange: (SearchScope) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        SearchScope.entries.forEachIndexed { index, scope ->
+            val isSelected = scope == current
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                    .clickable { onChange(scope) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    scope.displayName,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (index != SearchScope.entries.lastIndex) Spacer(Modifier.width(6.dp))
         }
     }
 }
