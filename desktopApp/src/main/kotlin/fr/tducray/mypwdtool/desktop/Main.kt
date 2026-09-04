@@ -406,6 +406,7 @@ private fun VaultScreen(
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showJoinGroupDialog by remember { mutableStateOf(false) }
     var showActivityLogDialog by remember { mutableStateOf(false) }
+    var showPasswordHealthDialog by remember { mutableStateOf(false) }
     val faviconService = remember { FaviconService(db) }
     val securityLogger = remember(dek) { SecurityEventLogger(db, dek) }
 
@@ -672,6 +673,14 @@ private fun VaultScreen(
         ActivityLogDialog(db = db, dek = dek, onDismiss = { showActivityLogDialog = false })
     }
 
+    if (showPasswordHealthDialog) {
+        PasswordHealthDialog(
+            db = db, dek = dek,
+            onSelectEntry = { id -> showPasswordHealthDialog = false; selection = id },
+            onDismiss = { showPasswordHealthDialog = false },
+        )
+    }
+
     if (showSettingsDialog) {
         SettingsDialog(
             db = db,
@@ -679,6 +688,7 @@ private fun VaultScreen(
             securityLogger = securityLogger,
             onShowActivityLog = { showSettingsDialog = false; showActivityLogDialog = true },
             onShowSync = { showSettingsDialog = false; showJoinGroupDialog = true },
+            onShowPasswordHealth = { showSettingsDialog = false; showPasswordHealthDialog = true },
             onLockVault = { securityLogger.log(SecurityEventType.VAULT_LOCKED); showSettingsDialog = false; onLock() },
             onDismiss = { showSettingsDialog = false },
         )

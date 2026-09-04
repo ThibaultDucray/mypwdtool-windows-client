@@ -1,5 +1,6 @@
 package fr.tducray.mypwdtool.vault
 
+import fr.tducray.mypwdtool.health.AuditRecord
 import java.time.Instant
 import java.util.UUID
 
@@ -45,6 +46,21 @@ interface VaultStorage {
         encryptedDetail: String? = null,
     )
     fun fetchSecurityEvents(limit: Int = 200): List<SecurityEventRow>
+
+    // Password health audit — port of DatabaseManager.swift's password_audit table access.
+    /** Most recent `changedAt` per entry from password history — used to determine rotation age
+     * (falls back to the entry's own createdAt when it has no history yet). */
+    fun fetchLatestPasswordChangeDates(): Map<UUID, Instant>
+    fun upsertAuditRecords(records: List<AuditRecord>)
+    fun fetchAllAuditRecords(): List<AuditRecord>
+    fun fetchAuditRecord(entryId: UUID): AuditRecord?
+    /** Deletes audit rows whose entry no longer exists — cross-vault contamination guard, same
+     * as Swift's purgeOrphanedAuditRecords, called once per load. */
+    fun purgeOrphanedAuditRecords()
+    /** Persists an HIBP check result, creating a stub audit row first if none exists yet (so the
+     * result is stored even before a full audit runs). */
+    fun saveHIBPResult(entryId: UUID, breachCount: Int)
+    fun deleteAuditRecord(entryId: UUID)
 }
 
 data class KDFParams(val salt: ByteArray, val iterations: Int, val algorithm: String)

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
@@ -68,6 +69,7 @@ fun SettingsDialog(
     securityLogger: SecurityEventLogger,
     onShowActivityLog: () -> Unit,
     onShowSync: () -> Unit,
+    onShowPasswordHealth: () -> Unit,
     onLockVault: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -119,6 +121,8 @@ fun SettingsDialog(
                 Spacer(Modifier.height(16.dp))
                 SectionLabel("Vault")
                 SettingsCard {
+                    SettingsRow(icon = Icons.Filled.HealthAndSafety, label = "Password Health", onClick = onShowPasswordHealth)
+                    SettingsDivider()
                     SettingsRow(icon = Icons.Filled.History, label = "Activity Log", onClick = onShowActivityLog)
                     SettingsDivider()
                     SettingsRow(icon = Icons.Filled.CloudQueue, label = "Sync", onClick = onShowSync)

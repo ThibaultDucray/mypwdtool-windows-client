@@ -1,5 +1,6 @@
 package fr.tducray.mypwdtool.vault
 
+import fr.tducray.mypwdtool.health.AuditRecord
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -12,12 +13,13 @@ import java.util.UUID
 
 /**
  * Port of `Database/DatabaseManager.swift`, trimmed to what's in v1 scope (see
- * `project_windows_client_scope.md` in memory) — no `password_audit`/`duplicate_pairs` tables (no
- * health check, no duplicate detection in scope), no `pending_sync_entries` (that table exists
- * specifically because the Safari extension can't link `SyncManager.swift` directly — doesn't
- * apply here, since this client's sync engine runs in the same process and can enqueue directly).
- * Column names/schema otherwise match exactly — this is the same vault format shared entries sync
- * into, from Apple devices as much as this one.
+ * `project_windows_client_scope.md` in memory) — `password_audit` was added 2026-09-04 for the
+ * password health feature, but still no `duplicate_pairs` table (duplicate detection lives
+ * androidApp-side only for now, see DuplicateDetector.kt), no `pending_sync_entries` (that table
+ * exists specifically because the Safari extension can't link `SyncManager.swift` directly —
+ * doesn't apply here, since this client's sync engine runs in the same process and can enqueue
+ * directly). Column names/schema otherwise match exactly — this is the same vault format shared
+ * entries sync into, from Apple devices as much as this one.
  */
 class VaultDatabase private constructor(private val connection: Connection) : AutoCloseable, VaultStorage {
 
@@ -127,6 +129,20 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
                 domain     TEXT PRIMARY KEY,
                 data       BLOB NOT NULL,
                 fetched_at TEXT NOT NULL
+            );""",
+            """CREATE TABLE IF NOT EXISTS password_audit (
+                entry_id             TEXT PRIMARY KEY,
+                is_weak              INTEGER NOT NULL DEFAULT 0,
+                is_reused            INTEGER NOT NULL DEFAULT 0,
+                is_outdated          INTEGER NOT NULL DEFAULT 0,
+                strength_raw         INTEGER,
+                days_since_rotation  INTEGER,
+                reuse_count          INTEGER NOT NULL DEFAULT 0,
+                reused_entry_ids     TEXT,
+                reused_entry_names   TEXT,
+                audited_at           TEXT NOT NULL,
+                hibp_breach_count    INTEGER,
+                hibp_checked_at      TEXT
             );""",
         )
         connection.createStatement().use { stmt ->
@@ -479,6 +495,134 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
         Unit
     }
 
+    // MARK: - Password health audit
+
+    override fun fetchLatestPasswordChangeDates(): Map<UUID, Instant> = synchronized(lock) {
+        val result = mutableMapOf<UUID, Instant>()
+        connection.prepareStatement("SELECT entry_id, MAX(changed_at) FROM password_history GROUP BY entry_id;").use { ps ->
+            ps.executeQuery().use { rs ->
+                while (rs.next()) {
+                    val id = rs.getString(1)?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: continue
+                    val date = rs.getString(2)?.let { runCatching { parseInstant(it) }.getOrNull() } ?: continue
+                    result[id] = date
+                }
+            }
+        }
+        result
+    }
+
+    override fun upsertAuditRecords(records: List<AuditRecord>): Unit = synchronized(lock) {
+        connection.prepareStatement(
+            """INSERT INTO password_audit
+                (entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
+                 reuse_count, reused_entry_ids, reused_entry_names, audited_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(entry_id) DO UPDATE SET
+                 is_weak = excluded.is_weak, is_reused = excluded.is_reused, is_outdated = excluded.is_outdated,
+                 strength_raw = excluded.strength_raw, days_since_rotation = excluded.days_since_rotation,
+                 reuse_count = excluded.reuse_count, reused_entry_ids = excluded.reused_entry_ids,
+                 reused_entry_names = excluded.reused_entry_names, audited_at = excluded.audited_at;"""
+        ).use { ps ->
+            for (r in records) {
+                ps.setString(1, r.entryId.toString())
+                ps.setInt(2, if (r.isWeak) 1 else 0)
+                ps.setInt(3, if (r.isReused) 1 else 0)
+                ps.setInt(4, if (r.isOutdated) 1 else 0)
+                ps.setIntOrNull(5, r.strengthRaw)
+                ps.setIntOrNull(6, r.daysSinceRotation)
+                ps.setInt(7, r.reuseCount)
+                ps.setStringOrNull(8, if (r.reusedEntryIds.isEmpty()) null else json.encodeToString(ListSerializer(String.serializer()), r.reusedEntryIds.map { it.toString() }))
+                ps.setStringOrNull(9, if (r.reusedEntryNames.isEmpty()) null else json.encodeToString(ListSerializer(String.serializer()), r.reusedEntryNames))
+                ps.setString(10, formatInstant(r.auditedAt))
+                ps.addBatch()
+            }
+            ps.executeBatch()
+        }
+        Unit
+    }
+
+    override fun fetchAllAuditRecords(): List<AuditRecord> = synchronized(lock) {
+        val result = mutableListOf<AuditRecord>()
+        connection.prepareStatement(
+            """SELECT entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
+                      reuse_count, reused_entry_ids, reused_entry_names, audited_at,
+                      hibp_breach_count, hibp_checked_at
+               FROM password_audit;"""
+        ).use { ps ->
+            ps.executeQuery().use { rs -> while (rs.next()) result.add(rowToAuditRecord(rs)) }
+        }
+        result
+    }
+
+    override fun fetchAuditRecord(entryId: UUID): AuditRecord? = synchronized(lock) {
+        connection.prepareStatement(
+            """SELECT entry_id, is_weak, is_reused, is_outdated, strength_raw, days_since_rotation,
+                      reuse_count, reused_entry_ids, reused_entry_names, audited_at,
+                      hibp_breach_count, hibp_checked_at
+               FROM password_audit WHERE entry_id = ?;"""
+        ).use { ps ->
+            ps.setString(1, entryId.toString())
+            ps.executeQuery().use { rs -> if (rs.next()) return@synchronized rowToAuditRecord(rs) }
+        }
+        null
+    }
+
+    override fun purgeOrphanedAuditRecords(): Unit = synchronized(lock) {
+        connection.prepareStatement("DELETE FROM password_audit WHERE entry_id NOT IN (SELECT id FROM entries);").use { it.executeUpdate() }
+        Unit
+    }
+
+    override fun saveHIBPResult(entryId: UUID, breachCount: Int): Unit = synchronized(lock) {
+        val now = formatInstant(Instant.now())
+        connection.prepareStatement(
+            """INSERT INTO password_audit
+                (entry_id, is_weak, is_reused, is_outdated, reuse_count, audited_at, hibp_breach_count, hibp_checked_at)
+               VALUES (?, 0, 0, 0, 0, ?, ?, ?)
+               ON CONFLICT(entry_id) DO UPDATE SET hibp_breach_count = excluded.hibp_breach_count, hibp_checked_at = excluded.hibp_checked_at;"""
+        ).use { ps ->
+            ps.setString(1, entryId.toString())
+            ps.setString(2, now)
+            ps.setInt(3, breachCount)
+            ps.setString(4, now)
+            ps.executeUpdate()
+        }
+        Unit
+    }
+
+    override fun deleteAuditRecord(entryId: UUID): Unit = synchronized(lock) {
+        connection.prepareStatement("DELETE FROM password_audit WHERE entry_id = ?;").use { ps ->
+            ps.setString(1, entryId.toString())
+            ps.executeUpdate()
+        }
+        Unit
+    }
+
+    private fun rowToAuditRecord(rs: ResultSet): AuditRecord {
+        val reusedIds = rs.getString("reused_entry_ids")?.let { s ->
+            runCatching { json.decodeFromString(ListSerializer(String.serializer()), s).map(UUID::fromString) }.getOrDefault(emptyList())
+        } ?: emptyList()
+        val reusedNames = rs.getString("reused_entry_names")?.let { s ->
+            runCatching { json.decodeFromString(ListSerializer(String.serializer()), s) }.getOrDefault(emptyList())
+        } ?: emptyList()
+        val strengthRaw = rs.getInt("strength_raw").takeUnless { rs.wasNull() }
+        val daysSince = rs.getInt("days_since_rotation").takeUnless { rs.wasNull() }
+        val hibpCount = rs.getInt("hibp_breach_count").takeUnless { rs.wasNull() }
+        return AuditRecord(
+            entryId = UUID.fromString(rs.getString("entry_id")),
+            isWeak = rs.getInt("is_weak") != 0,
+            isReused = rs.getInt("is_reused") != 0,
+            isOutdated = rs.getInt("is_outdated") != 0,
+            strengthRaw = strengthRaw,
+            daysSinceRotation = daysSince,
+            reuseCount = rs.getInt("reuse_count"),
+            reusedEntryIds = reusedIds,
+            reusedEntryNames = reusedNames,
+            auditedAt = parseInstant(rs.getString("audited_at")),
+            hibpBreachCount = hibpCount,
+            hibpCheckedAt = rs.getString("hibp_checked_at")?.let(::parseInstant),
+        )
+    }
+
     // MARK: - Row <-> Entry mapping
 
     private fun bindEntry(ps: PreparedStatement, entry: Entry) {
@@ -550,4 +694,8 @@ class VaultDatabase private constructor(private val connection: Connection) : Au
 
 private fun PreparedStatement.setStringOrNull(index: Int, value: String?) {
     if (value == null) setNull(index, java.sql.Types.VARCHAR) else setString(index, value)
+}
+
+private fun PreparedStatement.setIntOrNull(index: Int, value: Int?) {
+    if (value == null) setNull(index, java.sql.Types.INTEGER) else setInt(index, value)
 }
