@@ -320,7 +320,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                         Icon(if (existing == null) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (existing == null) "Cancel" else "Back")
                     }
                 },
-                title = { Text(if (existing == null) "New entry" else name.ifBlank { "Entry" }) },
+                title = { Text(if (existing == null) "New entry" else name.ifBlank { "Entry" }, fontWeight = if (existing == null) FontWeight.Normal else FontWeight.Bold) },
                 actions = {
                     if (existing != null) {
                         IconButton(onClick = { showConfirmDelete = true }) {
