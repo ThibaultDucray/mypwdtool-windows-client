@@ -254,6 +254,25 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     var showChangePassword by remember { mutableStateOf(false) }
     val securityLogger = remember { fr.tducray.mypwdtool.security.SecurityEventLogger(db, dek) }
 
+    // One live SyncManager per unlocked session, matching desktopApp's Main.kt pattern exactly
+    // (construct once right after unlock, auto-start its poll loop if already joined, wire
+    // onVaultChanged to refresh the list). Previously Android only ever built a SyncManager
+    // inside the Join-a-group button's own click handler — so once already joined, no engine
+    // ever ran again after an app restart, and even while it did run, nothing told the UI a
+    // background poll had written new rows: entries/deletes only became visible on the next full
+    // VaultScreen recomposition (i.e. an app restart), matching every symptom reported live
+    // (2026-09-04): sync only "arriving after restart", a second entry never showing up, and
+    // deletes never appearing to take effect.
+    val syncStore = remember { SyncStore(db, dek) }
+    val syncManager = remember {
+        SyncManager(
+            db, syncStore, dek, platform = "Android", clientVersion = "1.1",
+            securityLogger = securityLogger,
+            onVaultChanged = { refresh() },
+        ).also { if (syncStore.isConfigured) it.startEngine() }
+    }
+    DisposableEffect(Unit) { onDispose { syncManager.stopEngine() } }
+
     var query by remember { mutableStateOf("") }
     var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
     var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
@@ -285,7 +304,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
                 route = VaultRoute.List
             } else {
                 EntryFormScreen(
-                    db = db, dek = dek, existing = entry, securityLogger = securityLogger,
+                    db = db, dek = dek, existing = entry, securityLogger = securityLogger, syncManager = syncManager,
                     onBack = { route = VaultRoute.List },
                     onSaved = { refresh(); route = VaultRoute.List },
                     onDeleted = { refresh(); route = VaultRoute.List },
@@ -293,7 +312,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             }
         }
         is VaultRoute.New -> EntryFormScreen(
-            db = db, dek = dek, existing = null, securityLogger = securityLogger,
+            db = db, dek = dek, existing = null, securityLogger = securityLogger, syncManager = syncManager,
             onBack = { route = VaultRoute.List },
             onSaved = { refresh(); route = VaultRoute.List },
             onDeleted = {},
@@ -307,7 +326,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             onChangePassword = { showChangePassword = true },
         )
         is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, dek = dek, onBack = { route = VaultRoute.Settings })
-        is VaultRoute.Sync -> SyncScreen(db = db, dek = dek, securityLogger = securityLogger, onBack = { route = VaultRoute.Settings })
+        is VaultRoute.Sync -> SyncScreen(syncStore = syncStore, syncManager = syncManager, onBack = { route = VaultRoute.Settings })
     }
 
     if (showChangePassword) {
@@ -464,7 +483,7 @@ private fun SearchScopeChipsRow(current: SearchScope, onChange: (SearchScope) ->
  * and edit into separate screens, so this doesn't either.
  */
 @Composable
-private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
+private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, syncManager: SyncManager, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
     val vaultId = db.vaultId?.toString() ?: "unknown-vault"
     val entryId = existing?.id ?: UUID.randomUUID()
     val clipboard = LocalClipboardManager.current
@@ -508,17 +527,16 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     fun save() {
         if (!canSave) return
         val now = java.time.Instant.now()
-        if (existing == null) {
-            db.insertEntry(
-                Entry(
-                    id = entryId, name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
-                    encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
-                    encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
-                    encryptedTOTPSecret = enc("totpSecret", totpSecret),
-                    entryType = entryType, createdAt = now, updatedAt = now,
-                )
-            )
-            securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_CREATED, detail = name)
+        val saved = if (existing == null) {
+            Entry(
+                id = entryId, name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
+                encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
+                encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
+                encryptedTOTPSecret = enc("totpSecret", totpSecret),
+                entryType = entryType, createdAt = now, updatedAt = now,
+            ).also { db.insertEntry(it) }.also {
+                securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_CREATED, detail = name)
+            }
         } else {
             // Archive the outgoing password into Password History before overwriting it — matches
             // desktopApp/Swift, skipped when the password didn't actually change.
@@ -526,21 +544,24 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             if (oldEncryptedPassword != null && dec("password", oldEncryptedPassword) != password) {
                 db.insertPasswordHistory(fr.tducray.mypwdtool.vault.PasswordHistoryEntry(entryId = entryId, encryptedPassword = oldEncryptedPassword))
             }
-            db.updateEntry(
-                existing.copy(
-                    name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
-                    encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
-                    encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
-                    encryptedTOTPSecret = enc("totpSecret", totpSecret),
-                    entryType = entryType, updatedAt = now,
-                )
-            )
-            securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_UPDATED, detail = name)
-            passwordHistory = db.fetchPasswordHistory(entryId).mapNotNull { h ->
-                runCatching { CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, entryId.toString(), "password")) }
-                    .getOrNull()?.let { h.changedAt to it }
-            }.sortedByDescending { it.first }
+            existing.copy(
+                name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
+                encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
+                encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
+                encryptedTOTPSecret = enc("totpSecret", totpSecret),
+                entryType = entryType, updatedAt = now,
+            ).also { db.updateEntry(it) }.also {
+                securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_UPDATED, detail = name)
+                passwordHistory = db.fetchPasswordHistory(entryId).mapNotNull { h ->
+                    runCatching { CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, entryId.toString(), "password")) }
+                        .getOrNull()?.let { h.changedAt to it }
+                }.sortedByDescending { it.first }
+            }
         }
+        // Pushes this change out to other synced devices — previously missing entirely on
+        // Android, so entries/edits made here never left the device except via the one-time
+        // bulk sync at join time.
+        syncManager.enqueueUpsert(saved)
         onSaved()
     }
 
@@ -637,6 +658,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             confirmButton = {
                 TextButton(onClick = {
                     db.deleteEntry(entryId)
+                    syncManager.enqueueDelete(entryId)
                     securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_DELETED, detail = name)
                     showConfirmDelete = false
                     onDeleted()
@@ -996,13 +1018,12 @@ private fun ActivityLogScreen(db: VaultDatabase, dek: ByteArray, onBack: () -> U
 }
 
 @Composable
-private fun SyncScreen(db: VaultDatabase, dek: ByteArray, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, onBack: () -> Unit) {
+private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val store = remember { SyncStore(db, dek) }
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
-    var joined by remember { mutableStateOf(store.isConfigured) }
+    var joined by remember { mutableStateOf(syncStore.isConfigured) }
 
     Scaffold(
         topBar = {
@@ -1035,7 +1056,6 @@ private fun SyncScreen(db: VaultDatabase, dek: ByteArray, securityLogger: fr.tdu
                 Button(onClick = {
                     scope.launch {
                         try {
-                            val syncManager = SyncManager(db, store, dek, platform = "Android", clientVersion = "1.1", securityLogger = securityLogger)
                             syncManager.joinGroup(pairingCode.trim(), deviceName.trim())
                             syncStatus = null
                             joined = true
