@@ -324,13 +324,25 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     var cardNumber by remember { mutableStateOf(dec("cardNumber", existing?.encryptedCardNumber)) }
     var cardExpiry by remember { mutableStateOf(dec("cardExpiry", existing?.encryptedCardExpiry)) }
     var cardCvv by remember { mutableStateOf(dec("cardCvv", existing?.encryptedCardCVV)) }
+    var totpSecret by remember { mutableStateOf(dec("totpSecret", existing?.encryptedTOTPSecret)) }
     var showConfirmDelete by remember { mutableStateOf(false) }
+    var passwordHistory by remember(existing?.id) {
+        mutableStateOf(
+            existing?.let { e ->
+                db.fetchPasswordHistory(e.id).mapNotNull { h ->
+                    runCatching { CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, e.id.toString(), "password")) }
+                        .getOrNull()?.let { h.changedAt to it }
+                }.sortedByDescending { it.first }
+            } ?: emptyList()
+        )
+    }
 
     val isDirty = existing == null ||
         entryType != existing.entryType || name != existing.name || username != (existing.username ?: "") ||
         website != (existing.website ?: "") || password != dec("password", existing.encryptedPassword) ||
         note != dec("note", existing.encryptedNote) || cardNumber != dec("cardNumber", existing.encryptedCardNumber) ||
-        cardExpiry != dec("cardExpiry", existing.encryptedCardExpiry) || cardCvv != dec("cardCvv", existing.encryptedCardCVV)
+        cardExpiry != dec("cardExpiry", existing.encryptedCardExpiry) || cardCvv != dec("cardCvv", existing.encryptedCardCVV) ||
+        totpSecret != dec("totpSecret", existing.encryptedTOTPSecret)
     val canSave = name.isNotBlank() && isDirty
 
     fun enc(field: String, value: String): String? =
@@ -345,20 +357,32 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                     id = entryId, name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
                     encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
                     encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
+                    encryptedTOTPSecret = enc("totpSecret", totpSecret),
                     entryType = entryType, createdAt = now, updatedAt = now,
                 )
             )
             securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_CREATED, detail = name)
         } else {
+            // Archive the outgoing password into Password History before overwriting it — matches
+            // desktopApp/Swift, skipped when the password didn't actually change.
+            val oldEncryptedPassword = existing.encryptedPassword
+            if (oldEncryptedPassword != null && dec("password", oldEncryptedPassword) != password) {
+                db.insertPasswordHistory(fr.tducray.mypwdtool.vault.PasswordHistoryEntry(entryId = entryId, encryptedPassword = oldEncryptedPassword))
+            }
             db.updateEntry(
                 existing.copy(
                     name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
                     encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
                     encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
+                    encryptedTOTPSecret = enc("totpSecret", totpSecret),
                     entryType = entryType, updatedAt = now,
                 )
             )
             securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_UPDATED, detail = name)
+            passwordHistory = db.fetchPasswordHistory(entryId).mapNotNull { h ->
+                runCatching { CryptoManager.decrypt(h.encryptedPassword, dek, CryptoManager.aad(vaultId, entryId.toString(), "password")) }
+                    .getOrNull()?.let { h.changedAt to it }
+            }.sortedByDescending { it.first }
         }
         onSaved()
     }
@@ -429,6 +453,14 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                         )
                     },
                 )
+            }
+
+            Spacer(Modifier.height(20.dp))
+            TotpSection(existing?.id, totpSecret, { totpSecret = it }, clipboard)
+
+            if (existing != null && passwordHistory.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                PasswordHistorySection(passwordHistory, clipboard)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -535,6 +567,100 @@ private fun FormField(
             .padding(vertical = 3.dp),
     )
     if (showDivider) Spacer(Modifier.height(1.dp))
+}
+
+/**
+ * Port of desktopApp's TotpPasskeySections.kt TotpSection — collapsed "Add TOTP 2FA" button when
+ * empty, live countdown + 6-digit code when a secret is present, no QR-scan (matches desktop;
+ * Android camera-scan is a further step, not v0).
+ */
+@Composable
+private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> Unit, clipboard: androidx.compose.ui.platform.ClipboardManager) {
+    var expanded by remember(key) { mutableStateOf(secret.isNotBlank()) }
+    var showClearConfirm by remember(key) { mutableStateOf(false) }
+
+    FormSectionLabel("Two-Factor Auth")
+    if (!expanded) {
+        TextButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Add TOTP 2FA authenticator")
+        }
+        return
+    }
+
+    FormSection {
+        if (secret.isNotBlank()) {
+            var code by remember(secret) { mutableStateOf(fr.tducray.mypwdtool.totp.TOTPGenerator.generate(secret)) }
+            var secondsRemaining by remember { mutableStateOf(fr.tducray.mypwdtool.totp.TOTPGenerator.secondsRemaining()) }
+            LaunchedEffect(secret) {
+                while (true) {
+                    code = fr.tducray.mypwdtool.totp.TOTPGenerator.generate(secret)
+                    secondsRemaining = fr.tducray.mypwdtool.totp.TOTPGenerator.secondsRemaining()
+                    kotlinx.coroutines.delay(1000)
+                }
+            }
+            val currentCode = code
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("$secondsRemaining s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
+                Text(
+                    currentCode?.let { it.take(3) + " " + it.drop(3) } ?: "Invalid secret",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                if (currentCode != null) {
+                    IconButton(onClick = { clipboard.setText(AnnotatedString(currentCode)) }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy code")
+                    }
+                }
+            }
+        }
+        FormField(
+            secret, onSecretChange, "TOTP secret (base32)",
+            visualTransformation = PasswordVisualTransformation(),
+            trailingIcon = if (secret.isNotBlank()) {
+                { IconButton(onClick = { showClearConfirm = true }) { Icon(Icons.Filled.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.error) } }
+            } else null,
+            showDivider = false,
+        )
+    }
+
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("Remove this authenticator?") },
+            confirmButton = { TextButton(onClick = { onSecretChange(""); expanded = false; showClearConfirm = false }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun PasswordHistorySection(history: List<Pair<java.time.Instant, String>>, clipboard: androidx.compose.ui.platform.ClipboardManager) {
+    var expanded by remember { mutableStateOf(false) }
+    val formatter = remember { java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(java.time.ZoneId.systemDefault()) }
+
+    FormSectionLabel("Password history (${history.size})")
+    if (!expanded) {
+        TextButton(onClick = { expanded = true }) { Text("Show previous passwords") }
+        return
+    }
+    FormSection {
+        history.forEachIndexed { index, (changedAt, pwd) ->
+            var revealed by remember(changedAt) { mutableStateOf(false) }
+            Text(
+                formatter.format(changedAt), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, top = 6.dp),
+            )
+            FormField(
+                value = pwd, onValueChange = {}, placeholder = "Password",
+                visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = { RevealCopyIcons(revealed, { revealed = !revealed }, pwd, clipboard) },
+                showDivider = index != history.lastIndex,
+            )
+        }
+    }
 }
 
 @Composable
