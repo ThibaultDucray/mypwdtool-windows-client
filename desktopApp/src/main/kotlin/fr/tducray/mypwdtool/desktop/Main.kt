@@ -439,9 +439,11 @@ private fun VaultScreen(
             securityLogger = securityLogger,
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
+    val passwordHealthController = remember(dek) { PasswordHealthController(db, dek) }
     DisposableEffect(syncManager) {
         onDispose {
             syncManager.stopEngine()
+            passwordHealthController.dispose()
             onSessionChanged(null)
         }
     }
@@ -675,7 +677,7 @@ private fun VaultScreen(
 
     if (showPasswordHealthDialog) {
         PasswordHealthDialog(
-            db = db, dek = dek,
+            db = db, dek = dek, controller = passwordHealthController,
             onSelectEntry = { id -> showPasswordHealthDialog = false; selection = id },
             onDismiss = { showPasswordHealthDialog = false },
         )

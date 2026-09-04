@@ -288,7 +288,8 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             onVaultChanged = { refresh() },
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
-    DisposableEffect(Unit) { onDispose { syncManager.stopEngine() } }
+    val passwordHealthController = remember { PasswordHealthController(db, dek) }
+    DisposableEffect(Unit) { onDispose { syncManager.stopEngine(); passwordHealthController.dispose() } }
 
     fun purgeBin() {
         fr.tducray.mypwdtool.vault.BinPurger.purgeExpiredEntries(db, syncManager, securityLogger)
@@ -377,7 +378,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
         is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, dek = dek, onBack = { route = VaultRoute.Settings })
         is VaultRoute.Sync -> SyncScreen(syncStore = syncStore, syncManager = syncManager, onBack = { route = VaultRoute.Settings })
         is VaultRoute.PasswordHealth -> PasswordHealthScreen(
-            db = db, dek = dek,
+            db = db, dek = dek, controller = passwordHealthController,
             onSelectEntry = { route = VaultRoute.Detail(it) },
             onBack = { route = VaultRoute.Settings },
         )

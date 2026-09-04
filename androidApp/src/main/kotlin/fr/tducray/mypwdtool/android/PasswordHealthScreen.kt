@@ -59,15 +59,11 @@ private enum class HealthFilter(val label: String, val icon: androidx.compose.ui
  * background re-audit after every mutation.
  */
 @Composable
-fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, onSelectEntry: (UUID) -> Unit, onBack: () -> Unit) {
+fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: PasswordHealthController, onSelectEntry: (UUID) -> Unit, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var issues by remember { mutableStateOf<List<PasswordIssue>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var activeFilter by remember { mutableStateOf(HealthFilter.ALL) }
-    var isCheckingBreaches by remember { mutableStateOf(false) }
-    var breachProgress by remember { mutableStateOf(0) }
-    var breachTotal by remember { mutableStateOf(0) }
-    var breachJob by remember { mutableStateOf<Job?>(null) }
 
     fun loadFromDb() {
         val records = db.fetchAllAuditRecords().associateBy { it.entryId }
@@ -110,39 +106,6 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, onSelectEntry: (UUID
 
     LaunchedEffect(Unit) { loadFromDb(); refresh() }
 
-    fun checkAllBreaches() {
-        if (isCheckingBreaches) {
-            breachJob?.cancel()
-            isCheckingBreaches = false
-            return
-        }
-        val candidates = issues.filter { !HIBPService.isFresh(it.hibpCheckedAt) }
-        if (candidates.isEmpty()) return
-        val entryMap = db.fetchAllEntries().associateBy { it.id }
-        val vaultId = db.vaultId?.toString() ?: return
-        isCheckingBreaches = true
-        breachProgress = 0
-        breachTotal = candidates.size
-        breachJob = scope.launch {
-            for ((idx, issue) in candidates.withIndex()) {
-                val blob = entryMap[issue.entryId]?.encryptedPassword
-                if (blob != null) {
-                    val plain = runCatching {
-                        CryptoManager.decrypt(blob, dek, CryptoManager.aad(vaultId, issue.entryId.toString(), "password"))
-                    }.getOrNull()
-                    if (!plain.isNullOrEmpty()) {
-                        val count = runCatching { HIBPService.checkPassword(plain) }.getOrDefault(0)
-                        db.saveHIBPResult(issue.entryId, count)
-                    }
-                }
-                breachProgress = idx + 1
-                loadFromDb()
-                delay(700) // HIBP rate limit ~1.5 req/s
-            }
-            isCheckingBreaches = false
-        }
-    }
-
     val weakEntries = issues.filter { it.isWeak }
     val reusedEntries = issues.filter { it.isReused }
     val outdatedEntries = issues.filter { it.isOutdated }
@@ -161,8 +124,8 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, onSelectEntry: (UUID
                     } else {
                         IconButton(onClick = { refresh() }) { Icon(Icons.Filled.Autorenew, contentDescription = "Refresh") }
                     }
-                    IconButton(onClick = { checkAllBreaches() }, enabled = !isLoading) {
-                        Icon(if (isCheckingBreaches) Icons.Filled.Stop else Icons.Filled.Shield, contentDescription = "Check breaches")
+                    IconButton(onClick = { controller.checkAllBreaches(issues) { loadFromDb() } }, enabled = !isLoading) {
+                        Icon(if (controller.isChecking) Icons.Filled.Stop else Icons.Filled.Shield, contentDescription = "Check breaches")
                     }
                 },
             )
@@ -192,14 +155,14 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, onSelectEntry: (UUID
                 FilterChipsRow(activeFilter) { activeFilter = it }
                 Spacer(Modifier.height(12.dp))
 
-                if (isCheckingBreaches) {
+                if (controller.isChecking) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         LinearProgressIndicator(
-                            progress = { if (breachTotal == 0) 0f else breachProgress.toFloat() / breachTotal },
+                            progress = { if (controller.total == 0) 0f else controller.progress.toFloat() / controller.total },
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("$breachProgress/$breachTotal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${controller.progress}/${controller.total}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(8.dp))
                 }

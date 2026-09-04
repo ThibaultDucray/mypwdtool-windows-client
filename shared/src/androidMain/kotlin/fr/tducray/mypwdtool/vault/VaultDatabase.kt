@@ -45,7 +45,13 @@ class VaultDatabase private constructor(context: Context, path: String) : VaultS
          * desktop version's own `open(path: String)` — same call shape, different backing store. */
         fun open(context: Context, path: String): VaultDatabase {
             val instance = VaultDatabase(context, path)
-            instance.db // force onCreate to run
+            // onCreate only runs for a brand-new database file — an existing install (any vault.db
+            // created before a table was added here, e.g. password_audit added 2026-09-04) would
+            // never get it, crashing the first time something queried it ("no such table"),
+            // reproduced live. CREATE TABLE IF NOT EXISTS is idempotent, so just run every
+            // statement on every open — matches desktop VaultDatabase's own createTables(), which
+            // already does this unconditionally rather than relying on a one-time hook.
+            for (stmt in createStatements) instance.db.execSQL(stmt)
             return instance
         }
 
