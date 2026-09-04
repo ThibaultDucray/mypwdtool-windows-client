@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,7 +77,14 @@ fun EntryIcon(
         if (bytes != null) {
             val bitmap = remember(bytes) { runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull() }
             if (bitmap != null) {
-                Image(bitmap, contentDescription = null, modifier = Modifier.padding(size * 0.1f))
+                // Fetched favicons are tiny raster images (often 16-32px) — without fillMaxSize +
+                // an explicit ContentScale, Image lays out at the bitmap's raw pixel size instead
+                // of scaling up to the tile, rendering as a barely-visible speck in the corner.
+                Image(
+                    bitmap, contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.padding(size * 0.1f).fillMaxSize(),
+                )
             } else {
                 FallbackGlyph(entryType, size)
             }
