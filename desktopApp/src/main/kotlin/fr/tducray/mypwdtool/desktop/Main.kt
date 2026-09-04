@@ -407,6 +407,7 @@ private fun VaultScreen(
     var showJoinGroupDialog by remember { mutableStateOf(false) }
     var showActivityLogDialog by remember { mutableStateOf(false) }
     var showPasswordHealthDialog by remember { mutableStateOf(false) }
+    var showBackupDialog by remember { mutableStateOf(false) }
     val faviconService = remember { FaviconService(db) }
     val securityLogger = remember(dek) { SecurityEventLogger(db, dek) }
 
@@ -683,6 +684,14 @@ private fun VaultScreen(
         )
     }
 
+    if (showBackupDialog) {
+        BackupDialog(
+            db = db, dek = dek, syncManager = syncManager, securityLogger = securityLogger,
+            onImported = { refresh() },
+            onDismiss = { showBackupDialog = false },
+        )
+    }
+
     if (showSettingsDialog) {
         SettingsDialog(
             db = db,
@@ -691,6 +700,7 @@ private fun VaultScreen(
             onShowActivityLog = { showSettingsDialog = false; showActivityLogDialog = true },
             onShowSync = { showSettingsDialog = false; showJoinGroupDialog = true },
             onShowPasswordHealth = { showSettingsDialog = false; showPasswordHealthDialog = true },
+            onShowBackup = { showSettingsDialog = false; showBackupDialog = true },
             onLockVault = { securityLogger.log(SecurityEventType.VAULT_LOCKED); showSettingsDialog = false; onLock() },
             onDismiss = { showSettingsDialog = false },
         )
@@ -1814,5 +1824,8 @@ private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compo
     SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to Color(0xFF009688)
     SecurityEventType.PEER_LEFT_SYNC_GROUP -> Icons.Filled.GroupRemove to Color(0xFF9E9E9E)
     SecurityEventType.SYNC_MESSAGE_UNDECRYPTABLE -> Icons.Filled.Warning to Color(0xFFFF9800)
+    SecurityEventType.BACKUP_EXPORTED -> Icons.Filled.Upload to Color(0xFF009688)
+    SecurityEventType.BACKUP_IMPORTED -> Icons.Filled.Download to Color(0xFF009688)
+    SecurityEventType.CSV_IMPORTED -> Icons.Filled.Download to Color(0xFF009688)
     null -> Icons.Filled.History to Color(0xFF9E9E9E)
 }

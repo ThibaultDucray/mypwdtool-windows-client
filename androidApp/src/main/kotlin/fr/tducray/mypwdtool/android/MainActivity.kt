@@ -209,6 +209,7 @@ private sealed class VaultRoute {
     data object ActivityLog : VaultRoute()
     data object Sync : VaultRoute()
     data object PasswordHealth : VaultRoute()
+    data object Backup : VaultRoute()
 }
 
 /** Port of desktopApp's SortAndFilter.kt SortOption — same four options, same default. */
@@ -373,6 +374,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             onShowActivityLog = { route = VaultRoute.ActivityLog },
             onShowSync = { route = VaultRoute.Sync },
             onShowPasswordHealth = { route = VaultRoute.PasswordHealth },
+            onShowBackup = { route = VaultRoute.Backup },
             onChangePassword = { showChangePassword = true },
         )
         is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, dek = dek, onBack = { route = VaultRoute.Settings })
@@ -380,6 +382,11 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
         is VaultRoute.PasswordHealth -> PasswordHealthScreen(
             db = db, dek = dek, controller = passwordHealthController,
             onSelectEntry = { route = VaultRoute.Detail(it) },
+            onBack = { route = VaultRoute.Settings },
+        )
+        is VaultRoute.Backup -> BackupScreen(
+            db = db, dek = dek, syncManager = syncManager, securityLogger = securityLogger,
+            onImported = { refresh() },
             onBack = { route = VaultRoute.Settings },
         )
     }
@@ -884,7 +891,7 @@ internal fun FormSection(content: @Composable ColumnScope.() -> Unit) {
 
 /** A borderless white field inside a [FormSection], mirroring the Swift grouped-row style. */
 @Composable
-private fun FormField(
+internal fun FormField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -1081,6 +1088,7 @@ private fun SettingsScreen(
     onShowActivityLog: () -> Unit,
     onShowSync: () -> Unit,
     onShowPasswordHealth: () -> Unit,
+    onShowBackup: () -> Unit,
     onChangePassword: () -> Unit,
 ) {
     var interval by remember { mutableStateOf(getRequirePasswordInterval(db)) }
@@ -1124,11 +1132,28 @@ private fun SettingsScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            FormSectionLabel("Vault")
+            FormSectionLabel("Language")
             FormSection {
-                SettingsRow(Icons.Filled.HealthAndSafety, "Password Health", onShowPasswordHealth)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Language", modifier = Modifier.weight(1f))
+                    Text("System language", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            FormSection {
                 SettingsRow(Icons.Filled.History, "Activity Log", onShowActivityLog)
+                SettingsRow(Icons.Filled.HealthAndSafety, "Password Health", onShowPasswordHealth)
+                // Placeholder — port of Swift's "Comment vos données sont protégées" info page
+                // not written yet; shown disabled rather than omitted so the section's shape
+                // matches Swift exactly and it's easy to find once the copy exists.
+                SettingsRow(Icons.Filled.Security, "How your data is protected", {}, enabled = false)
                 SettingsRow(Icons.Filled.CloudQueue, "Sync", onShowSync)
+            }
+
+            Spacer(Modifier.height(20.dp))
+            FormSection {
+                SettingsRow(Icons.Filled.Storage, "Backup & Export", onShowBackup)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -1147,12 +1172,16 @@ private fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
-    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+internal fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false, enabled: Boolean = true) {
+    val color = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+        destructive -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1237,6 +1266,9 @@ private fun activityLogAppearance(type: fr.tducray.mypwdtool.security.SecurityEv
         fr.tducray.mypwdtool.security.SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to c(0xFF009688)
         fr.tducray.mypwdtool.security.SecurityEventType.PEER_LEFT_SYNC_GROUP -> Icons.Filled.GroupRemove to c(0xFF9E9E9E)
         fr.tducray.mypwdtool.security.SecurityEventType.SYNC_MESSAGE_UNDECRYPTABLE -> Icons.Filled.Warning to c(0xFFFF9800)
+        fr.tducray.mypwdtool.security.SecurityEventType.BACKUP_EXPORTED -> Icons.Filled.Upload to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.BACKUP_IMPORTED -> Icons.Filled.Download to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.CSV_IMPORTED -> Icons.Filled.Download to c(0xFF009688)
         null -> Icons.Filled.History to c(0xFF9E9E9E)
     }
 }

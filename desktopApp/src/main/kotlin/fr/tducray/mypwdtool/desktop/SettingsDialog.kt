@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -70,6 +72,7 @@ fun SettingsDialog(
     onShowActivityLog: () -> Unit,
     onShowSync: () -> Unit,
     onShowPasswordHealth: () -> Unit,
+    onShowBackup: () -> Unit,
     onLockVault: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -119,13 +122,31 @@ fun SettingsDialog(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Vault")
+                SectionLabel("Language")
                 SettingsCard {
-                    SettingsRow(icon = Icons.Filled.HealthAndSafety, label = "Password Health", onClick = onShowPasswordHealth)
-                    SettingsDivider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Language", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("System language", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                SettingsCard {
                     SettingsRow(icon = Icons.Filled.History, label = "Activity Log", onClick = onShowActivityLog)
                     SettingsDivider()
+                    SettingsRow(icon = Icons.Filled.HealthAndSafety, label = "Password Health", onClick = onShowPasswordHealth)
+                    SettingsDivider()
+                    // Placeholder — port of Swift's "Comment vos données sont protégées" info
+                    // page not written yet; shown disabled rather than omitted so the section's
+                    // shape matches Swift exactly and it's easy to find once the copy exists.
+                    SettingsRow(icon = Icons.Filled.Security, label = "How your data is protected", onClick = {}, enabled = false)
+                    SettingsDivider()
                     SettingsRow(icon = Icons.Filled.CloudQueue, label = "Sync", onClick = onShowSync)
+                }
+
+                Spacer(Modifier.height(16.dp))
+                SettingsCard {
+                    SettingsRow(icon = Icons.Filled.Storage, label = "Backup & Export", onClick = onShowBackup)
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -234,7 +255,7 @@ fun SettingsDialog(
 }
 
 @Composable
-private fun SettingsCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun SettingsCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -246,21 +267,25 @@ private fun SettingsCard(content: @Composable androidx.compose.foundation.layout
 }
 
 @Composable
-private fun SettingsDivider() {
+internal fun SettingsDivider() {
     Spacer(Modifier.height(4.dp))
 }
 
 @Composable
-private fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
+internal fun SettingsRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false, enabled: Boolean = true) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        val color = when {
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            destructive -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.colorScheme.onSurface
+        }
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(10.dp))
         Text(label, fontSize = 13.sp, color = color)

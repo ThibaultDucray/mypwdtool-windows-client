@@ -25,7 +25,10 @@ enum class SecurityEventType(val rawValue: String, val displayName: String) {
     SELF_REVOKED("self_revoked", "Device revoked (self-wipe)"),
     SYNC_KEY_ROTATED("sync_key_rotated", "Sync key rotated"),
     PEER_LEFT_SYNC_GROUP("peer_left_sync_group", "Device left sync group"),
-    SYNC_MESSAGE_UNDECRYPTABLE("sync_message_undecryptable", "Sync message lost (undecryptable)");
+    SYNC_MESSAGE_UNDECRYPTABLE("sync_message_undecryptable", "Sync message lost (undecryptable)"),
+    BACKUP_EXPORTED("backup_exported", "Backup exported"),
+    BACKUP_IMPORTED("backup_imported", "Backup imported"),
+    CSV_IMPORTED("csv_imported", "CSV imported");
 
     companion object {
         fun fromRawValue(value: String): SecurityEventType? = entries.firstOrNull { it.rawValue == value }
