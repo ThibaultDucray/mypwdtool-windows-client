@@ -547,6 +547,11 @@ class SyncManager(
                 if (recipients.isNotEmpty()) sendHeartbeat(recipients)
                 lastHeartbeatSentAt = now
             }
+            // Safety-net retry — see SyncOutbox's doc comment for why this exists: without it, an
+            // outbox item whose very first drain attempt failed its guards (e.g. no peers yet
+            // right after a fresh join) would sit stuck forever, since nothing else periodically
+            // retries it.
+            if (!outbox.isEmpty) sendOutboxItems()
             delay(if (fastPoll) FAST_POLL_INTERVAL_MS else NORMAL_POLL_INTERVAL_MS)
         }
     }
