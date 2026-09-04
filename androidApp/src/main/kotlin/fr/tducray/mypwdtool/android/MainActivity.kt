@@ -208,6 +208,7 @@ private sealed class VaultRoute {
     data object Settings : VaultRoute()
     data object ActivityLog : VaultRoute()
     data object Sync : VaultRoute()
+    data object PasswordHealth : VaultRoute()
 }
 
 /** Port of desktopApp's SortAndFilter.kt SortOption — same four options, same default. */
@@ -370,10 +371,16 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             onLock = onLock,
             onShowActivityLog = { route = VaultRoute.ActivityLog },
             onShowSync = { route = VaultRoute.Sync },
+            onShowPasswordHealth = { route = VaultRoute.PasswordHealth },
             onChangePassword = { showChangePassword = true },
         )
         is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, dek = dek, onBack = { route = VaultRoute.Settings })
         is VaultRoute.Sync -> SyncScreen(syncStore = syncStore, syncManager = syncManager, onBack = { route = VaultRoute.Settings })
+        is VaultRoute.PasswordHealth -> PasswordHealthScreen(
+            db = db, dek = dek,
+            onSelectEntry = { route = VaultRoute.Detail(it) },
+            onBack = { route = VaultRoute.Settings },
+        )
     }
 
     if (showChangePassword) {
@@ -833,7 +840,7 @@ private fun EntryTypeSegmentedControl(selected: EntryType, onSelect: (EntryType)
 }
 
 @Composable
-private fun FormSectionLabel(text: String) {
+internal fun FormSectionLabel(text: String) {
     Text(
         text.uppercase(), style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -843,7 +850,7 @@ private fun FormSectionLabel(text: String) {
 
 /** A grouped white-on-gray card, matching the Swift app's rounded form sections. */
 @Composable
-private fun FormSection(content: @Composable ColumnScope.() -> Unit) {
+internal fun FormSection(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(14.dp),
@@ -1051,6 +1058,7 @@ private fun SettingsScreen(
     onLock: () -> Unit,
     onShowActivityLog: () -> Unit,
     onShowSync: () -> Unit,
+    onShowPasswordHealth: () -> Unit,
     onChangePassword: () -> Unit,
 ) {
     var interval by remember { mutableStateOf(getRequirePasswordInterval(db)) }
@@ -1096,6 +1104,7 @@ private fun SettingsScreen(
             Spacer(Modifier.height(20.dp))
             FormSectionLabel("Vault")
             FormSection {
+                SettingsRow(Icons.Filled.HealthAndSafety, "Password Health", onShowPasswordHealth)
                 SettingsRow(Icons.Filled.History, "Activity Log", onShowActivityLog)
                 SettingsRow(Icons.Filled.CloudQueue, "Sync", onShowSync)
             }
