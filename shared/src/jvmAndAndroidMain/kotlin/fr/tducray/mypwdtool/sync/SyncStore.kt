@@ -8,7 +8,7 @@
 package fr.tducray.mypwdtool.sync
 
 import fr.tducray.mypwdtool.crypto.CryptoManager
-import fr.tducray.mypwdtool.vault.VaultDatabase
+import fr.tducray.mypwdtool.vault.VaultStorage
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -22,7 +22,7 @@ import kotlinx.serialization.json.Json
  * every other sensitive field; there is no OS keychain to lean on generically across
  * Windows/Linux/Android.
  */
-class SyncStore(private val db: VaultDatabase, private val dek: ByteArray) {
+class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
     private val json = Json { ignoreUnknownKeys = true }
 
     private companion object Keys {

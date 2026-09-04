@@ -1,15 +1,14 @@
 package fr.tducray.mypwdtool.favicon
 
-import fr.tducray.mypwdtool.vault.VaultDatabase
+import fr.tducray.mypwdtool.vault.VaultStorage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.util.concurrent.ConcurrentHashMap
 
 /** Port of `Services/DuplicateDetector.swift`'s `extractDomain` — strips scheme/userinfo/path/
@@ -37,9 +36,8 @@ fun extractDomain(url: String): String? {
 /** Port of `Services/FaviconService.swift` — fetches favicons from DuckDuckGo's privacy-friendly
  * icon service, caching in memory and in [VaultDatabase]'s `favicons` table. Concurrent requests
  * for the same domain are deduplicated via [inflight]. */
-class FaviconService(private val db: VaultDatabase) {
+class FaviconService(private val db: VaultStorage) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val httpClient: HttpClient = HttpClient.newBuilder().build()
     private val memoryCache = ConcurrentHashMap<String, ByteArray>()
     private val inflight = ConcurrentHashMap<String, Deferred<ByteArray?>>()
 
@@ -55,26 +53,28 @@ class FaviconService(private val db: VaultDatabase) {
         }
     }
 
-    private fun fetch(domain: String): ByteArray? {
+    private suspend fun fetch(domain: String): ByteArray? = withContext(Dispatchers.IO) {
         val url = "https://icons.duckduckgo.com/ip3/$domain.ico"
-        return try {
-            // DuckDuckGo's icon endpoint 403s java.net.http.HttpClient's default (Java/x.y)
-            // User-Agent — presumably basic bot filtering, since Swift's URLSession sends its
-            // own client-identifying UA and isn't blocked. A generic browser-like UA sidesteps
-            // it without needing to spoof anything more specific.
-            val request = HttpRequest.newBuilder(URI.create(url))
-                .header("Accept", "image/*")
-                .header("User-Agent", "Mozilla/5.0 (compatible; MyPwdTool/1.0)")
-                .GET()
-                .build()
-            val response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray())
-            val body = response.body()
-            if (response.statusCode() == 200 && body != null && body.size > 64) {
+        try {
+            // DuckDuckGo's icon endpoint 403s a bare-JDK default (Java/x.y) User-Agent —
+            // presumably basic bot filtering, since Swift's URLSession sends its own
+            // client-identifying UA and isn't blocked. A generic browser-like UA sidesteps it
+            // without needing to spoof anything more specific.
+            val connection = (URI.create(url).toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("Accept", "image/*")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; MyPwdTool/1.0)")
+                connectTimeout = 10_000
+                readTimeout = 10_000
+            }
+            val statusCode = connection.responseCode
+            val body = if (statusCode == 200) connection.inputStream.use { it.readBytes() } else null
+            if (statusCode == 200 && body != null && body.size > 64) {
                 memoryCache[domain] = body
                 db.setFavicon(domain, body)
                 body
             } else {
-                println("[Favicon] no icon for $domain (status=${response.statusCode()}, bytes=${body?.size ?: 0}) — $url")
+                println("[Favicon] no icon for $domain (status=$statusCode, bytes=${body?.size ?: 0}) — $url")
                 null
             }
         } catch (e: Exception) {

@@ -20,7 +20,7 @@ object BinPurger {
     /** Removal goes through the same `deleteEntry` + `enqueueDelete` path the user's own
      * "Delete Permanently" button uses, so it converges to every other device via the ordinary
      * sync protocol, not a new mechanism. */
-    fun purgeExpiredEntries(db: VaultDatabase, syncManager: SyncManager, securityLogger: SecurityEventLogger) {
+    fun purgeExpiredEntries(db: VaultStorage, syncManager: SyncManager, securityLogger: SecurityEventLogger) {
         val cutoff = Instant.now().minus(RETENTION_DAYS, ChronoUnit.DAYS)
         for (entry in db.fetchAllEntries()) {
             val deletedAt = entry.deletedAt ?: continue

@@ -1,13 +1,13 @@
 plugins {
     kotlin("multiplatform")
     kotlin("plugin.serialization")
+    id("com.android.library")
 }
 
 kotlin {
-    // JVM target for now — simplest to get right first, buildable and testable identically on
-    // macOS and Windows (a real practical win: core logic can be verified here without waiting
-    // on the Windows machine at all). mingwX64() (a true native Windows binary) or Compose
-    // Multiplatform Desktop (also JVM-based) come once this core is solid — see README.md.
+    // JVM target for the desktop app (macOS/Windows/Linux). mingwX64() (a true native Windows
+    // binary) or Compose Multiplatform Desktop (also JVM-based) come once this core is solid —
+    // see README.md.
     jvm {
         // Pinned explicitly — otherwise Kotlin falls back to a guessed target when it doesn't
         // recognize a newer local JDK (harmless in practice, but noisy) and warns about it. Just
@@ -19,26 +19,72 @@ kotlin {
         }
     }
 
+    // Added 2026-09-04 for the Android client (v1 scope: same feature set as the Windows client,
+    // no Chrome/Edge extension — see project_roadmap.md). Of the ~2900 lines that existed in
+    // jvmMain before this, only VaultDatabase.kt (java.sql/JDBC) and nativehost/* (the
+    // Chrome-extension IPC host, out of Android's v1 scope) turned out to be genuinely
+    // desktop-only — everything else (crypto, sync protocol/business logic, TOTP, models) is
+    // plain Kotlin/javax.crypto/kotlinx and runs on Android unmodified, now living in the shared
+    // jvmAndAndroidMain source set below. RelayAPIClient/FaviconService were ported from
+    // java.net.http.HttpClient (desktop-only, and even there not recommended pre-JDK 21) to
+    // java.net.HttpURLConnection specifically so they could move into that shared set too.
+    androidTarget {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+
     sourceSets {
-        getByName("commonMain") {
+        val commonMain by getting {
             dependencies {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
             }
         }
-        getByName("jvmMain") {
+        // Shared between the jvm (desktop) and android targets only — not part of the KMP
+        // default hierarchy template, so wired manually via dependsOn. Everything here is plain
+        // Kotlin/java.*/javax.* code that both a full JDK and Android's runtime provide
+        // identically; nothing here should ever need expect/actual.
+        val jvmAndAndroidMain by creating {
+            dependsOn(commonMain)
+        }
+        val jvmMain by getting {
+            dependsOn(jvmAndAndroidMain)
             dependencies {
                 // Pure-JDBC driver, no native compilation step required on our part — bundles
                 // prebuilt native SQLite binaries per-platform internally and exposes a plain
-                // JDBC API, which fits the "stay as close to plain JVM APIs as possible" principle.
+                // JDBC API, which fits the "stay as close to plain JVM APIs as possible"
+                // principle. Desktop-only: Android has no java.sql/JDBC at all, which is why
+                // VaultDatabase.kt (the one file that uses this) stays in jvmMain rather than
+                // moving to jvmAndAndroidMain — androidMain has its own implementation instead,
+                // built on android.database.sqlite.
                 implementation("org.xerial:sqlite-jdbc:3.46.1.3")
             }
         }
-        getByName("commonTest") {
+        val androidMain by getting {
+            dependsOn(jvmAndAndroidMain)
+        }
+        val commonTest by getting {
             dependencies {
                 implementation(kotlin("test"))
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
             }
         }
+    }
+}
+
+android {
+    namespace = "fr.tducray.mypwdtool.shared"
+    compileSdk = 34
+    defaultConfig {
+        // 26 (Android 8.0), not the usual 21/24 floor — java.time.Instant (used throughout the
+        // ported sync/vault code, unchanged from the desktop version) is only available without
+        // core-library desugaring from API 26 on. Revisit with desugaring configured if wider
+        // device coverage is needed later; not worth the extra build complexity for a first beta.
+        minSdk = 26
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }

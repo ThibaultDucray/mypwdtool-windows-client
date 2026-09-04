@@ -1,7 +1,7 @@
 package fr.tducray.mypwdtool.security
 
 import fr.tducray.mypwdtool.crypto.CryptoManager
-import fr.tducray.mypwdtool.vault.VaultDatabase
+import fr.tducray.mypwdtool.vault.VaultStorage
 import java.util.UUID
 
 /**
@@ -12,7 +12,7 @@ import java.util.UUID
  * the same vault were ever opened there (it can't be — different local DB files — but the
  * convention match costs nothing and avoids a divergent AAD scheme for no reason).
  */
-class SecurityEventLogger(private val db: VaultDatabase, private val dek: ByteArray) {
+class SecurityEventLogger(private val db: VaultStorage, private val dek: ByteArray) {
     fun log(type: SecurityEventType, detail: String? = null, deviceName: String? = null) {
         val id = UUID.randomUUID()
         val vaultId = db.vaultId?.toString() ?: "unknown-vault"

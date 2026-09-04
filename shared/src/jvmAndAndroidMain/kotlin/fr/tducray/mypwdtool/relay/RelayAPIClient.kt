@@ -14,19 +14,21 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.net.HttpURLConnection
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
+import java.net.URLEncoder
 
 /**
- * Port of `RelayAPIClient` in `Sync/RelayAPIClient.swift`. Built on `java.net.http.HttpClient`
- * rather than Ktor, deliberately — the guiding principle for this whole client (agreed
- * 2026-07-24) is staying as close to plain JVM APIs as possible: Windows, Linux, and Android are
- * all "just a JVM" from this code's point of view, so the less this relies on KMP abstractions
- * over per-platform APIs, the more of it runs completely unmodified across all three. Revisit if
- * a true native (`mingwX64()`) target ever gets added — `java.net.http` obviously isn't
- * available there.
+ * Port of `RelayAPIClient` in `Sync/RelayAPIClient.swift`. Built on `java.net.HttpURLConnection`
+ * rather than Ktor or `java.net.http.HttpClient` — the guiding principle for this whole client
+ * (agreed 2026-07-24) is staying as close to plain JVM APIs as possible, and unlike
+ * `java.net.http` (desktop-only — moved off it 2026-09, see below), `HttpURLConnection` is part
+ * of the JDK on every JVM-based target this module ships to, Android included: Windows, Linux,
+ * and Android are all "just a JVM" from this code's point of view, so the less this relies on
+ * KMP abstractions over per-platform APIs, the more of it runs completely unmodified everywhere.
+ * This file lives in jvmMain by Gradle source-set naming convention only — it's shared into
+ * androidMain via the jvmMain->androidMain dependency edge in build.gradle.kts, not
+ * Android-specific despite the folder name.
  */
 class RelayAPIClient(
     baseUrl: String,
@@ -34,16 +36,20 @@ class RelayAPIClient(
     private val clientVersion: String,
 ) {
     private val baseUrl: String = baseUrl.trimEnd('/')
-    private val httpClient: HttpClient = HttpClient.newBuilder().build()
     private val json = Json { ignoreUnknownKeys = true }
+
+    private class RequestSpec(
+        val method: String,
+        val url: String,
+        val headers: Map<String, String> = emptyMap(),
+        val body: String? = null,
+        val timeoutMs: Int = 30_000,
+    )
 
     // MARK: - GET /registration/challenge
 
     suspend fun fetchChallenge(): RegistrationChallenge {
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/registration/challenge"))
-            .header("Accept", "application/json")
-            .GET()
-            .build()
+        val request = RequestSpec("GET", "$baseUrl/registration/challenge", headers = mapOf("Accept" to "application/json"))
         return json.decodeFromString(RegistrationChallenge.serializer(), performRequest(request))
     }
 
@@ -72,22 +78,18 @@ class RelayAPIClient(
             put("challenge_response", challengeResponse)
         }
 
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/devices"))
-            .header("Content-Type", "application/json")
-            .header("Accept", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-            .build()
-
+        val request = RequestSpec(
+            "POST", "$baseUrl/devices",
+            headers = mapOf("Content-Type" to "application/json", "Accept" to "application/json"),
+            body = body.toString(),
+        )
         return json.decodeFromString(RegisterResponse.serializer(), performRequest(request))
     }
 
     // MARK: - DELETE /devices
 
     suspend fun deregisterDevice(sendToken: String) {
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/devices"))
-            .header("Authorization", "Bearer $sendToken")
-            .DELETE()
-            .build()
+        val request = RequestSpec("DELETE", "$baseUrl/devices", headers = mapOf("Authorization" to "Bearer $sendToken"))
         performRequest(request)
     }
 
@@ -99,11 +101,11 @@ class RelayAPIClient(
      * `renameDevice`), which is what other paired devices actually display. */
     suspend fun renameDevice(sendToken: String, name: String) {
         val body = buildJsonObject { put("device_name", name) }
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/devices"))
-            .header("Content-Type", "application/json")
-            .header("Authorization", "Bearer $sendToken")
-            .method("PATCH", HttpRequest.BodyPublishers.ofString(body.toString()))
-            .build()
+        val request = RequestSpec(
+            "PATCH", "$baseUrl/devices",
+            headers = mapOf("Content-Type" to "application/json", "Authorization" to "Bearer $sendToken"),
+            body = body.toString(),
+        )
         performRequest(request)
     }
 
@@ -121,12 +123,11 @@ class RelayAPIClient(
             msg.ttlSeconds?.let { put("ttl_seconds", it) }
         }
 
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/messages"))
-            .header("Content-Type", "application/json")
-            .header("Authorization", "Bearer $sendToken")
-            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-            .build()
-
+        val request = RequestSpec(
+            "POST", "$baseUrl/messages",
+            headers = mapOf("Content-Type" to "application/json", "Authorization" to "Bearer $sendToken"),
+            body = body.toString(),
+        )
         return json.decodeFromString(SendResponse.serializer(), performRequest(request))
     }
 
@@ -145,12 +146,12 @@ class RelayAPIClient(
             append("&wait_ms=").append(waitMs)
             if (after != null) append("&after=").append(urlEncode(after))
         }
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/messages?$query"))
-            .header("Authorization", "Bearer $recvToken")
-            // Long-poll timeout: waitMs/1000 + 15 seconds, matching the Swift client.
-            .timeout(java.time.Duration.ofMillis(waitMs.toLong() + 15_000))
-            .GET()
-            .build()
+        // Long-poll timeout: waitMs/1000 + 15 seconds, matching the Swift client.
+        val request = RequestSpec(
+            "GET", "$baseUrl/messages?$query",
+            headers = mapOf("Authorization" to "Bearer $recvToken"),
+            timeoutMs = waitMs + 15_000,
+        )
         return json.decodeFromString(PollResponse.serializer(), performRequest(request))
     }
 
@@ -161,31 +162,25 @@ class RelayAPIClient(
             put("inbox_id", inboxId)
             putJsonArrayOfStrings("message_ids", messageIds)
         }
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/messages/ack"))
-            .header("Content-Type", "application/json")
-            .header("Authorization", "Bearer $recvToken")
-            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-            .build()
+        val request = RequestSpec(
+            "POST", "$baseUrl/messages/ack",
+            headers = mapOf("Content-Type" to "application/json", "Authorization" to "Bearer $recvToken"),
+            body = body.toString(),
+        )
         performRequest(request)
     }
 
     // MARK: - GET /limits
 
     suspend fun fetchLimits(): ServerLimits {
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/limits"))
-            .header("Accept", "application/json")
-            .GET()
-            .build()
+        val request = RequestSpec("GET", "$baseUrl/limits", headers = mapOf("Accept" to "application/json"))
         return json.decodeFromString(ServerLimits.serializer(), performRequest(request))
     }
 
     // MARK: - GET /health
 
     suspend fun healthCheck(): Boolean {
-        val request = HttpRequest.newBuilder(URI.create("$baseUrl/health"))
-            .timeout(java.time.Duration.ofSeconds(10))
-            .GET()
-            .build()
+        val request = RequestSpec("GET", "$baseUrl/health", timeoutMs = 10_000)
         return try {
             performRequest(request)
             true
@@ -196,18 +191,37 @@ class RelayAPIClient(
 
     // MARK: - Internal request performer
 
-    private suspend fun performRequest(request: HttpRequest): String = withContext(Dispatchers.IO) {
-        val response = try {
-            httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+    private suspend fun performRequest(spec: RequestSpec): String = withContext(Dispatchers.IO) {
+        val connection = try {
+            (URI.create(spec.url).toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = spec.method
+                connectTimeout = spec.timeoutMs
+                readTimeout = spec.timeoutMs
+                spec.headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                if (spec.body != null) {
+                    doOutput = true
+                    outputStream.use { it.write(spec.body.toByteArray(Charsets.UTF_8)) }
+                }
+            }
         } catch (e: Exception) {
             throw RelayError.NetworkError(e)
         }
 
-        when (response.statusCode()) {
-            in 200..299 -> response.body()
+        val statusCode = try {
+            connection.responseCode
+        } catch (e: Exception) {
+            throw RelayError.NetworkError(e)
+        }
+
+        fun readBody(stream: java.io.InputStream?): String =
+            stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+
+        when (statusCode) {
+            in 200..299 -> readBody(connection.inputStream)
             401 -> {
+                val responseBody = readBody(connection.errorStream)
                 val code = try {
-                    json.decodeFromString(RelayApiErrorEnvelope.serializer(), response.body()).error.code
+                    json.decodeFromString(RelayApiErrorEnvelope.serializer(), responseBody).error.code
                 } catch (e: Exception) {
                     null
                 }
@@ -219,15 +233,15 @@ class RelayAPIClient(
             }
             404 -> throw RelayError.NotFound
             429 -> {
-                val retryAfter = response.headers().firstValue("Retry-After").orElse(null)?.toIntOrNull() ?: 60
+                val retryAfter = connection.getHeaderField("Retry-After")?.toIntOrNull() ?: 60
                 throw RelayError.RateLimited(retryAfterSeconds = retryAfter)
             }
-            else -> throw RelayError.ServerError(response.statusCode(), response.body())
+            else -> throw RelayError.ServerError(statusCode, readBody(connection.errorStream))
         }
     }
 
     private fun urlEncode(s: String): String =
-        java.net.URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
+        URLEncoder.encode(s, Charsets.UTF_8.name()).replace("+", "%20")
 }
 
 private fun kotlinx.serialization.json.JsonObjectBuilder.putJsonArrayOfStrings(key: String, values: List<String>) {

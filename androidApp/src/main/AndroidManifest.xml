@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="MyPwdTool"
+        android:icon="@drawable/ic_launcher"
+        android:theme="@style/Theme.MyPwdTool"
+        android:allowBackup="false">
+        <!-- allowBackup=false: the vault DB file must never leave the device via Android Auto
+             Backup's cloud copy — same "the app itself is the only thing that ever handles the
+             encrypted vault" boundary the desktop/Swift clients keep by not syncing the raw DB
+             file anywhere, only via the app's own end-to-end-encrypted sync protocol. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MyPwdTool">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -18,3 +18,4 @@ rootProject.name = "mypwdtool-windows-client"
 include(":shared")
 include(":desktopApp")
 include(":chromeHost")
+include(":androidApp")

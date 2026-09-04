@@ -15,7 +15,8 @@ import fr.tducray.mypwdtool.relay.RelayError
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.PasswordHistoryEntry
-import fr.tducray.mypwdtool.vault.VaultDatabase
+import fr.tducray.mypwdtool.vault.VaultInstantFormat
+import fr.tducray.mypwdtool.vault.VaultStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -43,7 +44,7 @@ import java.util.UUID
  * singleton observes `MasterPasswordManager.$isUnlocked`.
  */
 class SyncManager(
-    private val db: VaultDatabase,
+    private val db: VaultStorage,
     private val store: SyncStore,
     private val dek: ByteArray,
     private val platform: String,
@@ -317,13 +318,13 @@ class SyncManager(
 
     fun enqueueUpsert(entry: Entry) {
         println("[Sync] enqueueUpsert entry=${entry.id} name=${entry.name} updatedAt=${entry.updatedAt}")
-        outbox.enqueue(SyncOutbox.Item(SyncOp.UPSERT, entry.id, VaultDatabase.formatInstant(entry.updatedAt), entry))
+        outbox.enqueue(SyncOutbox.Item(SyncOp.UPSERT, entry.id, VaultInstantFormat.format(entry.updatedAt), entry))
         kickDrain()
     }
 
     fun enqueueDelete(entryId: UUID, updatedAt: Instant = Instant.now()) {
         println("[Sync] enqueueDelete entry=$entryId")
-        outbox.enqueue(SyncOutbox.Item(SyncOp.DELETE, entryId, VaultDatabase.formatInstant(updatedAt), null))
+        outbox.enqueue(SyncOutbox.Item(SyncOp.DELETE, entryId, VaultInstantFormat.format(updatedAt), null))
         kickDrain()
     }
 
@@ -366,7 +367,7 @@ class SyncManager(
         val sendToken = store.sendToken ?: return
         if (recipientInboxIds.isEmpty()) return
         val items = db.fetchAllEntries().map {
-            SyncOutbox.Item(SyncOp.UPSERT, it.id, VaultDatabase.formatInstant(it.updatedAt), it)
+            SyncOutbox.Item(SyncOp.UPSERT, it.id, VaultInstantFormat.format(it.updatedAt), it)
         }
         sendItems(items, recipientInboxIds, sendToken)
     }
@@ -420,7 +421,7 @@ class SyncManager(
             op = item.op.rawValue,
             entryId = item.entryId.toString(),
             updatedAt = item.updatedAt,
-            createdAt = entry?.let { VaultDatabase.formatInstant(it.createdAt) },
+            createdAt = entry?.let { VaultInstantFormat.format(it.createdAt) },
             name = entry?.name,
             username = entry?.username,
             websites = entry?.websites,
@@ -435,7 +436,7 @@ class SyncManager(
                     }.getOrNull() ?: return@mapNotNull null
                     SyncPasswordHistoryItem(
                         id = h.id.toString(),
-                        changedAt = VaultDatabase.formatInstant(h.changedAt),
+                        changedAt = VaultInstantFormat.format(h.changedAt),
                         password = pwd,
                     )
                 }
@@ -448,7 +449,7 @@ class SyncManager(
             totpSecret = entry?.let { dec("totpSecret", it.encryptedTOTPSecret) },
             entryType = entry?.entryType?.rawValue,
             isFavorite = entry?.isFavorite,
-            deletedAt = entry?.deletedAt?.let { VaultDatabase.formatInstant(it) },
+            deletedAt = entry?.deletedAt?.let { VaultInstantFormat.format(it) },
             passkeyRpId = entry?.passkeyRelyingPartyId,
             passkeyCredentialId = entry?.let { dec("passkeyCredentialId", it.encryptedPasskeyCredentialId) },
             passkeyUserHandle = entry?.let { dec("passkeyUserHandle", it.encryptedPasskeyUserHandle) },
@@ -669,7 +670,7 @@ class SyncManager(
 
     internal fun applyUpsert(payload: SyncPayload): Boolean {
         val entryId = payload.entryId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return true
-        val updatedAt = payload.updatedAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() } ?: Instant.now()
+        val updatedAt = payload.updatedAt?.let { runCatching { VaultInstantFormat.parse(it) }.getOrNull() } ?: Instant.now()
         // Falls back to a fixed placeholder when the vault row doesn't exist yet (matches
         // buildOutboundPayload's fallback) rather than dropping the update — vaultId only scopes
         // AAD, it isn't a correctness requirement for applying an inbound entry.
@@ -703,7 +704,7 @@ class SyncManager(
                 // Direct replacement, not a fallback-to-existing like the fields above: a
                 // restore needs to explicitly clear this to null, which `?: existing.deletedAt`
                 // could never do (nil-coalescing can't distinguish "absent" from "restored").
-                deletedAt = payload.deletedAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() },
+                deletedAt = payload.deletedAt?.let { runCatching { VaultInstantFormat.parse(it) }.getOrNull() },
                 updatedAt = updatedAt,
             )
             db.updateEntry(updated)
@@ -727,9 +728,9 @@ class SyncManager(
                 encryptedPasskeyUserHandle = enc("passkeyUserHandle", payload.passkeyUserHandle),
                 entryType = payload.entryType?.let { EntryType.fromRawValue(it) } ?: EntryType.LOGIN,
                 isFavorite = payload.isFavorite ?: false,
-                createdAt = payload.createdAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() } ?: updatedAt,
+                createdAt = payload.createdAt?.let { runCatching { VaultInstantFormat.parse(it) }.getOrNull() } ?: updatedAt,
                 updatedAt = updatedAt,
-                deletedAt = payload.deletedAt?.let { runCatching { VaultDatabase.parseInstant(it) }.getOrNull() },
+                deletedAt = payload.deletedAt?.let { runCatching { VaultInstantFormat.parse(it) }.getOrNull() },
             )
             db.insertEntry(entry)
             onVaultChanged()
@@ -742,7 +743,7 @@ class SyncManager(
         payload.passwordHistory?.forEach { item ->
             val historyId = runCatching { UUID.fromString(item.id) }.getOrNull() ?: return@forEach
             val encPwd = enc("password", item.password) ?: return@forEach
-            val changedAt = runCatching { VaultDatabase.parseInstant(item.changedAt) }.getOrNull() ?: Instant.now()
+            val changedAt = runCatching { VaultInstantFormat.parse(item.changedAt) }.getOrNull() ?: Instant.now()
             db.insertPasswordHistory(PasswordHistoryEntry(id = historyId, entryId = entryId, encryptedPassword = encPwd, changedAt = changedAt))
         }
         return true
