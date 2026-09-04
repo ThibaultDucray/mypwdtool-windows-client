@@ -37,6 +37,11 @@ data class BackupEntry(
     val password_history: List<BackupPasswordHistoryEntry>? = null,
     val created_at: String,
     val updated_at: String,
+    // Both added 2026-09-05 — backward compatible with older backups that predate them: missing
+    // keys decode as false/null (kotlinx.serialization applies the default when the JSON key is
+    // absent), matching Swift's equivalent `Bool?`/`String?` decode-as-nil behavior.
+    val is_favorite: Boolean = false,
+    val deleted_at: String? = null,
 )
 
 @Serializable

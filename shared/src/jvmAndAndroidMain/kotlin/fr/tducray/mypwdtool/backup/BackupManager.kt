@@ -140,6 +140,7 @@ object BackupManager {
                 totp_secret = dec(entry.encryptedTOTPSecret, "totpSecret"),
                 password_history = passwordHistory,
                 created_at = entry.createdAt.toString(), updated_at = entry.updatedAt.toString(),
+                is_favorite = entry.isFavorite, deleted_at = entry.deletedAt?.toString(),
             )
         }
         return result to vaultId
@@ -209,6 +210,8 @@ object BackupManager {
                 entryType = type,
                 createdAt = runCatching { Instant.parse(be.created_at) }.getOrDefault(Instant.now()),
                 updatedAt = runCatching { Instant.parse(be.updated_at) }.getOrDefault(Instant.now()),
+                isFavorite = be.is_favorite,
+                deletedAt = be.deleted_at?.let { runCatching { Instant.parse(it) }.getOrNull() },
             )
             db.insertEntry(entry)
             syncManager?.enqueueUpsert(entry)
