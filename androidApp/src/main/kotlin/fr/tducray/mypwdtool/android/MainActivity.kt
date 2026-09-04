@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -217,19 +218,27 @@ private enum class SortOption(val displayName: String) {
     }
 }
 
-/** Port of desktopApp's EntryTypeFilter, trimmed to FAVORITES/BIN-less v0 (no favorite flag or
- * Bin UI on Android yet) — ALL/LOGINS/CARDS/TOTP only. */
+/** Port of desktopApp's EntryTypeFilter, now including FAVORITES and BIN (desktop has both) plus
+ * DUPLICATES (not on desktop yet — added here per direct request, 2026-09-04). DUPLICATES.matches
+ * always returns false since duplicate membership needs the whole entries list, not just one
+ * entry — VaultScreen's displayedEntries computes it separately via [DuplicateDetector]. */
 private enum class EntryTypeFilter(val displayName: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     ALL("All", Icons.Filled.GridView),
+    FAVORITES("Favorites", Icons.Filled.Star),
     LOGINS("Login", Icons.Filled.Key),
     CARDS("Cards", Icons.Filled.CreditCard),
-    TOTP("2FA", Icons.Filled.LockClock);
+    TOTP("2FA", Icons.Filled.LockClock),
+    DUPLICATES("Duplicates", Icons.Filled.Layers),
+    BIN("Bin", Icons.Filled.Delete);
 
     fun matches(entry: Entry): Boolean = when (this) {
         ALL -> true
+        FAVORITES -> entry.isFavorite
         LOGINS -> entry.entryType == EntryType.LOGIN
         CARDS -> entry.entryType == EntryType.CARD
         TOTP -> !entry.encryptedTOTPSecret.isNullOrBlank()
+        DUPLICATES -> false
+        BIN -> entry.deletedAt != null
     }
 }
 
@@ -247,8 +256,10 @@ private enum class SearchScope(val displayName: String) {
 
 @Composable
 private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
-    var entries by remember { mutableStateOf(db.fetchAllEntries().filter { it.deletedAt == null }) }
-    fun refresh() { entries = db.fetchAllEntries().filter { it.deletedAt == null } }
+    // Includes soft-deleted (Bin) entries — the active/Bin split happens in displayedEntries
+    // below, matching desktopApp's own VaultScreen (`typeFilter == BIN || it.deletedAt == null`).
+    var entries by remember { mutableStateOf(db.fetchAllEntries()) }
+    fun refresh() { entries = db.fetchAllEntries() }
 
     var route by remember { mutableStateOf<VaultRoute>(VaultRoute.List) }
     var showChangePassword by remember { mutableStateOf(false) }
@@ -273,14 +284,42 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { syncManager.stopEngine() } }
 
+    // Once per unlock session — matches desktopApp's own "on every app foreground" equivalent.
+    LaunchedEffect(Unit) {
+        fr.tducray.mypwdtool.vault.BinPurger.purgeExpiredEntries(db, syncManager, securityLogger)
+        refresh()
+    }
+
+    // Battery/network discipline matching the iOS client's explicit choice (2026-09-04): don't
+    // fight the OS to keep polling while backgrounded (no foreground service, no WorkManager
+    // force-run) — just stop the engine on ON_STOP and pick back up on ON_START, where
+    // resumeIfNeeded()'s pollLoop polls immediately on entry, giving the same "poll again on
+    // appear" behavior as iOS without paying for a background wake in between.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, syncManager) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> syncManager.stopEngine()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> syncManager.resumeIfNeeded()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     var query by remember { mutableStateOf("") }
     var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
     var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
     var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
     val displayedEntries = remember(entries, query, searchScope, typeFilter, sortOption) {
         val q = query.trim().lowercase()
+        val duplicateIds = if (typeFilter == EntryTypeFilter.DUPLICATES) {
+            DuplicateDetector.detect(entries.filter { it.deletedAt == null }).flatMap { it.entries }.map { it.id }.toSet()
+        } else emptySet()
         entries
-            .filter { typeFilter.matches(it) }
+            .filter { typeFilter == EntryTypeFilter.BIN || it.deletedAt == null }
+            .filter { if (typeFilter == EntryTypeFilter.DUPLICATES) it.id in duplicateIds else typeFilter.matches(it) }
             .filter { q.isEmpty() || searchScope.matches(it, q) }
             .sortedWith(sortOption.comparator())
     }
@@ -363,6 +402,7 @@ private fun EntryListScreen(
         Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             Spacer(Modifier.height(12.dp))
 
+            var showAdvancedSearch by rememberSaveable { mutableStateOf(false) }
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextField(
                     value = query, onValueChange = onQueryChange,
@@ -379,10 +419,16 @@ private fun EntryListScreen(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(4.dp))
+                IconButton(onClick = { showAdvancedSearch = !showAdvancedSearch }) {
+                    Icon(
+                        Icons.Filled.FilterList, contentDescription = "Advanced search",
+                        tint = if (showAdvancedSearch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 SortMenuButton(sortOption, onSortChange)
                 TypeFilterMenuButton(typeFilter, allEntries, onTypeFilterChange)
             }
-            if (query.isNotBlank()) {
+            if (showAdvancedSearch) {
                 Spacer(Modifier.height(6.dp))
                 SearchScopeChipsRow(searchScope, onSearchScopeChange)
             }
@@ -403,6 +449,9 @@ private fun EntryListScreen(
                                 headlineContent = { Text(entry.name, fontWeight = FontWeight.Bold) },
                                 supportingContent = entry.username?.let { { Text(it) } },
                                 leadingContent = { Icon(if (entry.entryType == EntryType.CARD) Icons.Filled.CreditCard else Icons.Filled.Lock, contentDescription = null) },
+                                trailingContent = if (entry.isFavorite) {
+                                    { Icon(Icons.Filled.Star, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFFFFC107)) }
+                                } else null,
                                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                                 modifier = Modifier.clickable { onEntryClick(entry.id) },
                             )
@@ -440,8 +489,14 @@ private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>,
             Icon(current.icon, contentDescription = "Filter", tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            val activeEntries = entries.filter { it.deletedAt == null }
+            val duplicateCount = remember(activeEntries) { DuplicateDetector.detect(activeEntries).sumOf { it.entries.size } }
             EntryTypeFilter.entries.forEach { filter ->
-                val count = entries.count { filter.matches(it) }
+                val count = when (filter) {
+                    EntryTypeFilter.BIN -> entries.count { it.deletedAt != null }
+                    EntryTypeFilter.DUPLICATES -> duplicateCount
+                    else -> activeEntries.count { filter.matches(it) }
+                }
                 DropdownMenuItem(
                     text = { Text(if (count > 0) "${filter.displayName}  ($count)" else filter.displayName) },
                     leadingIcon = { Icon(filter.icon, contentDescription = null) },
@@ -501,6 +556,8 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     var cardExpiry by remember { mutableStateOf(dec("cardExpiry", existing?.encryptedCardExpiry)) }
     var cardCvv by remember { mutableStateOf(dec("cardCvv", existing?.encryptedCardCVV)) }
     var totpSecret by remember { mutableStateOf(dec("totpSecret", existing?.encryptedTOTPSecret)) }
+    var isFavorite by remember(existing?.id) { mutableStateOf(existing?.isFavorite ?: false) }
+    val isInBin = existing?.deletedAt != null
     var showConfirmDelete by remember { mutableStateOf(false) }
     var passwordHistory by remember(existing?.id) {
         mutableStateOf(
@@ -533,7 +590,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
                 encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
                 encryptedTOTPSecret = enc("totpSecret", totpSecret),
-                entryType = entryType, createdAt = now, updatedAt = now,
+                entryType = entryType, isFavorite = isFavorite, createdAt = now, updatedAt = now,
             ).also { db.insertEntry(it) }.also {
                 securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_CREATED, detail = name)
             }
@@ -549,7 +606,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
                 encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
                 encryptedTOTPSecret = enc("totpSecret", totpSecret),
-                entryType = entryType, updatedAt = now,
+                entryType = entryType, isFavorite = isFavorite, updatedAt = now,
             ).also { db.updateEntry(it) }.also {
                 securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_UPDATED, detail = name)
                 passwordHistory = db.fetchPasswordHistory(entryId).mapNotNull { h ->
@@ -565,6 +622,46 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
         onSaved()
     }
 
+    // Immediate, independent of Save — matches desktopApp/Swift's toggleFavorite().
+    fun toggleFavorite() {
+        if (existing == null) return
+        val newValue = !isFavorite
+        isFavorite = newValue
+        val updated = existing.copy(isFavorite = newValue, updatedAt = java.time.Instant.now())
+        db.updateEntry(updated)
+        syncManager.enqueueUpsert(updated)
+        if (newValue) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_FAVORITED, detail = existing.name)
+    }
+
+    // Soft delete — reversible via restoreEntry, purged after BinPurger.RETENTION_DAYS.
+    fun trashEntry() {
+        if (existing == null) return
+        val updated = existing.copy(deletedAt = java.time.Instant.now(), updatedAt = java.time.Instant.now())
+        db.updateEntry(updated)
+        syncManager.enqueueUpsert(updated)
+        securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_TRASHED, detail = existing.name)
+        onDeleted()
+    }
+
+    fun restoreEntry() {
+        if (existing == null) return
+        val updated = existing.copy(deletedAt = null, updatedAt = java.time.Instant.now())
+        db.updateEntry(updated)
+        syncManager.enqueueUpsert(updated)
+        securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_RESTORED, detail = existing.name)
+        onSaved()
+    }
+
+    // The real, irreversible removal — the user emptying an entry out of the Bin (BinPurger's
+    // 30-day auto-purge uses the same db.deleteEntry + syncManager.enqueueDelete path directly).
+    fun permanentlyDeleteEntry() {
+        if (existing == null) return
+        db.deleteEntry(existing.id)
+        syncManager.enqueueDelete(existing.id)
+        securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_DELETED, detail = existing.name)
+        onDeleted()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -575,12 +672,30 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 },
                 title = { Text(if (existing == null) "New entry" else name.ifBlank { "Entry" }, fontWeight = if (existing == null) FontWeight.Normal else FontWeight.Bold) },
                 actions = {
-                    if (existing != null) {
-                        IconButton(onClick = { showConfirmDelete = true }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                    if (existing != null && !isInBin) {
+                        IconButton(onClick = ::toggleFavorite) {
+                            Icon(
+                                if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                contentDescription = "Favorite",
+                                tint = if (isFavorite) androidx.compose.ui.graphics.Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
-                    TextButton(onClick = ::save, enabled = canSave) { Text("Save") }
+                    if (existing != null && isInBin) {
+                        IconButton(onClick = ::restoreEntry) {
+                            Icon(Icons.Filled.RestoreFromTrash, contentDescription = "Restore")
+                        }
+                    }
+                    if (existing != null) {
+                        // Moving to Bin is reversible, so it acts immediately (no confirm) —
+                        // matches desktopApp/Swift; only the irreversible permanent delete confirms.
+                        IconButton(onClick = { if (isInBin) showConfirmDelete = true else trashEntry() }) {
+                            Icon(Icons.Filled.Delete, contentDescription = if (isInBin) "Delete permanently" else "Move to Bin", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    if (!isInBin) {
+                        TextButton(onClick = ::save, enabled = canSave) { Text("Save") }
+                    }
                 },
             )
         },
@@ -653,16 +768,10 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     if (showConfirmDelete) {
         AlertDialog(
             onDismissRequest = { showConfirmDelete = false },
-            title = { Text("Delete \"${name}\"?") },
+            title = { Text("Permanently delete \"${name}\"?") },
             text = { Text("This can't be undone.") },
             confirmButton = {
-                TextButton(onClick = {
-                    db.deleteEntry(entryId)
-                    syncManager.enqueueDelete(entryId)
-                    securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_DELETED, detail = name)
-                    showConfirmDelete = false
-                    onDeleted()
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { showConfirmDelete = false; permanentlyDeleteEntry() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { showConfirmDelete = false }) { Text("Cancel") } },
         )
