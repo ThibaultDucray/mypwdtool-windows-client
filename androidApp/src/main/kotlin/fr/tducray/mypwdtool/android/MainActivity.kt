@@ -3,6 +3,10 @@ package fr.tducray.mypwdtool.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -274,6 +278,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     // VaultScreen recomposition (i.e. an app restart), matching every symptom reported live
     // (2026-09-04): sync only "arriving after restart", a second entry never showing up, and
     // deletes never appearing to take effect.
+    val faviconService = remember { fr.tducray.mypwdtool.favicon.FaviconService(db) }
     val syncStore = remember { SyncStore(db, dek) }
     val syncManager = remember {
         SyncManager(
@@ -284,23 +289,25 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { syncManager.stopEngine() } }
 
-    // Once per unlock session — matches desktopApp's own "on every app foreground" equivalent.
-    LaunchedEffect(Unit) {
+    fun purgeBin() {
         fr.tducray.mypwdtool.vault.BinPurger.purgeExpiredEntries(db, syncManager, securityLogger)
         refresh()
     }
+    LaunchedEffect(Unit) { purgeBin() }
 
-    // Battery/network discipline matching the iOS client's explicit choice (2026-09-04): don't
-    // fight the OS to keep polling while backgrounded (no foreground service, no WorkManager
-    // force-run) — just stop the engine on ON_STOP and pick back up on ON_START, where
-    // resumeIfNeeded()'s pollLoop polls immediately on entry, giving the same "poll again on
-    // appear" behavior as iOS without paying for a background wake in between.
+    // Battery/network discipline matching the iOS client's explicit choice (2026-09-04, confirmed
+    // by reading mypwdtoolApp.swift's scenePhase handler): iOS stops the engine on `.background`
+    // (iOS only — macOS keeps polling, no OS battery restriction there) and on `.active` calls
+    // both SyncManager.resumeIfNeeded() and BinPurger.purgeExpiredEntries() again — not just once
+    // per unlock. Mirrored exactly here: stop on ON_STOP, and on ON_START resume the poll loop
+    // (which polls immediately on entry, same "poll again on appear" behavior as iOS) and re-run
+    // the Bin purge.
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, syncManager) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> syncManager.stopEngine()
-                androidx.lifecycle.Lifecycle.Event.ON_START -> syncManager.resumeIfNeeded()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { syncManager.resumeIfNeeded(); purgeBin() }
                 else -> {}
             }
         }
@@ -328,6 +335,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
         is VaultRoute.List -> EntryListScreen(
             entries = displayedEntries,
             allEntries = entries,
+            faviconService = faviconService,
             query = query, onQueryChange = { query = it },
             searchScope = searchScope, onSearchScopeChange = { searchScope = it },
             typeFilter = typeFilter, onTypeFilterChange = { typeFilter = it },
@@ -377,6 +385,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
 private fun EntryListScreen(
     entries: List<Entry>,
     allEntries: List<Entry>,
+    faviconService: fr.tducray.mypwdtool.favicon.FaviconService,
     query: String, onQueryChange: (String) -> Unit,
     searchScope: SearchScope, onSearchScopeChange: (SearchScope) -> Unit,
     typeFilter: EntryTypeFilter, onTypeFilterChange: (EntryTypeFilter) -> Unit,
@@ -448,7 +457,13 @@ private fun EntryListScreen(
                             ListItem(
                                 headlineContent = { Text(entry.name, fontWeight = FontWeight.Bold) },
                                 supportingContent = entry.username?.let { { Text(it) } },
-                                leadingContent = { Icon(if (entry.entryType == EntryType.CARD) Icons.Filled.CreditCard else Icons.Filled.Lock, contentDescription = null) },
+                                leadingContent = {
+                                    EntryIcon(
+                                        entryType = entry.entryType, size = 32.dp,
+                                        domain = entry.website?.let { fr.tducray.mypwdtool.favicon.extractDomain(it) },
+                                        faviconService = faviconService,
+                                    )
+                                },
                                 trailingContent = if (entry.isFavorite) {
                                     { Icon(Icons.Filled.Star, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFFFFC107)) }
                                 } else null,
@@ -555,6 +570,8 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     var cardNumber by remember { mutableStateOf(dec("cardNumber", existing?.encryptedCardNumber)) }
     var cardExpiry by remember { mutableStateOf(dec("cardExpiry", existing?.encryptedCardExpiry)) }
     var cardCvv by remember { mutableStateOf(dec("cardCvv", existing?.encryptedCardCVV)) }
+    var cardPin by remember { mutableStateOf(dec("cardPin", existing?.encryptedCardPin)) }
+    var cardPinRevealed by remember { mutableStateOf(existing == null) }
     var totpSecret by remember { mutableStateOf(dec("totpSecret", existing?.encryptedTOTPSecret)) }
     var isFavorite by remember(existing?.id) { mutableStateOf(existing?.isFavorite ?: false) }
     val isInBin = existing?.deletedAt != null
@@ -575,6 +592,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
         website != (existing.website ?: "") || password != dec("password", existing.encryptedPassword) ||
         note != dec("note", existing.encryptedNote) || cardNumber != dec("cardNumber", existing.encryptedCardNumber) ||
         cardExpiry != dec("cardExpiry", existing.encryptedCardExpiry) || cardCvv != dec("cardCvv", existing.encryptedCardCVV) ||
+        cardPin != dec("cardPin", existing.encryptedCardPin) ||
         totpSecret != dec("totpSecret", existing.encryptedTOTPSecret)
     val canSave = name.isNotBlank() && isDirty
 
@@ -588,7 +606,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             Entry(
                 id = entryId, name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
                 encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
-                encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
+                encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv), encryptedCardPin = enc("cardPin", cardPin),
                 encryptedTOTPSecret = enc("totpSecret", totpSecret),
                 entryType = entryType, isFavorite = isFavorite, createdAt = now, updatedAt = now,
             ).also { db.insertEntry(it) }.also {
@@ -604,7 +622,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             existing.copy(
                 name = name, username = username.ifBlank { null }, websites = listOfNotNull(website.ifBlank { null }),
                 encryptedPassword = enc("password", password), encryptedNote = enc("note", note),
-                encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv),
+                encryptedCardNumber = enc("cardNumber", cardNumber), encryptedCardExpiry = enc("cardExpiry", cardExpiry), encryptedCardCVV = enc("cardCvv", cardCvv), encryptedCardPin = enc("cardPin", cardPin),
                 encryptedTOTPSecret = enc("totpSecret", totpSecret),
                 entryType = entryType, isFavorite = isFavorite, updatedAt = now,
             ).also { db.updateEntry(it) }.also {
@@ -717,43 +735,57 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 if (entryType == EntryType.LOGIN) {
                     FormField(username, { username = it }, "Username")
                     FormField(website, { website = it }, "Website")
-                } else {
-                    FormField(cardNumber, { cardNumber = it }, "Card number", keyboardType = KeyboardType.Number)
-                    FormField(cardExpiry, { cardExpiry = it }, "Expiry")
+                }
+            }
+
+            if (entryType == EntryType.LOGIN) {
+                Spacer(Modifier.height(20.dp))
+                FormSectionLabel("Password")
+                FormSection {
+                    FormField(
+                        password, { password = it }, "Password",
+                        visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            RevealCopyIcons(
+                                passwordRevealed,
+                                {
+                                    if (!passwordRevealed) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_REVEALED, detail = name)
+                                    passwordRevealed = !passwordRevealed
+                                },
+                                password, clipboard,
+                                onCopy = { securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED, detail = name) },
+                            )
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(20.dp))
+                TotpSection(existing?.id, totpSecret, { totpSecret = it }, clipboard)
+
+                if (existing != null && passwordHistory.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    PasswordHistorySection(passwordHistory, clipboard)
+                }
+            } else {
+                // Cards carry no password/TOTP — CVV and PIN instead, matching the Swift app's
+                // Credit Card section exactly (2026-09-04 screenshot).
+                Spacer(Modifier.height(20.dp))
+                FormSectionLabel("Credit Card")
+                FormSection {
+                    FormField(cardNumber, { cardNumber = it }, "Number", keyboardType = KeyboardType.Number)
+                    FormField(cardExpiry, { cardExpiry = it }, "Expires")
                     FormField(
                         cardCvv, { cardCvv = it }, "CVV", keyboardType = KeyboardType.Number,
                         visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = { RevealCopyIcons(passwordRevealed, { passwordRevealed = !passwordRevealed }, cardCvv, clipboard) },
                     )
+                    FormField(
+                        cardPin, { cardPin = it }, "PIN", keyboardType = KeyboardType.Number,
+                        visualTransformation = if (cardPinRevealed) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { RevealCopyIcons(cardPinRevealed, { cardPinRevealed = !cardPinRevealed }, cardPin, clipboard) },
+                        showDivider = false,
+                    )
                 }
-            }
-
-            Spacer(Modifier.height(20.dp))
-            FormSectionLabel("Password")
-            FormSection {
-                FormField(
-                    password, { password = it }, "Password",
-                    visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        RevealCopyIcons(
-                            passwordRevealed,
-                            {
-                                if (!passwordRevealed) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_REVEALED, detail = name)
-                                passwordRevealed = !passwordRevealed
-                            },
-                            password, clipboard,
-                            onCopy = { securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED, detail = name) },
-                        )
-                    },
-                )
-            }
-
-            Spacer(Modifier.height(20.dp))
-            TotpSection(existing?.id, totpSecret, { totpSecret = it }, clipboard)
-
-            if (existing != null && passwordHistory.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                PasswordHistorySection(passwordHistory, clipboard)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -881,16 +913,35 @@ private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> U
         if (secret.isNotBlank()) {
             var code by remember(secret) { mutableStateOf(fr.tducray.mypwdtool.totp.TOTPGenerator.generate(secret)) }
             var secondsRemaining by remember { mutableStateOf(fr.tducray.mypwdtool.totp.TOTPGenerator.secondsRemaining()) }
+            var progress by remember { mutableStateOf(fr.tducray.mypwdtool.totp.TOTPGenerator.progress()) }
             LaunchedEffect(secret) {
                 while (true) {
                     code = fr.tducray.mypwdtool.totp.TOTPGenerator.generate(secret)
                     secondsRemaining = fr.tducray.mypwdtool.totp.TOTPGenerator.secondsRemaining()
+                    progress = fr.tducray.mypwdtool.totp.TOTPGenerator.progress()
                     kotlinx.coroutines.delay(1000)
                 }
             }
+            val animatedProgress by animateFloatAsState(progress.toFloat(), animationSpec = tween(900, easing = LinearEasing), label = "totp")
+            val ringColor = MaterialTheme.colorScheme.primary
             val currentCode = code
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$secondsRemaining s", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
+                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(28.dp)) {
+                        drawArc(
+                            color = androidx.compose.ui.graphics.Color(0xFFE0E0E0),
+                            startAngle = -90f, sweepAngle = 360f, useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        )
+                        drawArc(
+                            color = ringColor,
+                            startAngle = -90f, sweepAngle = 360f * (1f - animatedProgress), useCenter = false,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        )
+                    }
+                    Text("$secondsRemaining", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     currentCode?.let { it.take(3) + " " + it.drop(3) } ?: "Invalid secret",
                     style = MaterialTheme.typography.titleMedium,
@@ -1114,7 +1165,14 @@ private fun ActivityLogScreen(db: VaultDatabase, dek: ByteArray, onBack: () -> U
                         runCatching { CryptoManager.decrypt(it, dek, CryptoManager.aad(vaultId, event.id.toString(), "security_event")) }.getOrNull()
                     }
                     val label = type?.displayName ?: event.eventType
+                    val (icon, tint) = activityLogAppearance(type)
                     ListItem(
+                        leadingContent = {
+                            Box(
+                                Modifier.size(32.dp).clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp)) }
+                        },
                         headlineContent = { Text(if (detail.isNullOrEmpty()) label else "$label — $detail") },
                         supportingContent = { Text(formatter.format(event.occurredAt)) },
                         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1126,18 +1184,55 @@ private fun ActivityLogScreen(db: VaultDatabase, dek: ByteArray, onBack: () -> U
     }
 }
 
+/** Port of desktopApp's Main.kt activityLogAppearance — same icon/color per event type. */
+private fun activityLogAppearance(type: fr.tducray.mypwdtool.security.SecurityEventType?): Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color> {
+    fun c(hex: Long) = androidx.compose.ui.graphics.Color(hex)
+    return when (type) {
+        fr.tducray.mypwdtool.security.SecurityEventType.VAULT_UNLOCKED -> Icons.Filled.LockOpen to c(0xFF34A853)
+        fr.tducray.mypwdtool.security.SecurityEventType.VAULT_LOCKED -> Icons.Filled.Lock to c(0xFF4285F4)
+        fr.tducray.mypwdtool.security.SecurityEventType.MASTER_PASSWORD_CHANGED -> Icons.Filled.Key to c(0xFFFF9800)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_CREATED -> Icons.Filled.AddCircle to c(0xFF5457E6)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_UPDATED -> Icons.Filled.Edit to c(0xFF5457E6)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_DELETED -> Icons.Filled.Delete to c(0xFFEA4335)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_TRASHED -> Icons.Filled.Delete to c(0xFFEA4335)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_RESTORED -> Icons.Filled.RestoreFromTrash to c(0xFF34A853)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_FAVORITED -> Icons.Filled.Star to c(0xFFFFC107)
+        fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_REVEALED -> Icons.Filled.Visibility to c(0xFF9C27B0)
+        fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_HISTORY_REVEALED -> Icons.Filled.History to c(0xFF9C27B0)
+        fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED -> Icons.Filled.ContentCopy to c(0xFF9C27B0)
+        fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_JOINED -> Icons.Filled.CloudDone to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.DEVICE_REVOKED -> Icons.Filled.GppBad to c(0xFFEA4335)
+        fr.tducray.mypwdtool.security.SecurityEventType.SELF_REVOKED -> Icons.Filled.Warning to c(0xFFEA4335)
+        fr.tducray.mypwdtool.security.SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.PEER_LEFT_SYNC_GROUP -> Icons.Filled.GroupRemove to c(0xFF9E9E9E)
+        fr.tducray.mypwdtool.security.SecurityEventType.SYNC_MESSAGE_UNDECRYPTABLE -> Icons.Filled.Warning to c(0xFFFF9800)
+        null -> Icons.Filled.History to c(0xFF9E9E9E)
+    }
+}
+
 @Composable
 private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    var joined by remember { mutableStateOf(syncStore.isConfigured) }
+
+    if (joined) {
+        SyncStatusScreen(syncStore = syncStore, syncManager = syncManager, scope = scope, onDisabled = { joined = false }, onBack = onBack)
+    } else {
+        JoinSyncScreen(syncManager = syncManager, scope = scope, onJoined = { joined = true }, onBack = onBack)
+    }
+}
+
+@Composable
+private fun JoinSyncScreen(syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onJoined: () -> Unit, onBack: () -> Unit) {
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
-    var joined by remember { mutableStateOf(syncStore.isConfigured) }
+    var isJoining by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = onBack, enabled = !isJoining) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
                 title = { Text("Sync", fontWeight = FontWeight.Bold) },
             )
         },
@@ -1149,33 +1244,315 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: (
                 .padding(padding)
                 .padding(16.dp),
         ) {
-            if (joined) {
-                Text("Sync is enabled on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                FormSectionLabel("Join a sync group")
-                FormSection {
-                    FormField(deviceName, { deviceName = it }, "This device's name")
-                    FormField(pairingCode, { pairingCode = it }, "Pairing code")
-                }
-                syncStatus?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = {
+            FormSectionLabel("Join a sync group")
+            FormSection {
+                FormField(pairingCode, { pairingCode = it; syncStatus = null }, "Pairing code", minLines = 3)
+                FormField(deviceName, { deviceName = it }, "This device's name", showDivider = false)
+            }
+            Text(
+                "Paste the pairing code shown on another device (Settings › Sync › Add a device).",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+            )
+            syncStatus?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                enabled = !isJoining && pairingCode.isNotBlank() && deviceName.isNotBlank(),
+                onClick = {
+                    isJoining = true
                     scope.launch {
                         try {
                             syncManager.joinGroup(pairingCode.trim(), deviceName.trim())
                             syncStatus = null
-                            joined = true
+                            onJoined()
                         } catch (e: Exception) {
                             syncStatus = "Failed: ${e.message}"
+                        } finally {
+                            isJoining = false
                         }
                     }
-                }) { Text("Join") }
-            }
+                },
+            ) { Text(if (isJoining) "Joining…" else "Join") }
         }
     }
+}
+
+/**
+ * Port of `Views/SyncSettingsView.swift`'s configured state — "This device" (rename, read-only
+ * server URL, force sync), "Paired devices" (per-peer suspend/resume + revoke), "Add a device"
+ * (pairing QR), and "Disable sync". Matches desktopApp's SyncStatusDialog/SyncPeerRow/
+ * AddDeviceDialog one-to-one, restyled as a full-screen destination instead of a dialog.
+ */
+@Composable
+private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDisabled: () -> Unit, onBack: () -> Unit) {
+    var isRenaming by remember { mutableStateOf(false) }
+    var renameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
+    var peers by remember { mutableStateOf(syncStore.peers) }
+    fun refreshPeers() { peers = syncStore.peers }
+    var showAddDevice by remember { mutableStateOf(false) }
+    var peerToRevoke by remember { mutableStateOf<fr.tducray.mypwdtool.sync.SyncPeer?>(null) }
+    var showConfirmDisable by remember { mutableStateOf(false) }
+    var isDisabling by remember { mutableStateOf(false) }
+    var isSyncing by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack, enabled = !isDisabling) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text("Sync", fontWeight = FontWeight.Bold) },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        ) {
+            FormSectionLabel("This device")
+            FormSection {
+                if (isRenaming) {
+                    FormField(renameDraft, { renameDraft = it }, "Name", showDivider = false)
+                } else {
+                    FormField(syncStore.deviceName ?: "", {}, "Name", showDivider = false)
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                    if (isRenaming) {
+                        TextButton(onClick = { isRenaming = false }) { Text("Cancel") }
+                        TextButton(
+                            enabled = renameDraft.isNotBlank(),
+                            onClick = { syncManager.renameDevice(renameDraft); isRenaming = false },
+                        ) { Text("Save") }
+                    } else {
+                        TextButton(onClick = { renameDraft = syncStore.deviceName ?: ""; isRenaming = true }) { Text("Rename") }
+                    }
+                }
+                Text(
+                    "Server", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+                )
+                Text(
+                    SyncManager.SERVER_URL, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+                )
+                Button(
+                    enabled = !isSyncing,
+                    onClick = {
+                        isSyncing = true
+                        syncManager.forceSyncNow()
+                        scope.launch { kotlinx.coroutines.delay(600); isSyncing = false }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                ) {
+                    Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isSyncing) "Syncing…" else "Sync now")
+                }
+            }
+            Text(
+                "The relay server is open source — the code that routes your encrypted sync traffic can be independently reviewed.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+            )
+
+            Spacer(Modifier.height(20.dp))
+            FormSectionLabel("Paired devices")
+            if (peers.isEmpty()) {
+                Text("No paired devices", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+            } else {
+                FormSection {
+                    peers.forEachIndexed { index, peer ->
+                        SyncPeerRow(
+                            peer = peer,
+                            onToggleSuspend = {
+                                syncStore.peers = syncStore.peers.map { if (it.inboxId == peer.inboxId) it.copy(isSuspended = !it.isSuspended) else it }
+                                refreshPeers()
+                            },
+                            onRevoke = { peerToRevoke = peer },
+                        )
+                        if (index != peers.lastIndex) HorizontalDivider()
+                    }
+                }
+            }
+            Text(
+                "A newly added device can take up to a minute to appear here.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+            )
+
+            Spacer(Modifier.height(20.dp))
+            OutlinedButton(onClick = { showAddDevice = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Add a device…", modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
+                Text(
+                    if (syncManager.canShowPairingCode) "1 left" else "0 left",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                "Shows the pairing code to scan on the new device.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+            )
+
+            Spacer(Modifier.height(20.dp))
+            OutlinedButton(
+                enabled = !isDisabling,
+                onClick = { showConfirmDisable = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (isDisabling) "Disabling…" else "Disable sync", modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (showAddDevice) {
+        AddDeviceDialog(syncManager = syncManager, onDismiss = { showAddDevice = false })
+    }
+
+    peerToRevoke?.let { peer ->
+        AlertDialog(
+            onDismissRequest = { peerToRevoke = null },
+            title = { Text("Revoke ${peer.deviceName}?") },
+            text = { Text("A revocation message will be sent to all devices. If ${peer.deviceName} is online, it will delete its vault contents and leave the sync group. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    peerToRevoke = null
+                    scope.launch { syncManager.revokeDevice(peer); refreshPeers() }
+                }) { Text("Revoke", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { peerToRevoke = null }) { Text("Cancel") } },
+        )
+    }
+
+    if (showConfirmDisable) {
+        AlertDialog(
+            onDismissRequest = { showConfirmDisable = false },
+            title = { Text("Disable sync?") },
+            text = { Text("This device will leave the group and rotate the shared key so it can no longer decrypt future sync traffic. Your local entries are kept — only sync is affected.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showConfirmDisable = false
+                    isDisabling = true
+                    scope.launch {
+                        try {
+                            syncManager.leaveGroup()
+                        } finally {
+                            isDisabling = false
+                            onDisabled()
+                        }
+                    }
+                }) { Text("Disable sync", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { showConfirmDisable = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SyncPeerRow(peer: fr.tducray.mypwdtool.sync.SyncPeer, onToggleSuspend: () -> Unit, onRevoke: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(peer.deviceName)
+                if (peer.isSuspended) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(androidx.compose.ui.graphics.Color(0xFFFF9800).copy(alpha = 0.15f))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    ) {
+                        Text("Suspended", style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color(0xFFFF9800))
+                    }
+                }
+            }
+            peer.lastSeenAt?.let {
+                Text("Last seen $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        IconButton(onClick = onToggleSuspend) {
+            Icon(
+                if (peer.isSuspended) Icons.Filled.PlayCircle else Icons.Filled.PauseCircle,
+                contentDescription = if (peer.isSuspended) "Resume ${peer.deviceName}" else "Suspend ${peer.deviceName}",
+                tint = if (peer.isSuspended) androidx.compose.ui.graphics.Color(0xFF34A853) else androidx.compose.ui.graphics.Color(0xFFFF9800),
+            )
+        }
+        IconButton(onClick = onRevoke) {
+            Icon(Icons.Filled.GppBad, contentDescription = "Revoke ${peer.deviceName}", tint = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+/** Port of Swift's SyncShowPairingCodeView / desktopApp's AddDeviceDialog — this device's own
+ * pairing code as a QR + copyable text. */
+@Composable
+private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    var pairingCode by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            pairingCode = syncManager.currentPairingCode()
+        } catch (e: Exception) {
+            error = e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add a device") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "On the new device, go to Settings › Sync › Join and paste this code.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                val code = pairingCode
+                when {
+                    code != null -> {
+                        androidx.compose.foundation.Image(generateQrCodeImage(code), contentDescription = "Pairing QR code", modifier = Modifier.size(220.dp))
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            code,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState()),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy code")
+                        }
+                    }
+                    error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    else -> CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 /** Change-master-password flow: verify the current password actually unwraps the existing DEK,
