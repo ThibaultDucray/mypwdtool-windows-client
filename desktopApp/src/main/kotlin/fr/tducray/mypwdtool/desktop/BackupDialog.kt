@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -197,7 +197,7 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Export plain JSON", fontSize = 13.sp)
                     }
@@ -229,7 +229,7 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
 
                 Spacer(Modifier.height(16.dp))
                 SettingsCard {
-                    SettingsRow(icon = Icons.Filled.InsertDriveFile, label = "About the backup format", onClick = { showFormatInfo = true })
+                    SettingsRow(icon = Icons.AutoMirrored.Filled.InsertDriveFile, label = "About the backup format", onClick = { showFormatInfo = true })
                 }
             }
         },
