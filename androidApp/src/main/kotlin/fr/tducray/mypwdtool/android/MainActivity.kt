@@ -287,6 +287,7 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             db, syncStore, dek, platform = "Android", clientVersion = "1.1",
             securityLogger = securityLogger,
             onVaultChanged = { refresh() },
+            onSelfRevoked = onLock,
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
     val passwordHealthController = remember { PasswordHealthController(db, dek) }

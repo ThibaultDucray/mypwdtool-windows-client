@@ -438,6 +438,7 @@ private fun VaultScreen(
             clientVersion = APP_VERSION,
             scope = syncScope,
             onVaultChanged = { refresh(); refreshSyncConfigured() },
+            onSelfRevoked = onLock,
             securityLogger = securityLogger,
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }

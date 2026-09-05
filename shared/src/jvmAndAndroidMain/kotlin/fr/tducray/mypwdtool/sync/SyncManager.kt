@@ -57,6 +57,14 @@ class SyncManager(
      * necessarily a UI thread; Compose's snapshot state system tolerates writes from background
      * threads, but other UI toolkits calling into this may need to hop threads themselves. */
     private val onVaultChanged: () -> Unit = {},
+    /** Invoked when this device is remotely revoked from the group, after the vault has been
+     * wiped and sync credentials cleared — matches Swift's `performSelfRevocation()` calling
+     * `MasterPasswordManager.shared.lock()` as its step 3. Without this, the wiped (now-empty)
+     * vault stayed unlocked and browsable until the user manually locked it — reproduced live
+     * (2026-09-05): revoking an Android device from macOS correctly deleted its entries but
+     * left it sitting unlocked. UI wires this to the same lock action as the manual "Lock
+     * vault" button (clears the in-memory DEK). */
+    private val onSelfRevoked: () -> Unit = {},
     /** Optional — records join/leave/revoke/key-rotation/undecryptable-message events to the
      * local activity log, mirroring `SecurityEventLogger` calls scattered through
      * `Sync/SyncManager.swift`. Nullable so existing tests don't need to construct one. */
@@ -827,5 +835,6 @@ class SyncManager(
         // — confirmed live: the sidebar cloud icon and its dialog kept showing the pre-revoke
         // configured state (stale device name, stale peer list) until the dialog was closed.
         onVaultChanged()
+        onSelfRevoked()
     }
 }
