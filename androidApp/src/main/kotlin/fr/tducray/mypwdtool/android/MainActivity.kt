@@ -145,8 +145,12 @@ private fun UnlockScreen(activity: FragmentActivity, db: VaultDatabase, onUnlock
 
     fun onPasswordUnlockSucceeded(dek: ByteArray) {
         setLastPasswordAuthAt(db, java.time.Instant.now())
-        if (BiometricVaultKeyStore.isAvailable(activity)) {
-            db.vaultId?.let { BiometricVaultKeyStore.save(activity, it.toString(), dek) }
+        // Best-effort: a Keystore hiccup saving the biometric key must never block an otherwise
+        // correct password unlock — see the caller's own comment on why this used to happen.
+        runCatching {
+            if (BiometricVaultKeyStore.isAvailable(activity)) {
+                db.vaultId?.let { BiometricVaultKeyStore.save(activity, it.toString(), dek) }
+            }
         }
         onUnlocked(dek)
     }
@@ -171,14 +175,23 @@ private fun UnlockScreen(activity: FragmentActivity, db: VaultDatabase, onUnlock
             if (params == null || wrapped == null) {
                 error = "Vault is corrupted — missing keys"
             } else {
-                try {
+                // Only the actual decryption is inside this try — onPasswordUnlockSucceeded
+                // (which touches the Android Keystore to save the biometric key) must run
+                // outside it. It used to run inside, so any exception there — e.g. a Keystore
+                // hiccup unrelated to the password at all — was swallowed by the catch-all below
+                // and misreported as "Wrong password" even though decryption had already
+                // succeeded. Reproduced live (2026-09-05) right after enrolling a fingerprint.
+                val dek = try {
                     val kek = CryptoManager.deriveKey(password, params.salt, params.iterations)
-                    onPasswordUnlockSucceeded(CryptoManager.unwrapDEK(wrapped, kek))
+                    CryptoManager.unwrapDEK(wrapped, kek)
                 } catch (e: AEADBadTagException) {
                     error = "Wrong password"
+                    null
                 } catch (e: Exception) {
                     error = "Wrong password"
+                    null
                 }
+                dek?.let(::onPasswordUnlockSucceeded)
             }
         }
     }
