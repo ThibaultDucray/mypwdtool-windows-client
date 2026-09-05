@@ -51,6 +51,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.core:core-ktx:1.13.1")
 
+    // Biometric vault unlock (fingerprint/face, gated by the Android Keystore key's own
+    // setUserAuthenticationRequired — see BiometricVaultKeyStore.kt). BiometricPrompt requires a
+    // FragmentActivity, hence MainActivity's superclass change alongside this.
+    implementation("androidx.biometric:biometric:1.1.0")
+
     // Pure-Java QR code generation for the "Add a device" pairing-code display — matches
     // desktopApp's own choice for the same feature (see its build.gradle.kts comment).
     implementation("com.google.zxing:core:3.5.3")

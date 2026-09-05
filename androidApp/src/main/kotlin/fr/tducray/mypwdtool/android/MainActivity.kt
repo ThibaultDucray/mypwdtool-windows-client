@@ -1,8 +1,9 @@
 package fr.tducray.mypwdtool.android
 
+import android.content.Context
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fr.tducray.mypwdtool.crypto.CryptoManager
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.sync.SyncStore
@@ -52,7 +54,9 @@ import javax.crypto.AEADBadTagException
  * style rather than a multi-screen navigation library, for the same reason: fewer moving parts
  * for a first pass, easy to split up later once the UI actually grows past this.
  */
-class MainActivity : ComponentActivity() {
+// FragmentActivity (not plain ComponentActivity) because androidx.biometric.BiometricPrompt
+// requires one — see BiometricVaultKeyStore.kt.
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Context.getDatabasePath resolves to the app's private databases/ directory —
@@ -68,7 +72,7 @@ class MainActivity : ComponentActivity() {
                 surfaceVariant = AppSectionBackground,
                 outlineVariant = androidx.compose.ui.graphics.Color(0xFFDDDDE3),
             )) {
-                AppRoot(dbPath = dbPath)
+                AppRoot(activity = this@MainActivity, dbPath = dbPath)
             }
         }
     }
@@ -78,15 +82,17 @@ private val AppBackground = androidx.compose.ui.graphics.Color(0xFFF2F2F7)
 private val AppSectionBackground = androidx.compose.ui.graphics.Color(0xFFEDEDF2)
 
 @Composable
-private fun AppRoot(dbPath: String) {
+private fun AppRoot(activity: FragmentActivity, dbPath: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val db = remember { VaultDatabase.open(context, dbPath) }
     var dek by remember { mutableStateOf<ByteArray?>(null) }
 
-    // Enforces "Require master password every" (SettingsScreen) — Android has no long-running
-    // foreground process to poll like desktopApp's Main.kt loop, so this reacts to ON_STOP/ON_START
-    // instead: remember when the app left the foreground, and re-lock on return if enough time
-    // passed. No effect while unlocked-and-foregrounded, or while already locked.
+    // Enforces `biometricExpiryHours` (SettingsScreen) — the general auto-relock timer that
+    // applies after *any* unlock, password or biometric, matching Swift's scheduleExpiryTimer.
+    // Android has no long-running foreground process to poll like desktopApp's Main.kt loop, so
+    // this reacts to ON_STOP/ON_START instead: remember when the app left the foreground, and
+    // re-lock on return if enough time passed. No effect while unlocked-and-foregrounded, or
+    // while already locked.
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         var backgroundedAtMillis: Long? = null
@@ -96,8 +102,8 @@ private fun AppRoot(dbPath: String) {
                 androidx.lifecycle.Lifecycle.Event.ON_START -> {
                     val bg = backgroundedAtMillis
                     if (bg != null && dek != null) {
-                        val elapsedMinutes = (System.currentTimeMillis() - bg) / 60_000
-                        if (elapsedMinutes >= getRequirePasswordInterval(db).minutes) dek = null
+                        val elapsedHours = (System.currentTimeMillis() - bg) / 3_600_000.0
+                        if (elapsedHours >= getBiometricExpiryHours(db)) dek = null
                     }
                 }
                 else -> {}
@@ -109,7 +115,7 @@ private fun AppRoot(dbPath: String) {
 
     val currentDek = dek
     if (currentDek == null) {
-        UnlockScreen(db) { newDek ->
+        UnlockScreen(activity, db) { newDek ->
             dek = newDek
             fr.tducray.mypwdtool.security.SecurityEventLogger(db, newDek).log(fr.tducray.mypwdtool.security.SecurityEventType.VAULT_UNLOCKED)
         }
@@ -125,11 +131,25 @@ private fun AppRoot(dbPath: String) {
 }
 
 @Composable
-private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
+private fun UnlockScreen(activity: FragmentActivity, db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
     val isNewVault = !db.isV1Schema
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var isBioLoading by remember { mutableStateOf(false) }
+
+    // Re-checked on every recomposition (cheap: SharedPreferences + one setting read) rather
+    // than computed once, so it reacts immediately if e.g. the biometric key gets invalidated
+    // mid-session (enrollment changed) without needing a full screen re-entry.
+    val showBiometric = !isNewVault && canUnlockWithBiometrics(activity, db)
+
+    fun onPasswordUnlockSucceeded(dek: ByteArray) {
+        setLastPasswordAuthAt(db, java.time.Instant.now())
+        if (BiometricVaultKeyStore.isAvailable(activity)) {
+            db.vaultId?.let { BiometricVaultKeyStore.save(activity, it.toString(), dek) }
+        }
+        onUnlocked(dek)
+    }
 
     fun submit() {
         if (isNewVault) {
@@ -142,7 +162,7 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
                     val dek = CryptoManager.generateDEK()
                     val wrapped = CryptoManager.wrapDEK(dek, kek)
                     db.saveV1Keys(UUID.randomUUID(), salt, 400_000, wrapped)
-                    onUnlocked(dek)
+                    onPasswordUnlockSucceeded(dek)
                 }
             }
         } else {
@@ -153,7 +173,7 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
             } else {
                 try {
                     val kek = CryptoManager.deriveKey(password, params.salt, params.iterations)
-                    onUnlocked(CryptoManager.unwrapDEK(wrapped, kek))
+                    onPasswordUnlockSucceeded(CryptoManager.unwrapDEK(wrapped, kek))
                 } catch (e: AEADBadTagException) {
                     error = "Wrong password"
                 } catch (e: Exception) {
@@ -163,11 +183,70 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
         }
     }
 
+    fun triggerBiometric() {
+        val vaultId = db.vaultId?.toString() ?: return
+        if (isBioLoading) return
+        isBioLoading = true
+        error = null
+        BiometricVaultKeyStore.load(
+            activity = activity,
+            vaultId = vaultId,
+            reason = "Unlock your vault",
+            onSuccess = { dek -> isBioLoading = false; onUnlocked(dek) },
+            onCancel = { isBioLoading = false },
+            onError = { message -> isBioLoading = false; error = message },
+        )
+    }
+
+    // Auto-trigger on first composition, like Swift's `.task` — a short delay lets the screen
+    // settle first. On cancel/failure the user just sees the password field ready to type.
+    LaunchedEffect(showBiometric) {
+        if (showBiometric) {
+            kotlinx.coroutines.delay(400)
+            triggerBiometric()
+        }
+    }
+
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("MyPwdTool", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(24.dp))
             Text(if (isNewVault) "Create a master password" else "Enter your master password", style = MaterialTheme.typography.bodyMedium)
+            if (!isNewVault) {
+                Spacer(Modifier.height(4.dp))
+                val days = getPasswordExpiryDays(db)
+                val dayPart = if (days == 1) "Master password is required every day." else "Master password is required every $days days."
+                val hourPart = if (BiometricVaultKeyStore.isAvailable(activity)) {
+                    val hours = getBiometricExpiryHours(db)
+                    if (hours == 1) " Fingerprint is accepted every hour in between." else " Fingerprint is accepted every $hours hours in between."
+                } else ""
+                Text(
+                    dayPart + hourPart,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+
+            if (showBiometric) {
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = ::triggerBiometric,
+                    enabled = !isBioLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isBioLoading) "Verifying…" else "Unlock with fingerprint")
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(Modifier.weight(1f))
+                    Text("or", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                    HorizontalDivider(Modifier.weight(1f))
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = password,
@@ -193,8 +272,14 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(16.dp))
-            Button(onClick = ::submit, modifier = Modifier.fillMaxWidth()) {
-                Text(if (isNewVault) "Create Vault" else "Unlock")
+            if (showBiometric) {
+                OutlinedButton(onClick = ::submit, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (isNewVault) "Create Vault" else "Unlock")
+                }
+            } else {
+                Button(onClick = ::submit, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (isNewVault) "Create Vault" else "Unlock")
+                }
             }
         }
     }
@@ -262,6 +347,7 @@ private enum class SearchScope(val displayName: String) {
 
 @Composable
 private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     // Includes soft-deleted (Bin) entries — the active/Bin split happens in displayedEntries
     // below, matching desktopApp's own VaultScreen (`typeFilter == BIN || it.deletedAt == null`).
     var entries by remember { mutableStateOf(db.fetchAllEntries()) }
@@ -287,7 +373,13 @@ private fun VaultScreen(db: VaultDatabase, dek: ByteArray, onLock: () -> Unit) {
             db, syncStore, dek, platform = "Android", clientVersion = "1.1",
             securityLogger = securityLogger,
             onVaultChanged = { refresh() },
-            onSelfRevoked = onLock,
+            onSelfRevoked = {
+                // Matches Swift's performSelfRevocation clearing the biometric key alongside the
+                // vault wipe — otherwise a revoked device's stored fingerprint key would still
+                // decrypt to the just-deleted (now stale) DEK bytes.
+                db.vaultId?.let { BiometricVaultKeyStore.clear(context, it.toString()) }
+                onLock()
+            },
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
     val passwordHealthController = remember { PasswordHealthController(db, dek) }
@@ -1052,33 +1144,52 @@ private fun RevealCopyIcons(revealed: Boolean, onToggleReveal: () -> Unit, value
 }
 
 /**
- * "Require master password every" — matches desktopApp's AppSettings.kt/RequirePasswordInterval
- * exactly (same setting key, same default), enforced in [AppRoot] via a lifecycle observer since
- * Android has no long-running foreground process to poll like the desktop client's Main.kt loop.
+ * The two independent reprompt timers — matches Swift's MasterPasswordManager exactly (same
+ * option lists, same defaults, same semantics): [PASSWORD_EXPIRY_DAYS_KEY] is the hard gate that
+ * disables biometric unlock entirely once it elapses since the last PASSWORD (not biometric)
+ * unlock, forcing the master password again; [BIOMETRIC_EXPIRY_HOURS_KEY] is the general
+ * auto-relock timer that applies after *any* unlock, password or biometric. Both enforced in
+ * [AppRoot] via a lifecycle observer, since Android has no long-running foreground process to
+ * poll like the desktop client's Main.kt loop.
  */
-private enum class RequirePasswordInterval(val minutes: Int, val displayName: String) {
-    ONE_HOUR(60, "1 hour"),
-    TWO_HOURS(120, "2 hours"),
-    FOUR_HOURS(240, "4 hours"),
-    EIGHT_HOURS(480, "8 hours"),
-    ONE_DAY(1440, "1 day"),
-    TWO_DAYS(2880, "2 days"),
-    SEVEN_DAYS(10080, "7 days");
+private val PASSWORD_EXPIRY_DAY_OPTIONS = listOf(1, 3, 7, 14, 30, 60, 90)
+private val BIOMETRIC_EXPIRY_HOUR_OPTIONS = listOf(1, 2, 4, 8, 12, 24, 48)
+private const val PASSWORD_EXPIRY_DAYS_DEFAULT = 7
+private const val BIOMETRIC_EXPIRY_HOURS_DEFAULT = 4
 
-    companion object {
-        val DEFAULT = FOUR_HOURS
-        fun fromMinutes(minutes: Int): RequirePasswordInterval = entries.firstOrNull { it.minutes == minutes } ?: DEFAULT
-    }
+private const val PASSWORD_EXPIRY_DAYS_KEY = "password_expiry_days"
+private const val BIOMETRIC_EXPIRY_HOURS_KEY = "biometric_expiry_hours"
+private const val LAST_PASSWORD_AUTH_AT_KEY = "password_last_auth_at"
+
+private fun getPasswordExpiryDays(db: VaultDatabase): Int =
+    db.getSetting(PASSWORD_EXPIRY_DAYS_KEY)?.toIntOrNull() ?: PASSWORD_EXPIRY_DAYS_DEFAULT
+
+private fun setPasswordExpiryDays(db: VaultDatabase, days: Int) {
+    db.setSetting(PASSWORD_EXPIRY_DAYS_KEY, days.toString())
 }
 
-private const val REQUIRE_PASSWORD_INTERVAL_KEY = "require_password_every_minutes"
+private fun getBiometricExpiryHours(db: VaultDatabase): Int =
+    db.getSetting(BIOMETRIC_EXPIRY_HOURS_KEY)?.toIntOrNull() ?: BIOMETRIC_EXPIRY_HOURS_DEFAULT
 
-private fun getRequirePasswordInterval(db: VaultDatabase): RequirePasswordInterval =
-    db.getSetting(REQUIRE_PASSWORD_INTERVAL_KEY)?.toIntOrNull()?.let { RequirePasswordInterval.fromMinutes(it) }
-        ?: RequirePasswordInterval.DEFAULT
+private fun setBiometricExpiryHours(db: VaultDatabase, hours: Int) {
+    db.setSetting(BIOMETRIC_EXPIRY_HOURS_KEY, hours.toString())
+}
 
-private fun setRequirePasswordInterval(db: VaultDatabase, interval: RequirePasswordInterval) {
-    db.setSetting(REQUIRE_PASSWORD_INTERVAL_KEY, interval.minutes.toString())
+private fun getLastPasswordAuthAt(db: VaultDatabase): java.time.Instant? =
+    db.getSetting(LAST_PASSWORD_AUTH_AT_KEY)?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+
+private fun setLastPasswordAuthAt(db: VaultDatabase, instant: java.time.Instant) {
+    db.setSetting(LAST_PASSWORD_AUTH_AT_KEY, instant.toString())
+}
+
+/** Matches Swift's `canUnlockWithBiometrics`: only offered once a key exists AND the hard
+ * `passwordExpiryDays` gate hasn't elapsed since the last *password* unlock. */
+private fun canUnlockWithBiometrics(context: Context, db: VaultDatabase): Boolean {
+    val vaultId = db.vaultId?.toString() ?: return false
+    if (!BiometricVaultKeyStore.isAvailable(context) || !BiometricVaultKeyStore.hasKey(context, vaultId)) return false
+    val last = getLastPasswordAuthAt(db) ?: return false
+    val daysSince = java.time.Duration.between(last, java.time.Instant.now()).toDays()
+    return daysSince < getPasswordExpiryDays(db)
 }
 
 @Composable
@@ -1092,8 +1203,12 @@ private fun SettingsScreen(
     onShowBackup: () -> Unit,
     onChangePassword: () -> Unit,
 ) {
-    var interval by remember { mutableStateOf(getRequirePasswordInterval(db)) }
-    var showIntervalMenu by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var passwordExpiryDays by remember { mutableStateOf(getPasswordExpiryDays(db)) }
+    var biometricExpiryHours by remember { mutableStateOf(getBiometricExpiryHours(db)) }
+    var showPasswordExpiryMenu by remember { mutableStateOf(false) }
+    var showBiometricExpiryMenu by remember { mutableStateOf(false) }
+    val biometricsAvailable = BiometricVaultKeyStore.isAvailable(context)
 
     Scaffold(
         topBar = {
@@ -1116,14 +1231,35 @@ private fun SettingsScreen(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Require master password every", modifier = Modifier.weight(1f))
                     Box {
-                        TextButton(onClick = { showIntervalMenu = true }) { Text(interval.displayName) }
-                        DropdownMenu(expanded = showIntervalMenu, onDismissRequest = { showIntervalMenu = false }) {
-                            RequirePasswordInterval.entries.forEach { option ->
+                        TextButton(onClick = { showPasswordExpiryMenu = true }) {
+                            Text(if (passwordExpiryDays == 1) "1 day" else "$passwordExpiryDays days")
+                        }
+                        DropdownMenu(expanded = showPasswordExpiryMenu, onDismissRequest = { showPasswordExpiryMenu = false }) {
+                            PASSWORD_EXPIRY_DAY_OPTIONS.forEach { days ->
                                 DropdownMenuItem(
-                                    text = { Text(option.displayName) },
-                                    leadingIcon = if (option == interval) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
-                                    onClick = { interval = option; setRequirePasswordInterval(db, option); showIntervalMenu = false },
+                                    text = { Text(if (days == 1) "1 day" else "$days days") },
+                                    leadingIcon = if (days == passwordExpiryDays) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
+                                    onClick = { passwordExpiryDays = days; setPasswordExpiryDays(db, days); showPasswordExpiryMenu = false },
                                 )
+                            }
+                        }
+                    }
+                }
+                if (biometricsAvailable) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Require fingerprint every", modifier = Modifier.weight(1f))
+                        Box {
+                            TextButton(onClick = { showBiometricExpiryMenu = true }) {
+                                Text(if (biometricExpiryHours == 1) "1 hour" else "$biometricExpiryHours hours")
+                            }
+                            DropdownMenu(expanded = showBiometricExpiryMenu, onDismissRequest = { showBiometricExpiryMenu = false }) {
+                                BIOMETRIC_EXPIRY_HOUR_OPTIONS.forEach { hours ->
+                                    DropdownMenuItem(
+                                        text = { Text(if (hours == 1) "1 hour" else "$hours hours") },
+                                        leadingIcon = if (hours == biometricExpiryHours) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
+                                        onClick = { biometricExpiryHours = hours; setBiometricExpiryHours(db, hours); showBiometricExpiryMenu = false },
+                                    )
+                                }
                             }
                         }
                     }
@@ -1624,6 +1760,7 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
  * ChangeMasterPasswordDialog.kt exactly (entries never get re-encrypted). */
 @Composable
 private fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
@@ -1671,6 +1808,15 @@ private fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securi
                                     val newWrapped = CryptoManager.wrapDEK(dek, newKek)
                                     db.rewrapDEK(vaultId, newSalt, params.iterations, newWrapped)
                                     securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.MASTER_PASSWORD_CHANGED)
+                                    // Matches Swift's changeMasterPassword: clear + re-save under
+                                    // the fresh password auth, and refresh lastPasswordAuthAt —
+                                    // a password change re-establishes the passwordExpiryDays
+                                    // window same as any other password-based unlock would.
+                                    BiometricVaultKeyStore.clear(context, vaultId.toString())
+                                    setLastPasswordAuthAt(db, java.time.Instant.now())
+                                    if (BiometricVaultKeyStore.isAvailable(context)) {
+                                        BiometricVaultKeyStore.save(context, vaultId.toString(), dek)
+                                    }
                                     success = true
                                 }
                             } catch (e: AEADBadTagException) {
