@@ -174,18 +174,27 @@ private val appColorScheme = lightColorScheme(
     outlineVariant = Color(0xFFE4E4E8),
 )
 
-private val vaultPath: String by lazy {
-    val dir = Paths.get(System.getProperty("user.home"), ".mypwdtool")
-    Files.createDirectories(dir)
-    dir.resolve("vault.sqlite").toString()
-}
-
 @Composable
 private fun AppRoot() {
-    val db = remember { VaultDatabase.open(vaultPath) }
-    var dek by remember { mutableStateOf<ByteArray?>(null) }
-    var unlockTime by remember { mutableStateOf<Instant?>(null) }
+    // Registers the pre-existing single-vault-era "vault.sqlite" as this machine's first vault —
+    // see VaultRegistry.kt. Safe to call on every launch.
+    LaunchedEffect(Unit) { VaultRegistry.migrateDefaultVaultIfNeeded() }
+    var activeVault by remember {
+        mutableStateOf(VaultRegistry.activeVault() ?: run { VaultRegistry.migrateDefaultVaultIfNeeded(); VaultRegistry.activeVault()!! })
+    }
+    // Reassigning `activeVault` (via switchToVault) closes the old DB and opens the new one, and
+    // always relocks — a different vault always means a different DEK, so there's nothing
+    // meaningful to carry over.
+    val db = remember(activeVault.id) { VaultDatabase.open(VaultRegistry.directory.resolve(activeVault.filename).toString()) }
+    DisposableEffect(db) { onDispose { db.close() } }
+    var dek by remember(activeVault.id) { mutableStateOf<ByteArray?>(null) }
+    var unlockTime by remember(activeVault.id) { mutableStateOf<Instant?>(null) }
     var hasAcceptedTerms by remember { mutableStateOf(getHasAcceptedTerms(db)) }
+
+    fun switchToVault(vault: VaultRecord) {
+        VaultRegistry.activateVault(vault)
+        activeVault = vault
+    }
 
     if (!hasAcceptedTerms) {
         TermsAcceptanceScreen(onAccept = {
@@ -213,9 +222,12 @@ private fun AppRoot() {
     // reads `chromeHostSession.value` fresh on every request rather than being reconstructed per
     // unlock, so it stays a single long-lived instance while VaultScreen supplies/clears the
     // session as the user unlocks/locks.
-    var chromeHostSession by remember { mutableStateOf<fr.tducray.mypwdtool.nativehost.UnlockedSession?>(null) }
+    var chromeHostSession by remember(activeVault.id) { mutableStateOf<fr.tducray.mypwdtool.nativehost.UnlockedSession?>(null) }
     var showPairingDialog by remember { mutableStateOf(false) }
-    val chromeHostServer = remember {
+    // Keyed on the active vault (not just constructed once) — a vault switch means autofill
+    // should now serve entries from the newly active vault's db, not whichever one was active
+    // when the app launched.
+    val chromeHostServer = remember(activeVault.id) {
         val router = fr.tducray.mypwdtool.nativehost.NativeMessageRouter(db) { chromeHostSession }
         fr.tducray.mypwdtool.nativehost.NativeHostSocketServer(
             db = db,
@@ -223,6 +235,7 @@ private fun AppRoot() {
             onPairingRequired = { showPairingDialog = true },
         ).also { it.start() }
     }
+    DisposableEffect(chromeHostServer) { onDispose { chromeHostServer.stop() } }
     if (showPairingDialog) {
         AlertDialog(
             onDismissRequest = { showPairingDialog = false },
@@ -246,7 +259,10 @@ private fun AppRoot() {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val currentDek = dek
             if (currentDek == null) {
-                UnlockScreen(db = db, onUnlocked = { dek = it; unlockTime = Instant.now() })
+                UnlockScreen(
+                    db = db, activeVault = activeVault, onSwitchVault = ::switchToVault,
+                    onUnlocked = { dek = it; unlockTime = Instant.now() },
+                )
             } else {
                 // "Require master password every" (Settings) — port of the auto-lock timer Swift
                 // drives via biometricExpiryHours (checkAndLockIfExpired/scheduleExpiryTimer);
@@ -268,6 +284,8 @@ private fun AppRoot() {
                 VaultScreen(
                     db = db,
                     dek = currentDek,
+                    activeVault = activeVault,
+                    onSwitchVault = ::switchToVault,
                     onLock = { dek = null; unlockTime = null },
                     onSessionChanged = { chromeHostSession = it },
                 )
@@ -302,11 +320,17 @@ private fun UpdateBanner(info: VersionInfo, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
+private fun UnlockScreen(
+    db: VaultDatabase,
+    activeVault: VaultRecord,
+    onSwitchVault: (VaultRecord) -> Unit,
+    onUnlocked: (ByteArray) -> Unit,
+) {
     val isNewVault = !db.isV1Schema
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var showVaultPicker by remember { mutableStateOf(false) }
 
     fun submit() {
         if (isNewVault) {
@@ -354,7 +378,18 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(360.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(appLogo, contentDescription = "MyPwdTool", modifier = Modifier.size(72.dp))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
+            // Vaults can have different master passwords, so being explicit about which one is
+            // being unlocked here matters — matches Swift's MasterPasswordView. Always shown
+            // (not just once 2+ vaults exist): a machine with only one vault still needs a way
+            // to create a fresh one if its password is forgotten, and this is the only entry
+            // point to that on a locked screen.
+            TextButton(onClick = { showVaultPicker = true }) {
+                Text(activeVault.name, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(4.dp))
+                Icon(Icons.Filled.UnfoldMore, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.height(8.dp))
             Text(if (isNewVault) "Create your vault" else "Unlock your vault", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(24.dp))
             OutlinedTextField(
@@ -386,6 +421,265 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
             }
         }
     }
+
+    if (showVaultPicker) {
+        QuickSwitchVaultDialog(
+            activeVault = activeVault,
+            onDismiss = { showVaultPicker = false },
+            onSwitch = { vault -> showVaultPicker = false; onSwitchVault(vault) },
+        )
+    }
+}
+
+/** Lock-screen vault picker — matches Swift's LockedVaultPickerView: pick a different vault to
+ * unlock, or create a fresh one, without needing this vault's own master password first. No
+ * rename/delete here (that's [VaultManagerDialog], reachable once unlocked) — a locked screen
+ * should only let you pick or create, not manage. */
+@Composable
+private fun QuickSwitchVaultDialog(
+    activeVault: VaultRecord,
+    onDismiss: () -> Unit,
+    onSwitch: (VaultRecord) -> Unit,
+) {
+    var vaults by remember { mutableStateOf(VaultRegistry.loadVaults()) }
+    var showCreate by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (showCreate) "New Vault" else "Switch Vault") },
+        text = {
+            if (showCreate) {
+                Column {
+                    OutlinedTextField(
+                        value = newName, onValueChange = { newName = it },
+                        label = { Text("Vault name") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Each vault is a separate encrypted file with its own master password and sync settings.",
+                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Column(Modifier.width(360.dp)) {
+                    vaults.forEach { vault ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = vault.id != activeVault.id) { onSwitch(vault) }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(vault.name, style = MaterialTheme.typography.bodyLarge)
+                                Text(vault.filename, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (vault.id == activeVault.id) {
+                                Icon(Icons.Filled.Check, contentDescription = "Current", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = { showCreate = true; newName = "" }) {
+                        Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Create a new vault…")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (showCreate) {
+                TextButton(
+                    enabled = newName.isNotBlank(),
+                    onClick = { onSwitch(VaultRegistry.createVault(newName.trim())) },
+                ) { Text("Create") }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (showCreate) showCreate = false else onDismiss() }) {
+                Text(if (showCreate) "Cancel" else "Close")
+            }
+        },
+    )
+}
+
+/** Full vault management — switch/rename/delete any vault, create a new one. Matches Swift's
+ * VaultManagerView, reachable once unlocked (the sidebar header's vault-name button) — the lock
+ * screen only gets the simpler [QuickSwitchVaultDialog] (switch/create only, no rename/delete). */
+@Composable
+private fun VaultManagerDialog(
+    activeVault: VaultRecord,
+    onSwitchVault: (VaultRecord) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var vaults by remember { mutableStateOf(VaultRegistry.loadVaults()) }
+    var showCreate by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    var vaultToRename by remember { mutableStateOf<VaultRecord?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
+    var vaultToDelete by remember { mutableStateOf<VaultRecord?>(null) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var menuForVault by remember { mutableStateOf<VaultRecord?>(null) }
+
+    fun refresh() { vaults = VaultRegistry.loadVaults() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (showCreate) "New Vault" else "Vaults") },
+        text = {
+            if (showCreate) {
+                Column(Modifier.width(400.dp)) {
+                    OutlinedTextField(
+                        value = newName, onValueChange = { newName = it },
+                        label = { Text("Vault name") }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Each vault is a separate encrypted file with its own master password and sync settings.",
+                        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Column(Modifier.width(400.dp)) {
+                    vaults.forEach { vault ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(vault.name, style = MaterialTheme.typography.bodyLarge)
+                                    if (vault.id == activeVault.id) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Box(
+                                            Modifier.clip(RoundedCornerShape(4.dp))
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                                        ) {
+                                            Text("Active", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+                                Text(vault.filename, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Box {
+                                SmallIconButton(onClick = { menuForVault = vault }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = "More options for ${vault.name}")
+                                }
+                                DropdownMenu(expanded = menuForVault?.id == vault.id, onDismissRequest = { menuForVault = null }) {
+                                    if (vault.id != activeVault.id) {
+                                        DropdownMenuItem(
+                                            text = { Text("Switch to this vault") },
+                                            leadingIcon = { Icon(Icons.Filled.ArrowForward, contentDescription = null) },
+                                            onClick = { menuForVault = null; onSwitchVault(vault) },
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("Rename…") },
+                                        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                        onClick = { menuForVault = null; vaultToRename = vault; renameDraft = vault.name },
+                                    )
+                                    // Disabled for the active vault — its SQLite file is currently
+                                    // open (this same db/dek session), so it can't be deleted from
+                                    // disk right now. Switch to a different vault first, same
+                                    // restriction as not being able to delete the last vault.
+                                    DropdownMenuItem(
+                                        text = { Text("Delete…", color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                        enabled = vaults.size > 1 && vault.id != activeVault.id,
+                                        onClick = { menuForVault = null; vaultToDelete = vault },
+                                    )
+                                }
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (showCreate) {
+                TextButton(
+                    enabled = newName.isNotBlank(),
+                    onClick = { onSwitchVault(VaultRegistry.createVault(newName.trim())) },
+                ) { Text("Create") }
+            } else {
+                Button(onClick = { showCreate = true; newName = "" }) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("New vault")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { if (showCreate) showCreate = false else onDismiss() }) {
+                Text(if (showCreate) "Cancel" else "Close")
+            }
+        },
+    )
+
+    vaultToRename?.let { vault ->
+        AlertDialog(
+            onDismissRequest = { vaultToRename = null },
+            title = { Text("Rename Vault") },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft, onValueChange = { renameDraft = it },
+                    label = { Text("Vault name") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameDraft.isNotBlank(),
+                    onClick = { VaultRegistry.renameVault(vault, renameDraft.trim()); refresh(); vaultToRename = null },
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { vaultToRename = null }) { Text("Cancel") } },
+        )
+    }
+
+    vaultToDelete?.let { vault ->
+        AlertDialog(
+            onDismissRequest = { vaultToDelete = null },
+            title = { Text("Delete \"${vault.name}\"?") },
+            text = {
+                Text(
+                    "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
+                        "If this vault is part of a sync group, its other devices won't be notified.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        try {
+                            VaultRegistry.deleteVault(vault)
+                            refresh()
+                        } catch (e: VaultRegistry.CannotDeleteLastVaultException) {
+                            errorMessage = e.message
+                        }
+                        vaultToDelete = null
+                    },
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { vaultToDelete = null }) { Text("Cancel") } },
+        )
+    }
+
+    errorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { errorMessage = null },
+            title = { Text("Error") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("OK") } },
+        )
+    }
 }
 
 // Entry creation moved to a modal NewEntryDialog (matching the real Swift app's sheet — see
@@ -396,6 +690,8 @@ private fun UnlockScreen(db: VaultDatabase, onUnlocked: (ByteArray) -> Unit) {
 private fun VaultScreen(
     db: VaultDatabase,
     dek: ByteArray,
+    activeVault: VaultRecord,
+    onSwitchVault: (VaultRecord) -> Unit,
     onLock: () -> Unit,
     onSessionChanged: (fr.tducray.mypwdtool.nativehost.UnlockedSession?) -> Unit = {},
 ) {
@@ -403,6 +699,7 @@ private fun VaultScreen(
     var query by remember { mutableStateOf("") }
     var selection by remember { mutableStateOf<UUID?>(null) }
     var showNewEntryDialog by remember { mutableStateOf(false) }
+    var showVaultManager by remember { mutableStateOf(false) }
     var isCurrentEntryDirty by remember { mutableStateOf(false) }
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showJoinGroupDialog by remember { mutableStateOf(false) }
@@ -533,7 +830,11 @@ private fun VaultScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("MyPwdTool", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { showVaultManager = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text(activeVault.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.width(2.dp))
+                    Icon(Icons.Filled.UnfoldMore, contentDescription = "Switch vault", modifier = Modifier.size(16.dp))
+                }
                 Spacer(Modifier.weight(1f))
                 SortMenuButton(sortOption, onChange = { sortOption = it })
                 SmallIconButton(onClick = { showNewEntryDialog = true }) {
@@ -736,6 +1037,14 @@ private fun VaultScreen(
             onShowBackup = { showSettingsDialog = false; showBackupDialog = true },
             onLockVault = { securityLogger.log(SecurityEventType.VAULT_LOCKED); showSettingsDialog = false; onLock() },
             onDismiss = { showSettingsDialog = false },
+        )
+    }
+
+    if (showVaultManager) {
+        VaultManagerDialog(
+            activeVault = activeVault,
+            onSwitchVault = { vault -> showVaultManager = false; onSwitchVault(vault) },
+            onDismiss = { showVaultManager = false },
         )
     }
 
