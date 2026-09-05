@@ -762,6 +762,21 @@ private fun VaultScreen(
  * "Disconnect & Revoke" for this device leaving the whole group. No "Create a sync group"
  * button here (Apple-IAP exclusive per the agreed business model — see project_sync_model.md
  * memory), matching this client's join-only v1 scope. */
+/** Matches Swift's `.formatted(.relative(presentation: .named))` used for the same "Last seen"
+ * row — a raw ISO timestamp ("2026-09-05T11:53:32.219396Z") isn't something a user should have
+ * to parse mentally. Falls back to the raw string if it isn't parseable (defensive, shouldn't
+ * happen — `lastSeenAt` is always written by `Instant.now().toString()`). */
+private fun formatRelativeTime(iso: String): String {
+    val then = runCatching { java.time.Instant.parse(iso) }.getOrNull() ?: return iso
+    val seconds = java.time.Duration.between(then, java.time.Instant.now()).seconds.coerceAtLeast(0)
+    return when {
+        seconds < 60 -> "just now"
+        seconds < 3600 -> "${seconds / 60} minute${if (seconds / 60 == 1L) "" else "s"} ago"
+        seconds < 86400 -> "${seconds / 3600} hour${if (seconds / 3600 == 1L) "" else "s"} ago"
+        else -> "${seconds / 86400} day${if (seconds / 86400 == 1L) "" else "s"} ago"
+    }
+}
+
 @Composable
 private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
     var isLeaving by remember { mutableStateOf(false) }
@@ -770,60 +785,70 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
     var peerToRevoke by remember { mutableStateOf<SyncPeer?>(null) }
     var peers by remember { mutableStateOf(syncStore.peers) }
     fun refreshPeers() { peers = syncStore.peers }
-    var isRenaming by remember { mutableStateOf(false) }
-    var renameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
+    // Committed on blur, like Swift's DeviceNameField — not on every keystroke, which used to
+    // call renameDevice() (resetting lastHeartbeatSentAt and restarting the engine) per
+    // character, so each new keystroke's engine restart cancelled the in-flight heartbeat send
+    // from the previous one and the rename never actually reached the relay.
+    var nameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
 
     AlertDialog(
         onDismissRequest = { if (!isLeaving) onDismiss() },
         title = { Text("Sync") },
         text = {
-            Column {
-                if (isRenaming) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = renameDraft,
-                            onValueChange = { renameDraft = it },
-                            label = { Text("This device's name") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = {
-                            syncManager.renameDevice(renameDraft)
-                            isRenaming = false
-                        }, enabled = renameDraft.isNotBlank()) { Text("Save") }
-                        TextButton(onClick = { isRenaming = false }) { Text("Cancel") }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "This device (\"${syncStore.deviceName ?: "unnamed"}\") is in a sync group with:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        SmallIconButton(onClick = {
-                            renameDraft = syncStore.deviceName ?: ""
-                            isRenaming = true
-                        }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Rename this device", modifier = Modifier.size(16.dp))
-                        }
+            Column(Modifier.width(420.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                SectionLabel("This device")
+                SectionCard {
+                    FieldBox(
+                        label = "Name",
+                        value = nameDraft,
+                        onValueChange = { nameDraft = it },
+                        onFocusChanged = { focus ->
+                            if (!focus.isFocused && nameDraft.isNotBlank() && nameDraft != syncStore.deviceName) {
+                                syncManager.renameDevice(nameDraft)
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("Server", style = MaterialTheme.typography.labelSmall, color = fieldLabelColor)
+                    Text(SyncManager.SERVER_URL, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { syncManager.forceSyncNow() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Sync now")
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                if (peers.isEmpty()) {
-                    Text("No other devices yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    peers.forEach { peer ->
-                        SyncPeerRow(
-                            peer = peer,
-                            onToggleSuspend = {
-                                syncStore.peers = syncStore.peers.map {
-                                    if (it.inboxId == peer.inboxId) it.copy(isSuspended = !it.isSuspended) else it
-                                }
-                                refreshPeers()
-                            },
-                            onRevoke = { peerToRevoke = peer },
-                        )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "The relay server is open source — the code that routes your encrypted sync traffic can be independently reviewed.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Spacer(Modifier.height(16.dp))
+                SectionLabel("Paired devices")
+                SectionCard {
+                    if (peers.isEmpty()) {
+                        Text("No paired devices", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        peers.forEachIndexed { index, peer ->
+                            SyncPeerRow(
+                                peer = peer,
+                                onToggleSuspend = {
+                                    syncStore.peers = syncStore.peers.map {
+                                        if (it.inboxId == peer.inboxId) it.copy(isSuspended = !it.isSuspended) else it
+                                    }
+                                    refreshPeers()
+                                },
+                                onRevoke = { peerToRevoke = peer },
+                            )
+                            if (index != peers.lastIndex) {
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -836,21 +861,30 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = { showAddDevice = true }) {
+
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = { showAddDevice = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add a device…", fontSize = 13.sp)
+                    Text("Add a device…", modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                     // Windows/Linux has no purchase flow at all, so this is always the one-shot
                     // limit — see SyncManager.canShowPairingCode. Surfaces it before the user
                     // taps through and hits the error. Reported live (2026-07-30).
-                    Spacer(Modifier.width(6.dp))
                     Text(
-                        if (syncManager.canShowPairingCode) "(1 left)" else "(0 left)",
+                        if (syncManager.canShowPairingCode) "1 left" else "0 left",
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Shows the pairing code to scan on the new device.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {
@@ -939,6 +973,11 @@ private fun SyncPeerRow(peer: SyncPeer, onToggleSuspend: () -> Unit, onRevoke: (
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Laptop, contentDescription = null,
+                    modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(6.dp))
                 Text(peer.deviceName, style = MaterialTheme.typography.bodyMedium)
                 if (peer.isSuspended) {
                     Spacer(Modifier.width(6.dp))
@@ -953,7 +992,7 @@ private fun SyncPeerRow(peer: SyncPeer, onToggleSuspend: () -> Unit, onRevoke: (
                 }
             }
             peer.lastSeenAt?.let {
-                Text("Last seen $it", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Last seen ${formatRelativeTime(it)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SmallIconButton(onClick = onToggleSuspend) {
