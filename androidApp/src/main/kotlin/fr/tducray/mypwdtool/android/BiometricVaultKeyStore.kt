@@ -19,18 +19,27 @@ import javax.crypto.spec.GCMParameterSpec
  * Android Keystore-backed equivalent of Swift's Services/BiometricKeyStore.swift: stores the
  * vault's DEK so future unlocks can use fingerprint/face instead of the master password.
  *
- * Security model mirrors Swift's:
- * - The wrapping key lives in the Android Keystore (hardware-backed where available), generated
- *   with `setUserAuthenticationRequired(true)` and the default -1 validity duration — the OS
- *   itself refuses to use the key without a fresh biometric check tied to a live
- *   `BiometricPrompt.CryptoObject`, not just an app-level gate (matches Swift's `LAContext`
- *   evaluation gating every Keychain read).
- * - The wrapped DEK ciphertext + IV are stored in regular SharedPreferences; they're useless
- *   without the Keystore key, so no extra at-rest protection is needed there.
- * - `setInvalidatedByBiometricEnrollment(true)` (enrolling/removing a fingerprint invalidates the
- *   key) matches Swift's "wiped when the device is restored" note — the closest Android
- *   equivalent of a real biometric-set change, since Android has no exact analogue of iOS's
- *   Secure Enclave enrollment wipe.
+ * Security model mirrors Swift's *actual* implementation (checked directly, not assumed): the
+ * Keychain item there is protected only by `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
+ * (device-unlock-level) — the biometric requirement is enforced entirely at the **app level** via
+ * an explicit `LAContext.evaluatePolicy()` call before every read, not via a Keychain biometric
+ * access-control on the item itself. This mirrors that exactly:
+ * - The wrapping key lives in the Android Keystore (hardware-backed where available) as a plain
+ *   AES key with no `setUserAuthenticationRequired` — so it never itself demands a live
+ *   biometric-bound `CryptoObject` for encrypt or decrypt.
+ * - [load] gates its decrypt behind a real `BiometricPrompt.authenticate()` call and only
+ *   proceeds to decrypt in the success callback — an app-level gate, same as Swift's.
+ * - Deliberately NOT `setUserAuthenticationRequired(true)`: earlier this required a fresh
+ *   biometric-authorized `CryptoObject` for *every* use of the key including the plain `encrypt`
+ *   call inside [save] (which runs right after a password unlock, with no prompt at all) —
+ *   reproduced live (2026-09-05) as `save()` silently failing every time (caught by a defensive
+ *   `runCatching` at the call site), so the key was never actually persisted and the biometric
+ *   button never appeared despite the settings/explanatory text (gated only on device capability)
+ *   showing correctly.
+ * - The wrapped DEK ciphertext + IV are stored in regular SharedPreferences; they're still
+ *   useless without the Keystore key (which never leaves hardware), so this trade-off only gives
+ *   up "OS refuses to decrypt without a live prompt" in favor of "app refuses to call decrypt
+ *   without a live prompt" — the same guarantee Swift itself actually provides, not a weaker one.
  */
 object BiometricVaultKeyStore {
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
@@ -55,7 +64,8 @@ object BiometricVaultKeyStore {
 
     /** Persists the DEK so future unlocks can use biometrics. Call immediately after every
      * successful password-based unlock — never after a biometric one (that would silently
-     * extend the key's own lifetime and defeat `passwordExpiryDays`'s point). */
+     * extend the key's own lifetime and defeat `passwordExpiryDays`'s point). No biometric prompt
+     * needed here — see the class doc comment on why the key isn't auth-gated. */
     fun save(context: Context, vaultId: String, dek: ByteArray) {
         val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         val a = alias(vaultId)
@@ -66,8 +76,6 @@ object BiometricVaultKeyStore {
             KeyGenParameterSpec.Builder(a, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setUserAuthenticationRequired(true)
-                .setInvalidatedByBiometricEnrollment(true)
                 .build()
         )
         val key = keyGen.generateKey()
@@ -101,25 +109,18 @@ object BiometricVaultKeyStore {
             return
         }
 
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        try {
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, Base64.decode(ivB64, Base64.NO_WRAP)))
-        } catch (e: Exception) {
-            // Key invalidated (e.g. biometric enrollment changed since it was saved) or
-            // otherwise unusable — clear it so hasKey() stops offering biometric unlock.
-            clear(activity, vaultId)
-            onError("Biometric key no longer valid — re-enter your master password")
-            return
-        }
-
         val executor = ContextCompat.getMainExecutor(activity)
         val prompt = BiometricPrompt(activity, executor, object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 try {
-                    val decryptCipher = result.cryptoObject?.cipher ?: cipher
-                    onSuccess(decryptCipher.doFinal(Base64.decode(dataB64, Base64.NO_WRAP)))
+                    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                    cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, Base64.decode(ivB64, Base64.NO_WRAP)))
+                    onSuccess(cipher.doFinal(Base64.decode(dataB64, Base64.NO_WRAP)))
                 } catch (e: Exception) {
-                    onError(e.message ?: "Decryption failed")
+                    // Key unusable for some other reason (e.g. corrupted prefs entry) — clear it
+                    // so hasKey() stops offering biometric unlock until the next password unlock.
+                    clear(activity, vaultId)
+                    onError(e.message ?: "Decryption failed — re-enter your master password")
                 }
             }
 
@@ -146,11 +147,11 @@ object BiometricVaultKeyStore {
             .setNegativeButtonText("Use master password")
             .build()
 
-        prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(cipher))
+        prompt.authenticate(promptInfo)
     }
 
     /** Removes the stored key for the given vault — e.g. when the master password changes, or
-     * after [load] finds the key invalidated. */
+     * after [load] finds the key unusable. */
     fun clear(context: Context, vaultId: String) {
         val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
         runCatching { ks.deleteEntry(alias(vaultId)) }
