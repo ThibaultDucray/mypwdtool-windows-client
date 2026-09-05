@@ -477,7 +477,7 @@ class VaultDatabase private constructor(context: Context, path: String) : VaultS
         put("id", entry.id.toString())
         put("name", entry.name)
         put("username", entry.username)
-        put("website", entry.websites.firstOrNull())
+        put("website", entry.website)
         put("encrypted_password", entry.encryptedPassword)
         put("encrypted_note", entry.encryptedNote)
         put("encrypted_card_number", entry.encryptedCardNumber)
