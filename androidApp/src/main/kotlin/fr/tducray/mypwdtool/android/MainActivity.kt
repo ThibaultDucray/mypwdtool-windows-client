@@ -1448,6 +1448,7 @@ internal fun FormField(
 private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> Unit, clipboard: androidx.compose.ui.platform.ClipboardManager) {
     var expanded by remember(key) { mutableStateOf(secret.isNotBlank()) }
     var showClearConfirm by remember(key) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     FormSectionLabel("Two-Factor Auth")
     if (!expanded) {
@@ -1498,7 +1499,7 @@ private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> U
                     modifier = Modifier.weight(1f),
                 )
                 if (currentCode != null) {
-                    IconButton(onClick = { clipboard.setText(AnnotatedString(currentCode)) }) {
+                    IconButton(onClick = { copyWithAutoClear(clipboard, currentCode, scope) }) {
                         Icon(Icons.Filled.ContentCopy, contentDescription = "Copy code")
                     }
                 }
@@ -1554,12 +1555,27 @@ private fun PasswordHistorySection(history: List<Pair<java.time.Instant, String>
 
 @Composable
 private fun RevealCopyIcons(revealed: Boolean, onToggleReveal: () -> Unit, value: String, clipboard: androidx.compose.ui.platform.ClipboardManager, onCopy: (() -> Unit)? = null) {
+    val scope = rememberCoroutineScope()
     Row {
         IconButton(onClick = onToggleReveal) {
             Icon(if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
         }
-        IconButton(onClick = { clipboard.setText(AnnotatedString(value)); onCopy?.invoke() }) {
+        IconButton(onClick = { copyWithAutoClear(clipboard, value, scope); onCopy?.invoke() }) {
             Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
+        }
+    }
+}
+
+/** Port of Swift's ClipboardClearGuard / desktopApp's CopyIconButton: clears the clipboard ~45s
+ * after a copy, but only if it still holds exactly what was put there (so a copy from elsewhere
+ * in the meantime isn't silently wiped). Every clipboard write of decrypted vault content on
+ * Android should go through this, not `clipboard.setText` directly. */
+private fun copyWithAutoClear(clipboard: androidx.compose.ui.platform.ClipboardManager, value: String, scope: kotlinx.coroutines.CoroutineScope) {
+    clipboard.setText(AnnotatedString(value))
+    scope.launch {
+        kotlinx.coroutines.delay(45_000)
+        if (clipboard.getText()?.text == value) {
+            clipboard.setText(AnnotatedString(""))
         }
     }
 }
