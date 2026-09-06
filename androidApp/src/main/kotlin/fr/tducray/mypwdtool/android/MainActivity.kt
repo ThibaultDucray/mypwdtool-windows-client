@@ -96,6 +96,20 @@ private fun AppRoot(activity: FragmentActivity) {
         activeVault = vault
     }
 
+    // Deleting the *active* vault (as opposed to some other, non-active one — see
+    // VaultManagerDialog's "Force delete" path) is safe to do directly: this db is the one
+    // that's actually open, so it's closed explicitly right here before the file disappears,
+    // rather than relying on the DisposableEffect below (which will still also fire on the old,
+    // now-orphaned `db` once `activeVault` changes below — closing an already-closed
+    // SQLiteOpenHelper is a documented no-op, not an error). Leaving the sync group first (if
+    // configured) is the caller's responsibility — VaultScreen does that with the live
+    // syncManager before invoking this, since a closed db can no longer read its own sync config.
+    fun deleteActiveVaultAndSwitchAway() {
+        db.close()
+        VaultRegistry.deleteVault(context, activeVault)
+        activeVault = requireNotNull(VaultRegistry.activeVault(context))
+    }
+
     // Enforces `biometricExpiryHours` (SettingsScreen) — the general auto-relock timer that
     // applies after *any* unlock, password or biometric, matching Swift's scheduleExpiryTimer.
     // Android has no long-running foreground process to poll like desktopApp's Main.kt loop, so
@@ -136,6 +150,7 @@ private fun AppRoot(activity: FragmentActivity) {
         VaultScreen(
             db = db, dek = currentDek, activeVault = activeVault,
             onSwitchVault = ::switchToVault,
+            onDeleteActiveVault = ::deleteActiveVaultAndSwitchAway,
             onLock = {
                 fr.tducray.mypwdtool.security.SecurityEventLogger(db, currentDek).log(fr.tducray.mypwdtool.security.SecurityEventType.VAULT_LOCKED)
                 dek = null
@@ -485,9 +500,11 @@ private fun VaultScreen(
     dek: ByteArray,
     activeVault: VaultRecord,
     onSwitchVault: (VaultRecord) -> Unit,
+    onDeleteActiveVault: () -> Unit,
     onLock: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val vaultScreenScope = rememberCoroutineScope()
     // Includes soft-deleted (Bin) entries — the active/Bin split happens in displayedEntries
     // below, matching desktopApp's own VaultScreen (`typeFilter == BIN || it.deletedAt == null`).
     var entries by remember { mutableStateOf(db.fetchAllEntries()) }
@@ -645,6 +662,18 @@ private fun VaultScreen(
             context = context,
             activeVault = activeVault,
             onSwitchVault = { vault -> showVaultManager = false; onSwitchVault(vault) },
+            // Leaving the sync group (if configured) needs the live syncManager/syncStore for
+            // THIS vault, which is only available while it's still open — done here, before
+            // handing off to onDeleteActiveVault, which closes that same db as its first step.
+            onDeleteActiveVault = {
+                showVaultManager = false
+                vaultScreenScope.launch {
+                    if (syncStore.isConfigured) {
+                        try { syncManager.leaveGroup() } catch (e: Exception) { /* best-effort, matches leaveGroup()'s own internal fallbacks */ }
+                    }
+                    onDeleteActiveVault()
+                }
+            },
             onDismiss = { showVaultManager = false },
         )
     }
@@ -658,6 +687,7 @@ private fun VaultManagerDialog(
     context: Context,
     activeVault: VaultRecord,
     onSwitchVault: (VaultRecord) -> Unit,
+    onDeleteActiveVault: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var vaults by remember { mutableStateOf(VaultRegistry.loadVaults(context)) }
@@ -666,6 +696,11 @@ private fun VaultManagerDialog(
     var vaultToRename by remember { mutableStateOf<VaultRecord?>(null) }
     var renameDraft by remember { mutableStateOf("") }
     var vaultToDelete by remember { mutableStateOf<VaultRecord?>(null) }
+    // Second, harder confirmation for force-deleting a *non-active* vault — the one whose sync
+    // peers (if any) won't be notified, since we don't have its DEK to even check. Not needed
+    // for the active vault: that path leaves the sync group properly first (see
+    // VaultScreen.onDeleteActiveVault), so there's nothing silently skipped to double-warn about.
+    var vaultToForceDeleteConfirm by remember { mutableStateOf<VaultRecord?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var menuForVault by remember { mutableStateOf<VaultRecord?>(null) }
 
@@ -727,15 +762,16 @@ private fun VaultManagerDialog(
                                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                                         onClick = { menuForVault = null; vaultToRename = vault; renameDraft = vault.name },
                                     )
-                                    // Disabled for the active vault — its SQLite file is
-                                    // currently open (this same `db`/`dek` session), and Android
-                                    // can't delete a database file while a connection to it is
-                                    // live. Switch to a different vault first, same restriction
-                                    // as "can't delete the last vault".
+                                    // The active vault can be deleted cleanly (it's open, so it
+                                    // can properly leave any sync group first — see
+                                    // onDeleteActiveVault) and calls it "Delete". Any other vault
+                                    // is "Force delete": its DEK isn't available to leave its
+                                    // sync group properly, so that path warns harder and asks
+                                    // twice — see the two dialogs below.
                                     DropdownMenuItem(
-                                        text = { Text("Delete…", color = MaterialTheme.colorScheme.error) },
+                                        text = { Text(if (vault.id == activeVault.id) "Delete…" else "Force delete…", color = MaterialTheme.colorScheme.error) },
                                         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                                        enabled = vaults.size > 1 && vault.id != activeVault.id,
+                                        enabled = vaults.size > 1,
                                         onClick = { menuForVault = null; vaultToDelete = vault },
                                     )
                                 }
@@ -796,16 +832,47 @@ private fun VaultManagerDialog(
     }
 
     vaultToDelete?.let { vault ->
+        val isActive = vault.id == activeVault.id
         AlertDialog(
             onDismissRequest = { vaultToDelete = null },
-            title = { Text("Delete \"${vault.name}\"?") },
+            title = { Text(if (isActive) "Delete \"${vault.name}\"?" else "Force delete \"${vault.name}\"?") },
             text = {
                 Text(
-                    "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
-                        "If this vault is part of a sync group, its other devices won't be notified.",
+                    if (isActive) {
+                        "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
+                            "If this vault is part of a sync group, it will be properly removed from it first."
+                    } else {
+                        "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
+                            "If this vault is part of a sync group, its other devices won't be notified. " +
+                            "Better switching to this vault before deleting."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
+            confirmButton = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        vaultToDelete = null
+                        if (isActive) {
+                            onDeleteActiveVault()
+                        } else {
+                            // A harder second confirmation for a non-active ("force") delete —
+                            // see vaultToForceDeleteConfirm's own doc comment for why this one
+                            // gets an extra step the active-vault path doesn't need.
+                            vaultToForceDeleteConfirm = vault
+                        }
+                    },
+                ) { Text(if (isActive) "Delete" else "Force delete") }
+            },
+            dismissButton = { TextButton(onClick = { vaultToDelete = null }) { Text("Cancel") } },
+        )
+    }
+
+    vaultToForceDeleteConfirm?.let { vault ->
+        AlertDialog(
+            onDismissRequest = { vaultToForceDeleteConfirm = null },
+            title = { Text("Are you really sure?") },
             confirmButton = {
                 TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -816,11 +883,11 @@ private fun VaultManagerDialog(
                         } catch (e: VaultRegistry.CannotDeleteLastVaultException) {
                             errorMessage = e.message
                         }
-                        vaultToDelete = null
+                        vaultToForceDeleteConfirm = null
                     },
-                ) { Text("Delete") }
+                ) { Text("Confirm force delete") }
             },
-            dismissButton = { TextButton(onClick = { vaultToDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { vaultToForceDeleteConfirm = null }) { Text("Cancel") } },
         )
     }
 
