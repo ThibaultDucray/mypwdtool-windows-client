@@ -615,6 +615,7 @@ private fun VaultScreen(
             } else {
                 EntryFormScreen(
                     db = db, dek = dek, existing = entry, securityLogger = securityLogger, syncManager = syncManager,
+                    faviconService = faviconService,
                     onBack = { route = VaultRoute.List },
                     onSaved = { refresh(); route = VaultRoute.List },
                     onDeleted = { refresh(); route = VaultRoute.List },
@@ -623,6 +624,7 @@ private fun VaultScreen(
         }
         is VaultRoute.New -> EntryFormScreen(
             db = db, dek = dek, existing = null, securityLogger = securityLogger, syncManager = syncManager,
+            faviconService = faviconService,
             onBack = { route = VaultRoute.List },
             onSaved = { refresh(); route = VaultRoute.List },
             onDeleted = {},
@@ -1091,7 +1093,7 @@ private fun SearchScopeChipsRow(current: SearchScope, onChange: (SearchScope) ->
  * and edit into separate screens, so this doesn't either.
  */
 @Composable
-private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, syncManager: SyncManager, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
+private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, syncManager: SyncManager, faviconService: fr.tducray.mypwdtool.favicon.FaviconService, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
     val vaultId = db.vaultId?.toString() ?: "unknown-vault"
     val entryId = existing?.id ?: UUID.randomUUID()
     val clipboard = LocalClipboardManager.current
@@ -1274,6 +1276,25 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 .padding(16.dp),
         ) {
             EntryTypeSegmentedControl(entryType, { entryType = it })
+            Spacer(Modifier.height(12.dp))
+            // Icon + name preview below the Login/Card toggle — matches Swift/desktop/macOS,
+            // which all show this same card; Android previously just went straight to the
+            // "General" fields with no visual identity for the entry being edited.
+            FormSection {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EntryIcon(
+                        entryType = entryType, size = 32.dp,
+                        domain = website.takeIf { it.isNotBlank() }?.let { fr.tducray.mypwdtool.favicon.extractDomain(it) },
+                        faviconService = faviconService,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        name.ifBlank { "Unnamed" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
             Spacer(Modifier.height(20.dp))
 
             FormSectionLabel("General")
