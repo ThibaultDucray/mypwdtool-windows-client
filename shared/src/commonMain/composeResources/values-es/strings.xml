@@ -61,6 +61,37 @@
     <string name="unlock_create_vault_button">Crear bóveda</string>
     <string name="biometric_prompt_reason">Desbloquea tu bóveda</string>
 
+    <string name="switch_vault_cd">Cambiar de bóveda</string>
+    <string name="sync_active_cd">Sincronización (activa)</string>
+    <string name="sync_not_configured_cd">Sincronización (no configurada)</string>
+    <string name="common_settings">Ajustes</string>
+    <string name="add_entry_cd">Añadir entrada</string>
+    <string name="search_placeholder">Buscar…</string>
+    <string name="advanced_search_cd">Búsqueda avanzada</string>
+    <string name="no_entries_yet">Aún no hay entradas — toca + para añadir una.</string>
+    <string name="no_entries_match">Ninguna entrada coincide.</string>
+
+    <string name="sort_name_asc">Nombre A→Z</string>
+    <string name="sort_name_desc">Nombre Z→A</string>
+    <string name="sort_updated_asc">Actualizado ↑</string>
+    <string name="sort_updated_desc">Actualizado ↓</string>
+
+    <string name="filter_all">Todos</string>
+    <string name="filter_favorites">Favoritos</string>
+    <string name="filter_login">Inicio de sesión</string>
+    <string name="filter_cards">Tarjetas</string>
+    <string name="filter_totp">2FA</string>
+    <string name="filter_duplicates">Duplicados</string>
+    <string name="filter_bin">Papelera</string>
+
+    <string name="search_scope_all_fields">Todos los campos</string>
+    <string name="search_scope_name">Nombre</string>
+    <string name="search_scope_username">Usuario</string>
+    <string name="search_scope_url">URL</string>
+    <string name="common_sort">Ordenar</string>
+    <string name="common_filter">Filtrar</string>
+    <string name="desktop_no_entries_yet">Aún no hay entradas</string>
+
     <string name="unlock_create_your_vault_title">Crea tu bóveda</string>
     <string name="unlock_unlock_vault_title">Desbloquear la bóveda</string>
     <string name="unlock_create_vault_button_desktop">Crear bóveda</string>

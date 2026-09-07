@@ -38,17 +38,23 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.tducray.mypwdtool.shared.resources.Res
+import fr.tducray.mypwdtool.shared.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 
 /** Port of `Models/Entry.swift`'s `SortOption` — same four options, same default (`nameAsc`).
  * No automatic favorite-first pinning: Swift's `EntryListViewModel.sorted(_:)` doesn't do that
- * either, sorting is purely by the chosen option. */
-enum class SortOption(val displayName: String) {
-    NAME_ASC("Name A→Z"),
-    NAME_DESC("Name Z→A"),
-    UPDATED_ASC("Updated ↑"),
-    UPDATED_DESC("Updated ↓");
+ * either, sorting is purely by the chosen option. `labelRes` is a plain StringResource
+ * descriptor — referencing one doesn't need composition, only resolving it via
+ * `stringResource(option.labelRes)` at a UI call site does. */
+enum class SortOption(val labelRes: StringResource) {
+    NAME_ASC(Res.string.sort_name_asc),
+    NAME_DESC(Res.string.sort_name_desc),
+    UPDATED_ASC(Res.string.sort_updated_asc),
+    UPDATED_DESC(Res.string.sort_updated_desc);
 
     fun comparator(): Comparator<Entry> = when (this) {
         NAME_ASC -> compareBy { it.name.lowercase() }
@@ -65,13 +71,13 @@ enum class SortOption(val displayName: String) {
  * (localized "Connexion" in French) instead of a separate, inconsistent term. `TOTP` added per
  * explicit direction (2026-07-24) so entries with a 2FA secret set can be found instantly instead
  * of scanning the whole list — added to both this and Swift's `EntryTypeFilter` at the same time. */
-enum class EntryTypeFilter(val displayName: String, val icon: ImageVector) {
-    ALL("All", Icons.Filled.GridView),
-    FAVORITES("Favorites", Icons.Filled.Star),
-    LOGINS("Login", Icons.Filled.Key),
-    CARDS("Cards", Icons.Filled.CreditCard),
-    TOTP("2FA", Icons.Filled.LockClock),
-    BIN("Bin", Icons.Filled.Delete);
+enum class EntryTypeFilter(val labelRes: StringResource, val icon: ImageVector) {
+    ALL(Res.string.filter_all, Icons.Filled.GridView),
+    FAVORITES(Res.string.filter_favorites, Icons.Filled.Star),
+    LOGINS(Res.string.filter_login, Icons.Filled.Key),
+    CARDS(Res.string.filter_cards, Icons.Filled.CreditCard),
+    TOTP(Res.string.filter_totp, Icons.Filled.LockClock),
+    BIN(Res.string.filter_bin, Icons.Filled.Delete);
 
     /** Every case except BIN is expected to be evaluated against an already-Bin-excluded list
      * (see VaultScreen's displayedEntries) — BIN is the one place a soft-deleted entry is ever
@@ -89,11 +95,11 @@ enum class EntryTypeFilter(val displayName: String, val icon: ImageVector) {
 /** Port of `Views/EntryListView.swift`'s `SearchScope` — which entry field(s) the search text is
  * matched against. Displayed as a row of chips below the search field (not a filter — the type
  * filter is the separate dropdown menu, see [EntryTypeFilterMenuButton]). */
-enum class SearchScope(val displayName: String) {
-    ALL_FIELDS("All fields"),
-    NAME("Name"),
-    USERNAME("Username"),
-    URL("URL");
+enum class SearchScope(val labelRes: StringResource) {
+    ALL_FIELDS(Res.string.search_scope_all_fields),
+    NAME(Res.string.search_scope_name),
+    USERNAME(Res.string.search_scope_username),
+    URL(Res.string.search_scope_url);
 
     fun matches(entry: Entry, query: String): Boolean = when (this) {
         ALL_FIELDS -> entry.name.lowercase().contains(query) ||
@@ -110,12 +116,12 @@ internal fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit)
     var expanded by remember { mutableStateOf(false) }
     Box {
         SmallIconButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.SwapVert, contentDescription = "Sort", modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.SwapVert, contentDescription = stringResource(Res.string.common_sort), modifier = Modifier.size(16.dp))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             SortOption.entries.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option.displayName, fontSize = 13.sp) },
+                    text = { Text(stringResource(option.labelRes), fontSize = 13.sp) },
                     leadingIcon = if (option == current) {
                         { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     } else null,
@@ -135,7 +141,7 @@ internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<E
         SmallIconButton(onClick = { expanded = true }) {
             Icon(
                 current.icon,
-                contentDescription = "Filter",
+                contentDescription = stringResource(Res.string.common_filter),
                 tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(16.dp),
             )
@@ -149,7 +155,7 @@ internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<E
                     activeEntries.count { filter.matches(it) }
                 }
                 DropdownMenuItem(
-                    text = { Text(if (count > 0) "${filter.displayName}  ($count)" else filter.displayName, fontSize = 13.sp) },
+                    text = { val label = stringResource(filter.labelRes); Text(if (count > 0) "$label  ($count)" else label, fontSize = 13.sp) },
                     leadingIcon = { Icon(filter.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     onClick = { onChange(filter); expanded = false },
                 )
@@ -173,7 +179,7 @@ internal fun SearchScopeChipsRow(current: SearchScope, onChange: (SearchScope) -
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
-                    scope.displayName,
+                    stringResource(scope.labelRes),
                     fontSize = 12.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,

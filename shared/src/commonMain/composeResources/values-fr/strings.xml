@@ -61,6 +61,37 @@
     <string name="unlock_create_vault_button">Créer le coffre-fort</string>
     <string name="biometric_prompt_reason">Déverrouillez votre coffre-fort</string>
 
+    <string name="switch_vault_cd">Changer de coffre-fort</string>
+    <string name="sync_active_cd">Synchronisation (active)</string>
+    <string name="sync_not_configured_cd">Synchronisation (non configurée)</string>
+    <string name="common_settings">Paramètres</string>
+    <string name="add_entry_cd">Ajouter une entrée</string>
+    <string name="search_placeholder">Rechercher…</string>
+    <string name="advanced_search_cd">Recherche avancée</string>
+    <string name="no_entries_yet">Aucune entrée pour l’instant — appuyez sur + pour en ajouter une.</string>
+    <string name="no_entries_match">Aucune entrée ne correspond.</string>
+
+    <string name="sort_name_asc">Nom A→Z</string>
+    <string name="sort_name_desc">Nom Z→A</string>
+    <string name="sort_updated_asc">Mis à jour ↑</string>
+    <string name="sort_updated_desc">Mis à jour ↓</string>
+
+    <string name="filter_all">Tous</string>
+    <string name="filter_favorites">Favoris</string>
+    <string name="filter_login">Connexion</string>
+    <string name="filter_cards">Cartes</string>
+    <string name="filter_totp">2FA</string>
+    <string name="filter_duplicates">Doublons</string>
+    <string name="filter_bin">Corbeille</string>
+
+    <string name="search_scope_all_fields">Tous les champs</string>
+    <string name="search_scope_name">Nom</string>
+    <string name="search_scope_username">Identifiant</string>
+    <string name="search_scope_url">URL</string>
+    <string name="common_sort">Trier</string>
+    <string name="common_filter">Filtrer</string>
+    <string name="desktop_no_entries_yet">Aucune entrée pour l’instant</string>
+
     <string name="unlock_create_your_vault_title">Créez votre coffre-fort</string>
     <string name="unlock_unlock_vault_title">Déverrouiller le coffre-fort</string>
     <string name="unlock_create_vault_button_desktop">Créer le coffre-fort</string>

@@ -61,6 +61,37 @@
     <string name="unlock_create_vault_button">Tresor erstellen</string>
     <string name="biometric_prompt_reason">Entsperren Sie Ihren Tresor</string>
 
+    <string name="switch_vault_cd">Tresor wechseln</string>
+    <string name="sync_active_cd">Synchronisierung (aktiv)</string>
+    <string name="sync_not_configured_cd">Synchronisierung (nicht konfiguriert)</string>
+    <string name="common_settings">Einstellungen</string>
+    <string name="add_entry_cd">Eintrag hinzufügen</string>
+    <string name="search_placeholder">Suchen…</string>
+    <string name="advanced_search_cd">Erweiterte Suche</string>
+    <string name="no_entries_yet">Noch keine Einträge — tippen Sie auf +, um einen hinzuzufügen.</string>
+    <string name="no_entries_match">Keine Einträge gefunden.</string>
+
+    <string name="sort_name_asc">Name A→Z</string>
+    <string name="sort_name_desc">Name Z→A</string>
+    <string name="sort_updated_asc">Aktualisiert ↑</string>
+    <string name="sort_updated_desc">Aktualisiert ↓</string>
+
+    <string name="filter_all">Alle</string>
+    <string name="filter_favorites">Favoriten</string>
+    <string name="filter_login">Login</string>
+    <string name="filter_cards">Karten</string>
+    <string name="filter_totp">2FA</string>
+    <string name="filter_duplicates">Duplikate</string>
+    <string name="filter_bin">Papierkorb</string>
+
+    <string name="search_scope_all_fields">Alle Felder</string>
+    <string name="search_scope_name">Name</string>
+    <string name="search_scope_username">Benutzername</string>
+    <string name="search_scope_url">URL</string>
+    <string name="common_sort">Sortieren</string>
+    <string name="common_filter">Filtern</string>
+    <string name="desktop_no_entries_yet">Noch keine Einträge</string>
+
     <string name="unlock_create_your_vault_title">Erstellen Sie Ihren Tresor</string>
     <string name="unlock_unlock_vault_title">Tresor entsperren</string>
     <string name="unlock_create_vault_button_desktop">Tresor erstellen</string>

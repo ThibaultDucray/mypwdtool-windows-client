@@ -920,23 +920,23 @@ private fun VaultScreen(
                 TextButton(onClick = { showVaultManager = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text(activeVault.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.width(2.dp))
-                    Icon(Icons.Filled.UnfoldMore, contentDescription = "Switch vault", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.UnfoldMore, contentDescription = stringResource(Res.string.switch_vault_cd), modifier = Modifier.size(16.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 SortMenuButton(sortOption, onChange = { sortOption = it })
                 SmallIconButton(onClick = { showNewEntryDialog = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Add entry", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.add_entry_cd), modifier = Modifier.size(18.dp))
                 }
                 SmallIconButton(onClick = { showJoinGroupDialog = true }) {
                     Icon(
                         if (isSyncConfigured) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                        contentDescription = "Sync",
+                        contentDescription = stringResource(Res.string.settings_sync),
                         tint = if (isSyncConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
                 }
                 SmallIconButton(onClick = { showSettingsDialog = true }) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Settings", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.common_settings), modifier = Modifier.size(16.dp))
                 }
             }
             Row(
@@ -956,7 +956,7 @@ private fun VaultScreen(
                     CompactTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = "Search",
+                        placeholder = stringResource(Res.string.search_placeholder),
                         textStyle = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
@@ -965,7 +965,7 @@ private fun VaultScreen(
                 SmallIconButton(onClick = { showAdvancedSearch = !showAdvancedSearch }) {
                     Icon(
                         Icons.Filled.FilterList,
-                        contentDescription = "Advanced search",
+                        contentDescription = stringResource(Res.string.advanced_search_cd),
                         tint = if (showAdvancedSearch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
@@ -979,7 +979,7 @@ private fun VaultScreen(
             Spacer(Modifier.height(4.dp))
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                    Text("No entries yet", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.desktop_no_entries_yet), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             } else {
                 val listState = rememberLazyListState()

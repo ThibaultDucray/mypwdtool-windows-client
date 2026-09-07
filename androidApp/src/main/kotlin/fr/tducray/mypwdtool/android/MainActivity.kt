@@ -468,9 +468,13 @@ private sealed class VaultRoute {
     data object Backup : VaultRoute()
 }
 
-/** Port of desktopApp's SortAndFilter.kt SortOption — same four options, same default. */
-private enum class SortOption(val displayName: String) {
-    NAME_ASC("Name A→Z"), NAME_DESC("Name Z→A"), UPDATED_ASC("Updated ↑"), UPDATED_DESC("Updated ↓");
+/** Port of desktopApp's SortAndFilter.kt SortOption — same four options, same default.
+ * `labelRes` is a plain [org.jetbrains.compose.resources.StringResource] descriptor, not a
+ * resolved string — referencing one doesn't need composition, only resolving it via
+ * `stringResource(option.labelRes)` at a UI call site does. */
+private enum class SortOption(val labelRes: org.jetbrains.compose.resources.StringResource) {
+    NAME_ASC(Res.string.sort_name_asc), NAME_DESC(Res.string.sort_name_desc),
+    UPDATED_ASC(Res.string.sort_updated_asc), UPDATED_DESC(Res.string.sort_updated_desc);
 
     fun comparator(): Comparator<Entry> = when (this) {
         NAME_ASC -> compareBy { it.name.lowercase() }
@@ -484,14 +488,14 @@ private enum class SortOption(val displayName: String) {
  * DUPLICATES (not on desktop yet — added here per direct request, 2026-09-04). DUPLICATES.matches
  * always returns false since duplicate membership needs the whole entries list, not just one
  * entry — VaultScreen's displayedEntries computes it separately via [DuplicateDetector]. */
-private enum class EntryTypeFilter(val displayName: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    ALL("All", Icons.Filled.GridView),
-    FAVORITES("Favorites", Icons.Filled.Star),
-    LOGINS("Login", Icons.Filled.Key),
-    CARDS("Cards", Icons.Filled.CreditCard),
-    TOTP("2FA", Icons.Filled.LockClock),
-    DUPLICATES("Duplicates", Icons.Filled.Layers),
-    BIN("Bin", Icons.Filled.Delete);
+private enum class EntryTypeFilter(val labelRes: org.jetbrains.compose.resources.StringResource, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    ALL(Res.string.filter_all, Icons.Filled.GridView),
+    FAVORITES(Res.string.filter_favorites, Icons.Filled.Star),
+    LOGINS(Res.string.filter_login, Icons.Filled.Key),
+    CARDS(Res.string.filter_cards, Icons.Filled.CreditCard),
+    TOTP(Res.string.filter_totp, Icons.Filled.LockClock),
+    DUPLICATES(Res.string.filter_duplicates, Icons.Filled.Layers),
+    BIN(Res.string.filter_bin, Icons.Filled.Delete);
 
     fun matches(entry: Entry): Boolean = when (this) {
         ALL -> true
@@ -505,8 +509,9 @@ private enum class EntryTypeFilter(val displayName: String, val icon: androidx.c
 }
 
 /** Port of desktopApp's SearchScope — which entry field(s) the search text is matched against. */
-private enum class SearchScope(val displayName: String) {
-    ALL_FIELDS("All fields"), NAME("Name"), USERNAME("Username"), URL("URL");
+private enum class SearchScope(val labelRes: org.jetbrains.compose.resources.StringResource) {
+    ALL_FIELDS(Res.string.search_scope_all_fields), NAME(Res.string.search_scope_name),
+    USERNAME(Res.string.search_scope_username), URL(Res.string.search_scope_url);
 
     fun matches(entry: Entry, query: String): Boolean = when (this) {
         ALL_FIELDS -> entry.name.lowercase().contains(query) || (entry.username?.lowercase()?.contains(query) == true) || entry.websites.any { it.lowercase().contains(query) }
@@ -954,20 +959,20 @@ private fun EntryListScreen(
                 title = { Text(vaultName, fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onOpenVaults) {
-                        Icon(Icons.Filled.UnfoldMore, contentDescription = "Switch vault")
+                        Icon(Icons.Filled.UnfoldMore, contentDescription = stringResource(Res.string.switch_vault_cd))
                     }
                     IconButton(onClick = onOpenSync) {
                         Icon(
                             if (isSyncConfigured) Icons.Filled.Cloud else Icons.Filled.CloudOff,
-                            contentDescription = if (isSyncConfigured) "Sync (active)" else "Sync (not configured)",
+                            contentDescription = stringResource(if (isSyncConfigured) Res.string.sync_active_cd else Res.string.sync_not_configured_cd),
                         )
                     }
-                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+                    IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.common_settings)) }
                 },
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = "Add entry") }
+            FloatingActionButton(onClick = onAdd) { Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.add_entry_cd)) }
         },
     ) { padding ->
         // A visible gap (app background showing through) between the header pane and the list,
@@ -979,7 +984,7 @@ private fun EntryListScreen(
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextField(
                     value = query, onValueChange = onQueryChange,
-                    placeholder = { Text("Search…") },
+                    placeholder = { Text(stringResource(Res.string.search_placeholder)) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
@@ -994,7 +999,7 @@ private fun EntryListScreen(
                 Spacer(Modifier.width(4.dp))
                 IconButton(onClick = { showAdvancedSearch = !showAdvancedSearch }) {
                     Icon(
-                        Icons.Filled.FilterList, contentDescription = "Advanced search",
+                        Icons.Filled.FilterList, contentDescription = stringResource(Res.string.advanced_search_cd),
                         tint = if (showAdvancedSearch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -1010,7 +1015,7 @@ private fun EntryListScreen(
             if (entries.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        if (allEntries.isEmpty()) "No entries yet — tap + to add one." else "No entries match.",
+                        stringResource(if (allEntries.isEmpty()) Res.string.no_entries_yet else Res.string.no_entries_match),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -1047,11 +1052,11 @@ private fun EntryListScreen(
 private fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { expanded = true }) { Icon(Icons.Filled.SwapVert, contentDescription = "Sort") }
+        IconButton(onClick = { expanded = true }) { Icon(Icons.Filled.SwapVert, contentDescription = stringResource(Res.string.common_sort)) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             SortOption.entries.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option.displayName) },
+                    text = { Text(stringResource(option.labelRes)) },
                     leadingIcon = if (option == current) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
                     onClick = { onChange(option); expanded = false },
                 )
@@ -1065,7 +1070,7 @@ private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>,
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(current.icon, contentDescription = "Filter", tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+            Icon(current.icon, contentDescription = stringResource(Res.string.common_filter), tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             val activeEntries = entries.filter { it.deletedAt == null }
@@ -1077,7 +1082,7 @@ private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>,
                     else -> activeEntries.count { filter.matches(it) }
                 }
                 DropdownMenuItem(
-                    text = { Text(if (count > 0) "${filter.displayName}  ($count)" else filter.displayName) },
+                    text = { val label = stringResource(filter.labelRes); Text(if (count > 0) "$label  ($count)" else label) },
                     leadingIcon = { Icon(filter.icon, contentDescription = null) },
                     onClick = { onChange(filter); expanded = false },
                 )
@@ -1099,7 +1104,7 @@ private fun SearchScopeChipsRow(current: SearchScope, onChange: (SearchScope) ->
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
                 Text(
-                    scope.displayName,
+                    stringResource(scope.labelRes),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isSelected) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface,

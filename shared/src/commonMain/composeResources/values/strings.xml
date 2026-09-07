@@ -61,6 +61,37 @@
     <string name="unlock_create_vault_button">Create Vault</string>
     <string name="biometric_prompt_reason">Unlock your vault</string>
 
+    <string name="switch_vault_cd">Switch vault</string>
+    <string name="sync_active_cd">Sync (active)</string>
+    <string name="sync_not_configured_cd">Sync (not configured)</string>
+    <string name="common_settings">Settings</string>
+    <string name="add_entry_cd">Add entry</string>
+    <string name="search_placeholder">Search…</string>
+    <string name="advanced_search_cd">Advanced search</string>
+    <string name="no_entries_yet">No entries yet — tap + to add one.</string>
+    <string name="no_entries_match">No entries match.</string>
+
+    <string name="sort_name_asc">Name A→Z</string>
+    <string name="sort_name_desc">Name Z→A</string>
+    <string name="sort_updated_asc">Updated ↑</string>
+    <string name="sort_updated_desc">Updated ↓</string>
+
+    <string name="filter_all">All</string>
+    <string name="filter_favorites">Favorites</string>
+    <string name="filter_login">Login</string>
+    <string name="filter_cards">Cards</string>
+    <string name="filter_totp">2FA</string>
+    <string name="filter_duplicates">Duplicates</string>
+    <string name="filter_bin">Bin</string>
+
+    <string name="search_scope_all_fields">All fields</string>
+    <string name="search_scope_name">Name</string>
+    <string name="search_scope_username">Username</string>
+    <string name="search_scope_url">URL</string>
+    <string name="common_sort">Sort</string>
+    <string name="common_filter">Filter</string>
+    <string name="desktop_no_entries_yet">No entries yet</string>
+
     <string name="unlock_create_your_vault_title">Create your vault</string>
     <string name="unlock_unlock_vault_title">Unlock vault</string>
     <string name="unlock_create_vault_button_desktop">Create vault</string>
