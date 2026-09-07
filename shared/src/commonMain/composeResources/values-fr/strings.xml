@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_change_master_password">Changer le mot de passe maître</string>
+    <string name="settings_lock_vault">Verrouiller le coffre-fort</string>
+</resources>

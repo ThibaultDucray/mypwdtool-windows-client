@@ -1,5 +1,8 @@
 package fr.tducray.mypwdtool.desktop
 
+import fr.tducray.mypwdtool.shared.resources.Res
+import fr.tducray.mypwdtool.shared.resources.settings_title
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
@@ -82,7 +85,7 @@ fun SettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Settings") },
+        title = { Text(stringResource(Res.string.settings_title)) },
         text = {
             val scrollState = rememberScrollState()
             Box(Modifier.heightIn(max = 480.dp)) {

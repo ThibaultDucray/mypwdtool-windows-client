@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_change_master_password">Master-Passwort ändern</string>
+    <string name="settings_lock_vault">Tresor sperren</string>
+</resources>

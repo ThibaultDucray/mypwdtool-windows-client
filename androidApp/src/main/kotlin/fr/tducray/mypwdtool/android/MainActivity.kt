@@ -36,6 +36,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.tducray.mypwdtool.crypto.CryptoManager
+import fr.tducray.mypwdtool.shared.resources.Res
+import fr.tducray.mypwdtool.shared.resources.settings_title
+import org.jetbrains.compose.resources.stringResource
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.sync.SyncStore
 import fr.tducray.mypwdtool.vault.Entry
@@ -1681,7 +1684,7 @@ private fun SettingsScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(Res.string.settings_title), fontWeight = FontWeight.Bold) },
             )
         },
     ) { padding ->

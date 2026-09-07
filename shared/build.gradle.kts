@@ -2,6 +2,17 @@ plugins {
     kotlin("multiplatform")
     kotlin("plugin.serialization")
     id("com.android.library")
+    // Compose Multiplatform's *resources* library only — :shared has no Compose UI of its own
+    // (that stays in androidApp's plain Jetpack Compose and desktopApp's Compose Desktop, which
+    // don't share a UI layer at all). This plugin is what generates the typesafe Res.string.xxx
+    // accessors from shared/src/commonMain/composeResources/values*/strings.xml below, so both
+    // apps can consume the exact same translated strings instead of Android's strings.xml and a
+    // separate desktop-only resource set duplicating every translation.
+    id("org.jetbrains.compose")
+    // Required alongside org.jetbrains.compose as of Kotlin 2.0 — even with no actual
+    // @Composable code in this module, the resources plugin still needs the Compose compiler
+    // plugin applied to generate Res.
+    kotlin("plugin.compose")
 }
 
 kotlin {
@@ -39,6 +50,14 @@ kotlin {
             dependencies {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+                // `api`, not `implementation` — androidApp/desktopApp need the generated Res
+                // class and stringResource() on their own classpath via depending on :shared;
+                // they don't apply the org.jetbrains.compose plugin themselves. compose.runtime
+                // is required alongside resources — the Compose compiler plugin (activated by
+                // kotlin("plugin.compose") above) fails immediately without it on the classpath,
+                // even though this module has no actual @Composable functions of its own.
+                api(compose.components.resources)
+                api(compose.runtime)
             }
         }
         // Shared between the jvm (desktop) and android targets only — not part of the KMP
@@ -71,6 +90,11 @@ kotlin {
             }
         }
     }
+}
+
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "fr.tducray.mypwdtool.shared.resources"
 }
 
 android {
