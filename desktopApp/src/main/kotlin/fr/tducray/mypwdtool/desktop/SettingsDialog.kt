@@ -1,7 +1,6 @@
 package fr.tducray.mypwdtool.desktop
 
-import fr.tducray.mypwdtool.shared.resources.Res
-import fr.tducray.mypwdtool.shared.resources.settings_title
+import fr.tducray.mypwdtool.shared.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.VerticalScrollbar
@@ -90,13 +89,13 @@ fun SettingsDialog(
             val scrollState = rememberScrollState()
             Box(Modifier.heightIn(max = 480.dp)) {
             Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
-                SectionLabel("Security")
+                SectionLabel(stringResource(Res.string.settings_security_section))
                 SettingsCard {
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Require master password every", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(stringResource(Res.string.settings_require_master_password_every), fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Box {
                             TextButton(onClick = { showIntervalMenu = true }) {
                                 Text(interval.displayName, fontSize = 13.sp)
@@ -119,37 +118,37 @@ fun SettingsDialog(
                         }
                     }
                     SettingsDivider()
-                    SettingsRow(icon = Icons.Filled.Key, label = "Change master password", onClick = { showChangePassword = true })
+                    SettingsRow(icon = Icons.Filled.Key, label = stringResource(Res.string.settings_change_master_password), onClick = { showChangePassword = true })
                     SettingsDivider()
-                    SettingsRow(icon = Icons.Filled.Lock, label = "Lock vault", onClick = onLockVault, destructive = true)
+                    SettingsRow(icon = Icons.Filled.Lock, label = stringResource(Res.string.settings_lock_vault), onClick = onLockVault, destructive = true)
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Language")
+                SectionLabel(stringResource(Res.string.settings_language_section))
                 SettingsCard {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Language", fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text("System language", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                        Text(stringResource(Res.string.settings_language_label), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(stringResource(Res.string.settings_system_language), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
                 SettingsCard {
-                    SettingsRow(icon = Icons.Filled.History, label = "Activity Log", onClick = onShowActivityLog)
+                    SettingsRow(icon = Icons.Filled.History, label = stringResource(Res.string.settings_activity_log), onClick = onShowActivityLog)
                     SettingsDivider()
-                    SettingsRow(icon = Icons.Filled.HealthAndSafety, label = "Password Health", onClick = onShowPasswordHealth)
+                    SettingsRow(icon = Icons.Filled.HealthAndSafety, label = stringResource(Res.string.settings_password_health), onClick = onShowPasswordHealth)
                     SettingsDivider()
                     // Placeholder — port of Swift's "Comment vos données sont protégées" info
                     // page not written yet; shown disabled rather than omitted so the section's
                     // shape matches Swift exactly and it's easy to find once the copy exists.
-                    SettingsRow(icon = Icons.Filled.Security, label = "How your data is protected", onClick = {}, enabled = false)
+                    SettingsRow(icon = Icons.Filled.Security, label = stringResource(Res.string.settings_data_protection), onClick = {}, enabled = false)
                     SettingsDivider()
-                    SettingsRow(icon = Icons.Filled.CloudQueue, label = "Sync", onClick = onShowSync)
+                    SettingsRow(icon = Icons.Filled.CloudQueue, label = stringResource(Res.string.settings_sync), onClick = onShowSync)
                 }
 
                 Spacer(Modifier.height(16.dp))
                 SettingsCard {
-                    SettingsRow(icon = Icons.Filled.Storage, label = "Backup & Export", onClick = onShowBackup)
+                    SettingsRow(icon = Icons.Filled.Storage, label = stringResource(Res.string.settings_backup_export), onClick = onShowBackup)
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -222,7 +221,7 @@ fun SettingsDialog(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("About")
+                SectionLabel(stringResource(Res.string.settings_about_section))
                 SettingsCard {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Image(appLogo, contentDescription = "MyPwdTool", modifier = Modifier.size(48.dp))
@@ -230,13 +229,13 @@ fun SettingsDialog(
                         Text("MyPwdTool", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     Spacer(Modifier.height(10.dp))
-                    AboutRow("Version", APP_VERSION)
-                    AboutRow("Encryption", "AES-256-GCM (DEK + KEK)")
-                    AboutRow("Key derivation", "PBKDF2-SHA256 · 400k iter.")
-                    AboutRow("Associated data", "vault - entry - field")
-                    AboutRow("Storage", "SQLite (local)")
+                    AboutRow(stringResource(Res.string.about_version), APP_VERSION)
+                    AboutRow(stringResource(Res.string.about_encryption), stringResource(Res.string.about_encryption_value))
+                    AboutRow(stringResource(Res.string.about_key_derivation), stringResource(Res.string.about_key_derivation_value))
+                    AboutRow(stringResource(Res.string.about_associated_data), stringResource(Res.string.about_associated_data_value))
+                    AboutRow(stringResource(Res.string.about_storage), stringResource(Res.string.about_storage_value))
                     SettingsDivider()
-                    SettingsRow(icon = Icons.AutoMirrored.Filled.Help, label = "Help", onClick = {
+                    SettingsRow(icon = Icons.AutoMirrored.Filled.Help, label = stringResource(Res.string.common_help), onClick = {
                         runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://tducray.fr/mypwdtool/")) }
                     })
                     SettingsDivider()

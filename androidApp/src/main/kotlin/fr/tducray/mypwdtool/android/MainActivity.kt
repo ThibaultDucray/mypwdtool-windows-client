@@ -36,8 +36,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.tducray.mypwdtool.crypto.CryptoManager
-import fr.tducray.mypwdtool.shared.resources.Res
-import fr.tducray.mypwdtool.shared.resources.settings_title
+import fr.tducray.mypwdtool.shared.resources.*
 import org.jetbrains.compose.resources.stringResource
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.sync.SyncStore
@@ -1683,7 +1682,7 @@ private fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.common_back)) } },
                 title = { Text(stringResource(Res.string.settings_title), fontWeight = FontWeight.Bold) },
             )
         },
@@ -1696,18 +1695,18 @@ private fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
-            FormSectionLabel("Security")
+            FormSectionLabel(stringResource(Res.string.settings_security_section))
             FormSection {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Require master password every", modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.settings_require_master_password_every), modifier = Modifier.weight(1f))
                     Box {
                         TextButton(onClick = { showPasswordExpiryMenu = true }) {
-                            Text(if (passwordExpiryDays == 1) "1 day" else "$passwordExpiryDays days")
+                            Text(if (passwordExpiryDays == 1) stringResource(Res.string.unit_day_singular) else stringResource(Res.string.unit_day_plural, passwordExpiryDays))
                         }
                         DropdownMenu(expanded = showPasswordExpiryMenu, onDismissRequest = { showPasswordExpiryMenu = false }) {
                             PASSWORD_EXPIRY_DAY_OPTIONS.forEach { days ->
                                 DropdownMenuItem(
-                                    text = { Text(if (days == 1) "1 day" else "$days days") },
+                                    text = { Text(if (days == 1) stringResource(Res.string.unit_day_singular) else stringResource(Res.string.unit_day_plural, days)) },
                                     leadingIcon = if (days == passwordExpiryDays) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
                                     onClick = { passwordExpiryDays = days; setPasswordExpiryDays(db, days); showPasswordExpiryMenu = false },
                                 )
@@ -1717,15 +1716,15 @@ private fun SettingsScreen(
                 }
                 if (biometricsAvailable) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Require fingerprint every", modifier = Modifier.weight(1f))
+                        Text(stringResource(Res.string.settings_require_fingerprint_every), modifier = Modifier.weight(1f))
                         Box {
                             TextButton(onClick = { showBiometricExpiryMenu = true }) {
-                                Text(if (biometricExpiryHours == 1) "1 hour" else "$biometricExpiryHours hours")
+                                Text(if (biometricExpiryHours == 1) stringResource(Res.string.unit_hour_singular) else stringResource(Res.string.unit_hour_plural, biometricExpiryHours))
                             }
                             DropdownMenu(expanded = showBiometricExpiryMenu, onDismissRequest = { showBiometricExpiryMenu = false }) {
                                 BIOMETRIC_EXPIRY_HOUR_OPTIONS.forEach { hours ->
                                     DropdownMenuItem(
-                                        text = { Text(if (hours == 1) "1 hour" else "$hours hours") },
+                                        text = { Text(if (hours == 1) stringResource(Res.string.unit_hour_singular) else stringResource(Res.string.unit_hour_plural, hours)) },
                                         leadingIcon = if (hours == biometricExpiryHours) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
                                         onClick = { biometricExpiryHours = hours; setBiometricExpiryHours(db, hours); showBiometricExpiryMenu = false },
                                     )
@@ -1734,43 +1733,43 @@ private fun SettingsScreen(
                         }
                     }
                 }
-                SettingsRow(Icons.Filled.Key, "Change master password", onChangePassword)
-                SettingsRow(Icons.Filled.Lock, "Lock vault", onLock, destructive = true)
+                SettingsRow(Icons.Filled.Key, stringResource(Res.string.settings_change_master_password), onChangePassword)
+                SettingsRow(Icons.Filled.Lock, stringResource(Res.string.settings_lock_vault), onLock, destructive = true)
             }
 
             Spacer(Modifier.height(20.dp))
-            FormSectionLabel("Language")
+            FormSectionLabel(stringResource(Res.string.settings_language_section))
             FormSection {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Language", modifier = Modifier.weight(1f))
-                    Text("System language", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                    Text(stringResource(Res.string.settings_language_label), modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.settings_system_language), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                 }
             }
 
             Spacer(Modifier.height(20.dp))
             FormSection {
-                SettingsRow(Icons.Filled.History, "Activity Log", onShowActivityLog)
-                SettingsRow(Icons.Filled.HealthAndSafety, "Password Health", onShowPasswordHealth)
+                SettingsRow(Icons.Filled.History, stringResource(Res.string.settings_activity_log), onShowActivityLog)
+                SettingsRow(Icons.Filled.HealthAndSafety, stringResource(Res.string.settings_password_health), onShowPasswordHealth)
                 // Placeholder — port of Swift's "Comment vos données sont protégées" info page
                 // not written yet; shown disabled rather than omitted so the section's shape
                 // matches Swift exactly and it's easy to find once the copy exists.
-                SettingsRow(Icons.Filled.Security, "How your data is protected", {}, enabled = false)
-                SettingsRow(Icons.Filled.CloudQueue, "Sync", onShowSync)
+                SettingsRow(Icons.Filled.Security, stringResource(Res.string.settings_data_protection), {}, enabled = false)
+                SettingsRow(Icons.Filled.CloudQueue, stringResource(Res.string.settings_sync), onShowSync)
             }
 
             Spacer(Modifier.height(20.dp))
             FormSection {
-                SettingsRow(Icons.Filled.Storage, "Backup & Export", onShowBackup)
+                SettingsRow(Icons.Filled.Storage, stringResource(Res.string.settings_backup_export), onShowBackup)
             }
 
             Spacer(Modifier.height(20.dp))
-            FormSectionLabel("About")
+            FormSectionLabel(stringResource(Res.string.settings_about_section))
             FormSection {
                 Column(Modifier.padding(12.dp)) {
-                    AboutRow("Version", APP_VERSION)
-                    AboutRow("Encryption", "AES-256-GCM (DEK + KEK)")
-                    AboutRow("Key derivation", "PBKDF2-SHA256 · 400k iter.")
-                    AboutRow("Storage", "SQLite (local)")
+                    AboutRow(stringResource(Res.string.about_version), APP_VERSION)
+                    AboutRow(stringResource(Res.string.about_encryption), stringResource(Res.string.about_encryption_value))
+                    AboutRow(stringResource(Res.string.about_key_derivation), stringResource(Res.string.about_key_derivation_value))
+                    AboutRow(stringResource(Res.string.about_storage), stringResource(Res.string.about_storage_value))
                 }
             }
             Spacer(Modifier.height(24.dp))
