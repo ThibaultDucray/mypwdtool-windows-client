@@ -489,22 +489,23 @@ private fun QuickSwitchVaultDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (showCreate) "New Vault" else "Switch Vault") },
+        title = { Text(if (showCreate) stringResource(Res.string.vault_new_title) else stringResource(Res.string.vault_switch_title)) },
         text = {
             if (showCreate) {
                 Column {
                     OutlinedTextField(
                         value = newName, onValueChange = { newName = it },
-                        label = { Text("Vault name") }, singleLine = true,
+                        label = { Text(stringResource(Res.string.field_vault_name)) }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Each vault is a separate encrypted file with its own master password and sync settings.",
+                        stringResource(Res.string.vault_separate_file_note),
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
+                val currentText = stringResource(Res.string.vault_current_cd)
                 Column(Modifier.width(360.dp)) {
                     vaults.forEach { vault ->
                         Row(
@@ -519,7 +520,7 @@ private fun QuickSwitchVaultDialog(
                                 Text(vault.filename, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (vault.id == activeVault.id) {
-                                Icon(Icons.Filled.Check, contentDescription = "Current", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Filled.Check, contentDescription = currentText, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                         HorizontalDivider()
@@ -528,7 +529,7 @@ private fun QuickSwitchVaultDialog(
                     TextButton(onClick = { showCreate = true; newName = "" }) {
                         Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Create a new vault…")
+                        Text(stringResource(Res.string.vault_create_new))
                     }
                 }
             }
@@ -538,12 +539,12 @@ private fun QuickSwitchVaultDialog(
                 TextButton(
                     enabled = newName.isNotBlank(),
                     onClick = { onSwitch(VaultRegistry.createVault(newName.trim())) },
-                ) { Text("Create") }
+                ) { Text(stringResource(Res.string.common_create)) }
             }
         },
         dismissButton = {
             TextButton(onClick = { if (showCreate) showCreate = false else onDismiss() }) {
-                Text(if (showCreate) "Cancel" else "Close")
+                Text(if (showCreate) stringResource(Res.string.common_cancel) else stringResource(Res.string.common_close))
             }
         },
     )
@@ -578,22 +579,28 @@ private fun VaultManagerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (showCreate) "New Vault" else "Vaults") },
+        title = { Text(if (showCreate) stringResource(Res.string.vault_new_title) else stringResource(Res.string.vault_manager_title)) },
         text = {
             if (showCreate) {
                 Column(Modifier.width(400.dp)) {
                     OutlinedTextField(
                         value = newName, onValueChange = { newName = it },
-                        label = { Text("Vault name") }, singleLine = true,
+                        label = { Text(stringResource(Res.string.field_vault_name)) }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Each vault is a separate encrypted file with its own master password and sync settings.",
+                        stringResource(Res.string.vault_separate_file_note),
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
+                val activeBadgeText = stringResource(Res.string.vault_active_badge)
+                val moreOptionsTemplate = stringResource(Res.string.vault_more_options_cd)
+                val switchToThisText = stringResource(Res.string.vault_switch_to_this)
+                val renameEllipsisText = stringResource(Res.string.vault_rename_ellipsis)
+                val deleteEllipsisText = stringResource(Res.string.vault_delete_ellipsis)
+                val forceDeleteEllipsisText = stringResource(Res.string.vault_force_delete_ellipsis)
                 Column(Modifier.width(400.dp)) {
                     vaults.forEach { vault ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -609,7 +616,7 @@ private fun VaultManagerDialog(
                                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
                                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                                         ) {
-                                            Text("Active", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                            Text(activeBadgeText, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                                         }
                                     }
                                 }
@@ -617,18 +624,18 @@ private fun VaultManagerDialog(
                             }
                             Box {
                                 SmallIconButton(onClick = { menuForVault = vault }) {
-                                    Icon(Icons.Filled.MoreVert, contentDescription = "More options for ${vault.name}")
+                                    Icon(Icons.Filled.MoreVert, contentDescription = moreOptionsTemplate.format(vault.name))
                                 }
                                 DropdownMenu(expanded = menuForVault?.id == vault.id, onDismissRequest = { menuForVault = null }) {
                                     if (vault.id != activeVault.id) {
                                         DropdownMenuItem(
-                                            text = { Text("Switch to this vault") },
+                                            text = { Text(switchToThisText) },
                                             leadingIcon = { Icon(Icons.Filled.ArrowForward, contentDescription = null) },
                                             onClick = { menuForVault = null; onSwitchVault(vault) },
                                         )
                                     }
                                     DropdownMenuItem(
-                                        text = { Text("Rename…") },
+                                        text = { Text(renameEllipsisText) },
                                         leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                                         onClick = { menuForVault = null; vaultToRename = vault; renameDraft = vault.name },
                                     )
@@ -639,7 +646,7 @@ private fun VaultManagerDialog(
                                     // sync group properly, so that path warns harder and asks
                                     // twice — see the two dialogs below.
                                     DropdownMenuItem(
-                                        text = { Text(if (vault.id == activeVault.id) "Delete…" else "Force delete…", color = MaterialTheme.colorScheme.error) },
+                                        text = { Text(if (vault.id == activeVault.id) deleteEllipsisText else forceDeleteEllipsisText, color = MaterialTheme.colorScheme.error) },
                                         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                                         enabled = vaults.size > 1,
                                         onClick = { menuForVault = null; vaultToDelete = vault },
@@ -657,18 +664,18 @@ private fun VaultManagerDialog(
                 TextButton(
                     enabled = newName.isNotBlank(),
                     onClick = { onSwitchVault(VaultRegistry.createVault(newName.trim())) },
-                ) { Text("Create") }
+                ) { Text(stringResource(Res.string.common_create)) }
             } else {
                 Button(onClick = { showCreate = true; newName = "" }) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("New vault")
+                    Text(stringResource(Res.string.vault_new_button))
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = { if (showCreate) showCreate = false else onDismiss() }) {
-                Text(if (showCreate) "Cancel" else "Close")
+                Text(if (showCreate) stringResource(Res.string.common_cancel) else stringResource(Res.string.common_close))
             }
         },
     )
@@ -676,11 +683,11 @@ private fun VaultManagerDialog(
     vaultToRename?.let { vault ->
         AlertDialog(
             onDismissRequest = { vaultToRename = null },
-            title = { Text("Rename Vault") },
+            title = { Text(stringResource(Res.string.vault_rename_title)) },
             text = {
                 OutlinedTextField(
                     value = renameDraft, onValueChange = { renameDraft = it },
-                    label = { Text("Vault name") }, singleLine = true,
+                    label = { Text(stringResource(Res.string.field_vault_name)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -688,9 +695,9 @@ private fun VaultManagerDialog(
                 TextButton(
                     enabled = renameDraft.isNotBlank(),
                     onClick = { VaultRegistry.renameVault(vault, renameDraft.trim()); refresh(); vaultToRename = null },
-                ) { Text("Save") }
+                ) { Text(stringResource(Res.string.common_save)) }
             },
-            dismissButton = { TextButton(onClick = { vaultToRename = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { vaultToRename = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
@@ -698,19 +705,17 @@ private fun VaultManagerDialog(
         val isActive = vault.id == activeVault.id
         AlertDialog(
             onDismissRequest = { vaultToDelete = null },
-            title = { Text(if (isActive) "Delete \"${vault.name}\"?" else "Force delete \"${vault.name}\"?") },
+            title = { Text(stringResource(if (isActive) Res.string.vault_delete_title else Res.string.vault_force_delete_title, vault.name)) },
             text = {
                 Text(
                     if (isActive) {
                         // We actually know whether this vault is configured for sync (it's the
                         // open one) — no need to hedge with "if" the way the force-delete path
                         // below has to for a vault we can't check.
-                        "The vault file and all its contents will be permanently deleted. This cannot be undone." +
-                            (if (isActiveVaultSyncConfigured) " This vault is part of a sync group, it will be properly removed from it first." else "")
+                        stringResource(Res.string.vault_delete_body_active) +
+                            (if (isActiveVaultSyncConfigured) stringResource(Res.string.vault_delete_body_active_sync_suffix) else "")
                     } else {
-                        "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
-                            "If this vault is part of a sync group, its other devices won't be notified. " +
-                            "Better switching to this vault before deleting."
+                        stringResource(Res.string.vault_force_delete_body)
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -729,16 +734,16 @@ private fun VaultManagerDialog(
                             vaultToForceDeleteConfirm = vault
                         }
                     },
-                ) { Text(if (isActive) "Delete" else "Force delete") }
+                ) { Text(if (isActive) stringResource(Res.string.common_delete) else stringResource(Res.string.vault_force_delete_button)) }
             },
-            dismissButton = { TextButton(onClick = { vaultToDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { vaultToDelete = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
     vaultToForceDeleteConfirm?.let { vault ->
         AlertDialog(
             onDismissRequest = { vaultToForceDeleteConfirm = null },
-            title = { Text("Are you really sure?") },
+            title = { Text(stringResource(Res.string.vault_really_sure_title)) },
             confirmButton = {
                 TextButton(
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -751,18 +756,18 @@ private fun VaultManagerDialog(
                         }
                         vaultToForceDeleteConfirm = null
                     },
-                ) { Text("Confirm force delete") }
+                ) { Text(stringResource(Res.string.vault_confirm_force_delete)) }
             },
-            dismissButton = { TextButton(onClick = { vaultToForceDeleteConfirm = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { vaultToForceDeleteConfirm = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
     errorMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { errorMessage = null },
-            title = { Text("Error") },
+            title = { Text(stringResource(Res.string.common_error)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.common_ok)) } },
         )
     }
 }

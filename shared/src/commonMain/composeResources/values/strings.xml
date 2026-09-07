@@ -264,4 +264,29 @@
     <string name="activity_backup_exported">Backup exported</string>
     <string name="activity_backup_imported">Backup imported</string>
     <string name="activity_csv_imported">CSV imported</string>
+
+    <string name="vault_new_title">New Vault</string>
+    <string name="vault_switch_title">Switch Vault</string>
+    <string name="field_vault_name">Vault name</string>
+    <string name="vault_separate_file_note">Each vault is a separate encrypted file with its own master password and sync settings.</string>
+    <string name="vault_current_cd">Current</string>
+    <string name="vault_create_new">Create a new vault…</string>
+    <string name="common_create">Create</string>
+    <string name="vault_manager_title">Vaults</string>
+    <string name="vault_active_badge">Active</string>
+    <string name="vault_more_options_cd">More options for %1$s</string>
+    <string name="vault_switch_to_this">Switch to this vault</string>
+    <string name="vault_rename_ellipsis">Rename…</string>
+    <string name="vault_delete_ellipsis">Delete…</string>
+    <string name="vault_force_delete_ellipsis">Force delete…</string>
+    <string name="vault_new_button">New vault</string>
+    <string name="vault_rename_title">Rename Vault</string>
+    <string name="vault_delete_title">Delete "%1$s"?</string>
+    <string name="vault_force_delete_title">Force delete "%1$s"?</string>
+    <string name="vault_delete_body_active">The vault file and all its contents will be permanently deleted. This cannot be undone.</string>
+    <string name="vault_delete_body_active_sync_suffix"> This vault is part of a sync group, it will be properly removed from it first.</string>
+    <string name="vault_force_delete_body">The vault file and all its contents will be permanently deleted. This cannot be undone. If this vault is part of a sync group, its other devices won\'t be notified. Better switching to this vault before deleting.</string>
+    <string name="vault_force_delete_button">Force delete</string>
+    <string name="vault_really_sure_title">Are you really sure?</string>
+    <string name="vault_confirm_force_delete">Confirm force delete</string>
 </resources>

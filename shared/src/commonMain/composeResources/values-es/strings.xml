@@ -264,4 +264,29 @@
     <string name="activity_backup_exported">Copia de seguridad exportada</string>
     <string name="activity_backup_imported">Copia de seguridad importada</string>
     <string name="activity_csv_imported">CSV importado</string>
+
+    <string name="vault_new_title">Nueva bóveda</string>
+    <string name="vault_switch_title">Cambiar de bóveda</string>
+    <string name="field_vault_name">Nombre de la bóveda</string>
+    <string name="vault_separate_file_note">Cada bóveda es un archivo cifrado independiente con su propia contraseña maestra y ajustes de sincronización.</string>
+    <string name="vault_current_cd">Actual</string>
+    <string name="vault_create_new">Crear una nueva bóveda…</string>
+    <string name="common_create">Crear</string>
+    <string name="vault_manager_title">Bóvedas</string>
+    <string name="vault_active_badge">Activa</string>
+    <string name="vault_more_options_cd">Más opciones para %1$s</string>
+    <string name="vault_switch_to_this">Cambiar a esta bóveda</string>
+    <string name="vault_rename_ellipsis">Cambiar nombre…</string>
+    <string name="vault_delete_ellipsis">Eliminar…</string>
+    <string name="vault_force_delete_ellipsis">Forzar eliminación…</string>
+    <string name="vault_new_button">Nueva bóveda</string>
+    <string name="vault_rename_title">Cambiar nombre de la bóveda</string>
+    <string name="vault_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="vault_force_delete_title">¿Forzar la eliminación de «%1$s»?</string>
+    <string name="vault_delete_body_active">El archivo de la bóveda y todo su contenido se eliminarán permanentemente. Esta acción no se puede deshacer.</string>
+    <string name="vault_delete_body_active_sync_suffix"> Esta bóveda forma parte de un grupo de sincronización; se eliminará correctamente de él primero.</string>
+    <string name="vault_force_delete_body">El archivo de la bóveda y todo su contenido se eliminarán permanentemente. Esta acción no se puede deshacer. Si esta bóveda forma parte de un grupo de sincronización, sus otros dispositivos no serán notificados. Es mejor cambiar a esta bóveda antes de eliminarla.</string>
+    <string name="vault_force_delete_button">Forzar eliminación</string>
+    <string name="vault_really_sure_title">¿Estás realmente seguro?</string>
+    <string name="vault_confirm_force_delete">Confirmar eliminación forzada</string>
 </resources>

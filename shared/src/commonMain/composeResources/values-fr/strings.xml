@@ -264,4 +264,29 @@
     <string name="activity_backup_exported">Sauvegarde exportée</string>
     <string name="activity_backup_imported">Sauvegarde importée</string>
     <string name="activity_csv_imported">CSV importé</string>
+
+    <string name="vault_new_title">Nouveau coffre-fort</string>
+    <string name="vault_switch_title">Changer de coffre-fort</string>
+    <string name="field_vault_name">Nom du coffre-fort</string>
+    <string name="vault_separate_file_note">Chaque coffre-fort est un fichier chiffré distinct avec son propre mot de passe maître et ses propres paramètres de synchronisation.</string>
+    <string name="vault_current_cd">Actuel</string>
+    <string name="vault_create_new">Créer un nouveau coffre-fort…</string>
+    <string name="common_create">Créer</string>
+    <string name="vault_manager_title">Coffres-forts</string>
+    <string name="vault_active_badge">Actif</string>
+    <string name="vault_more_options_cd">Plus d’options pour %1$s</string>
+    <string name="vault_switch_to_this">Passer à ce coffre-fort</string>
+    <string name="vault_rename_ellipsis">Renommer…</string>
+    <string name="vault_delete_ellipsis">Supprimer…</string>
+    <string name="vault_force_delete_ellipsis">Forcer la suppression…</string>
+    <string name="vault_new_button">Nouveau coffre-fort</string>
+    <string name="vault_rename_title">Renommer le coffre-fort</string>
+    <string name="vault_delete_title">Supprimer « %1$s » ?</string>
+    <string name="vault_force_delete_title">Forcer la suppression de « %1$s » ?</string>
+    <string name="vault_delete_body_active">Le fichier du coffre-fort et tout son contenu seront définitivement supprimés. Cette action est irréversible.</string>
+    <string name="vault_delete_body_active_sync_suffix"> Ce coffre-fort fait partie d’un groupe de synchronisation, il en sera correctement retiré au préalable.</string>
+    <string name="vault_force_delete_body">Le fichier du coffre-fort et tout son contenu seront définitivement supprimés. Cette action est irréversible. Si ce coffre-fort fait partie d’un groupe de synchronisation, ses autres appareils ne seront pas notifiés. Il est préférable de basculer vers ce coffre-fort avant de le supprimer.</string>
+    <string name="vault_force_delete_button">Forcer la suppression</string>
+    <string name="vault_really_sure_title">Êtes-vous vraiment sûr(e) ?</string>
+    <string name="vault_confirm_force_delete">Confirmer la suppression forcée</string>
 </resources>

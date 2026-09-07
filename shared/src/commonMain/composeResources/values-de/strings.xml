@@ -264,4 +264,29 @@
     <string name="activity_backup_exported">Sicherung exportiert</string>
     <string name="activity_backup_imported">Sicherung importiert</string>
     <string name="activity_csv_imported">CSV importiert</string>
+
+    <string name="vault_new_title">Neuer Tresor</string>
+    <string name="vault_switch_title">Tresor wechseln</string>
+    <string name="field_vault_name">Tresorname</string>
+    <string name="vault_separate_file_note">Jeder Tresor ist eine separate verschlüsselte Datei mit eigenem Master-Passwort und eigenen Synchronisierungseinstellungen.</string>
+    <string name="vault_current_cd">Aktuell</string>
+    <string name="vault_create_new">Neuen Tresor erstellen…</string>
+    <string name="common_create">Erstellen</string>
+    <string name="vault_manager_title">Tresore</string>
+    <string name="vault_active_badge">Aktiv</string>
+    <string name="vault_more_options_cd">Weitere Optionen für %1$s</string>
+    <string name="vault_switch_to_this">Zu diesem Tresor wechseln</string>
+    <string name="vault_rename_ellipsis">Umbenennen…</string>
+    <string name="vault_delete_ellipsis">Löschen…</string>
+    <string name="vault_force_delete_ellipsis">Löschen erzwingen…</string>
+    <string name="vault_new_button">Neuer Tresor</string>
+    <string name="vault_rename_title">Tresor umbenennen</string>
+    <string name="vault_delete_title">„%1$s“ löschen?</string>
+    <string name="vault_force_delete_title">Löschen von „%1$s“ erzwingen?</string>
+    <string name="vault_delete_body_active">Die Tresordatei und ihr gesamter Inhalt werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="vault_delete_body_active_sync_suffix"> Dieser Tresor ist Teil einer Synchronisierungsgruppe und wird zuvor ordnungsgemäß daraus entfernt.</string>
+    <string name="vault_force_delete_body">Die Tresordatei und ihr gesamter Inhalt werden endgültig gelöscht. Dies kann nicht rückgängig gemacht werden. Falls dieser Tresor Teil einer Synchronisierungsgruppe ist, werden dessen andere Geräte nicht benachrichtigt. Wechseln Sie besser zu diesem Tresor, bevor Sie ihn löschen.</string>
+    <string name="vault_force_delete_button">Löschen erzwingen</string>
+    <string name="vault_really_sure_title">Sind Sie wirklich sicher?</string>
+    <string name="vault_confirm_force_delete">Erzwungenes Löschen bestätigen</string>
 </resources>
