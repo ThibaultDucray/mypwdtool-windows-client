@@ -1,5 +1,7 @@
 package fr.tducray.mypwdtool.desktop
 
+import fr.tducray.mypwdtool.shared.resources.*
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -364,12 +366,20 @@ private fun UnlockScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var showVaultPicker by remember { mutableStateOf(false) }
 
+    // stringResource() only works inside composition — submit() below is a plain function
+    // invoked from onClick/key handlers, not @Composable itself, so these are resolved once
+    // here and captured.
+    val passwordEmptyError = stringResource(Res.string.unlock_password_empty)
+    val passwordsMismatchError = stringResource(Res.string.unlock_passwords_dont_match)
+    val vaultCorruptedError = stringResource(Res.string.unlock_vault_corrupted)
+    val wrongPasswordError = stringResource(Res.string.unlock_wrong_password)
+
     fun submit() {
         if (isNewVault) {
             if (password.isEmpty()) {
-                error = "Password can't be empty"
+                error = passwordEmptyError
             } else if (password != confirmPassword) {
-                error = "Passwords don't match"
+                error = passwordsMismatchError
             } else {
                 val salt = CryptoManager.generateSalt()
                 val kek = CryptoManager.deriveKey(password, salt, 400_000)
@@ -382,16 +392,16 @@ private fun UnlockScreen(
             val params = db.getKDFParams()
             val wrapped = db.getWrappedDEK()
             if (params == null || wrapped == null) {
-                error = "Vault is corrupted — missing keys"
+                error = vaultCorruptedError
             } else {
                 try {
                     val kek = CryptoManager.deriveKey(password, params.salt, params.iterations)
                     val dek = CryptoManager.unwrapDEK(wrapped, kek)
                     onUnlocked(dek)
                 } catch (e: AEADBadTagException) {
-                    error = "Wrong password"
+                    error = wrongPasswordError
                 } catch (e: Exception) {
-                    error = "Wrong password"
+                    error = wrongPasswordError
                 }
             }
         }
@@ -409,7 +419,7 @@ private fun UnlockScreen(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(360.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(appLogo, contentDescription = "MyPwdTool", modifier = Modifier.size(72.dp))
+            Image(appLogo, contentDescription = stringResource(Res.string.app_name), modifier = Modifier.size(72.dp))
             Spacer(Modifier.height(12.dp))
             // Vaults can have different master passwords, so being explicit about which one is
             // being unlocked here matters — matches Swift's MasterPasswordView. Always shown
@@ -422,12 +432,12 @@ private fun UnlockScreen(
                 Icon(Icons.Filled.UnfoldMore, contentDescription = null, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.height(8.dp))
-            Text(if (isNewVault) "Create your vault" else "Unlock your vault", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(if (isNewVault) Res.string.unlock_create_your_vault_title else Res.string.unlock_unlock_vault_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(24.dp))
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it; error = null },
-                label = { Text("Master password") },
+                label = { Text(stringResource(Res.string.field_master_password)) },
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().submitOnEnter(),
@@ -437,7 +447,7 @@ private fun UnlockScreen(
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it; error = null },
-                    label = { Text("Confirm password") },
+                    label = { Text(stringResource(Res.string.field_confirm_password)) },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().submitOnEnter(),
@@ -449,7 +459,7 @@ private fun UnlockScreen(
             }
             Spacer(Modifier.height(16.dp))
             Button(onClick = { submit() }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (isNewVault) "Create vault" else "Unlock")
+                Text(if (isNewVault) stringResource(Res.string.unlock_create_vault_button_desktop) else stringResource(Res.string.common_unlock))
             }
         }
     }

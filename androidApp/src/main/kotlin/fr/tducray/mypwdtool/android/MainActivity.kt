@@ -191,6 +191,16 @@ private fun UnlockScreen(
     // mid-session (enrollment changed) without needing a full screen re-entry.
     val showBiometric = !isNewVault && canUnlockWithBiometrics(activity, db)
 
+    // stringResource() only works inside composition — submit()/triggerBiometric() below are
+    // plain functions invoked from onClick handlers, not @Composable themselves, so these are
+    // resolved once here and captured, matching the pattern already used for desktop's Chrome
+    // extension registration status text.
+    val passwordEmptyError = stringResource(Res.string.unlock_password_empty)
+    val passwordsMismatchError = stringResource(Res.string.unlock_passwords_dont_match)
+    val vaultCorruptedError = stringResource(Res.string.unlock_vault_corrupted)
+    val wrongPasswordError = stringResource(Res.string.unlock_wrong_password)
+    val biometricPromptReason = stringResource(Res.string.biometric_prompt_reason)
+
     fun onPasswordUnlockSucceeded(dek: ByteArray) {
         setLastPasswordAuthAt(db, java.time.Instant.now())
         // Best-effort: a Keystore hiccup saving the biometric key must never block an otherwise
@@ -206,8 +216,8 @@ private fun UnlockScreen(
     fun submit() {
         if (isNewVault) {
             when {
-                password.isEmpty() -> error = "Password can't be empty"
-                password != confirmPassword -> error = "Passwords don't match"
+                password.isEmpty() -> error = passwordEmptyError
+                password != confirmPassword -> error = passwordsMismatchError
                 else -> {
                     val salt = CryptoManager.generateSalt()
                     val kek = CryptoManager.deriveKey(password, salt, 400_000)
@@ -221,7 +231,7 @@ private fun UnlockScreen(
             val params = db.getKDFParams()
             val wrapped = db.getWrappedDEK()
             if (params == null || wrapped == null) {
-                error = "Vault is corrupted — missing keys"
+                error = vaultCorruptedError
             } else {
                 // Only the actual decryption is inside this try — onPasswordUnlockSucceeded
                 // (which touches the Android Keystore to save the biometric key) must run
@@ -233,10 +243,10 @@ private fun UnlockScreen(
                     val kek = CryptoManager.deriveKey(password, params.salt, params.iterations)
                     CryptoManager.unwrapDEK(wrapped, kek)
                 } catch (e: AEADBadTagException) {
-                    error = "Wrong password"
+                    error = wrongPasswordError
                     null
                 } catch (e: Exception) {
-                    error = "Wrong password"
+                    error = wrongPasswordError
                     null
                 }
                 dek?.let(::onPasswordUnlockSucceeded)
@@ -252,7 +262,7 @@ private fun UnlockScreen(
         BiometricVaultKeyStore.load(
             activity = activity,
             vaultId = vaultId,
-            reason = "Unlock your vault",
+            reason = biometricPromptReason,
             onSuccess = { dek -> isBioLoading = false; onUnlocked(dek) },
             onCancel = { isBioLoading = false },
             onError = { message -> isBioLoading = false; error = message },
@@ -270,7 +280,7 @@ private fun UnlockScreen(
 
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("MyPwdTool", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(12.dp))
             // Vaults can have different master passwords, so being explicit about which one is
             // being unlocked here matters — matches Swift's MasterPasswordView. Always shown
@@ -283,14 +293,14 @@ private fun UnlockScreen(
                 Icon(Icons.Filled.UnfoldMore, contentDescription = null, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Text(if (isNewVault) "Create a master password" else "Enter your master password", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(if (isNewVault) Res.string.unlock_create_master_password else Res.string.unlock_enter_master_password), style = MaterialTheme.typography.bodyMedium)
             if (!isNewVault) {
                 Spacer(Modifier.height(4.dp))
                 val days = getPasswordExpiryDays(db)
-                val dayPart = if (days == 1) "Master password is required every day." else "Master password is required every $days days."
+                val dayPart = if (days == 1) stringResource(Res.string.unlock_master_password_required_every_day) else stringResource(Res.string.unlock_master_password_required_every_days, days)
                 val hourPart = if (BiometricVaultKeyStore.isAvailable(activity)) {
                     val hours = getBiometricExpiryHours(db)
-                    if (hours == 1) " Fingerprint is accepted every hour in between." else " Fingerprint is accepted every $hours hours in between."
+                    if (hours == 1) stringResource(Res.string.unlock_fingerprint_accepted_every_hour) else stringResource(Res.string.unlock_fingerprint_accepted_every_hours, hours)
                 } else ""
                 Text(
                     dayPart + hourPart,
@@ -309,12 +319,12 @@ private fun UnlockScreen(
                 ) {
                     Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isBioLoading) "Verifying…" else "Unlock with fingerprint")
+                    Text(if (isBioLoading) stringResource(Res.string.unlock_verifying) else stringResource(Res.string.unlock_with_fingerprint))
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     HorizontalDivider(Modifier.weight(1f))
-                    Text("or", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                    Text(stringResource(Res.string.common_or), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
                     HorizontalDivider(Modifier.weight(1f))
                 }
             }
@@ -323,7 +333,7 @@ private fun UnlockScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it; error = null },
-                label = { Text("Master password") },
+                label = { Text(stringResource(Res.string.field_master_password)) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -333,7 +343,7 @@ private fun UnlockScreen(
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it; error = null },
-                    label = { Text("Confirm password") },
+                    label = { Text(stringResource(Res.string.field_confirm_password)) },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -346,11 +356,11 @@ private fun UnlockScreen(
             Spacer(Modifier.height(16.dp))
             if (showBiometric) {
                 OutlinedButton(onClick = ::submit, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isNewVault) "Create Vault" else "Unlock")
+                    Text(if (isNewVault) stringResource(Res.string.unlock_create_vault_button) else stringResource(Res.string.common_unlock))
                 }
             } else {
                 Button(onClick = ::submit, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isNewVault) "Create Vault" else "Unlock")
+                    Text(if (isNewVault) stringResource(Res.string.unlock_create_vault_button) else stringResource(Res.string.common_unlock))
                 }
             }
         }

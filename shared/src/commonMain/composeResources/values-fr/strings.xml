@@ -39,6 +39,31 @@
     <string name="update_up_to_date">À jour</string>
     <string name="update_check_failed">Échec de la vérification : %s</string>
     <string name="update_available_download">Mise à jour %s disponible — Télécharger</string>
+
+    <string name="app_name">MyPwdTool</string>
+    <string name="unlock_password_empty">Le mot de passe ne peut pas être vide</string>
+    <string name="unlock_passwords_dont_match">Les mots de passe ne correspondent pas</string>
+    <string name="unlock_vault_corrupted">Le coffre-fort est corrompu — clés manquantes</string>
+    <string name="unlock_wrong_password">Mot de passe incorrect</string>
+    <string name="field_master_password">Mot de passe maître</string>
+    <string name="field_confirm_password">Confirmer le mot de passe</string>
+    <string name="common_or">ou</string>
+    <string name="common_unlock">Déverrouiller</string>
+
+    <string name="unlock_create_master_password">Créer un mot de passe maître</string>
+    <string name="unlock_enter_master_password">Entrez votre mot de passe maître</string>
+    <string name="unlock_master_password_required_every_day">Le mot de passe maître est requis chaque jour.</string>
+    <string name="unlock_master_password_required_every_days">Le mot de passe maître est requis tous les %d jours.</string>
+    <string name="unlock_fingerprint_accepted_every_hour"> L’empreinte digitale est acceptée toutes les heures entre-temps.</string>
+    <string name="unlock_fingerprint_accepted_every_hours"> L’empreinte digitale est acceptée toutes les %d heures entre-temps.</string>
+    <string name="unlock_verifying">Vérification…</string>
+    <string name="unlock_with_fingerprint">Déverrouiller avec l’empreinte digitale</string>
+    <string name="unlock_create_vault_button">Créer le coffre-fort</string>
+    <string name="biometric_prompt_reason">Déverrouillez votre coffre-fort</string>
+
+    <string name="unlock_create_your_vault_title">Créez votre coffre-fort</string>
+    <string name="unlock_unlock_vault_title">Déverrouiller le coffre-fort</string>
+    <string name="unlock_create_vault_button_desktop">Créer le coffre-fort</string>
     <string name="common_back">Retour</string>
     <string name="unit_day_singular">1 jour</string>
     <string name="unit_day_plural">%d jours</string>

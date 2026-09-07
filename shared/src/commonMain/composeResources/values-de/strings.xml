@@ -39,6 +39,31 @@
     <string name="update_up_to_date">Aktuell</string>
     <string name="update_check_failed">Prüfung fehlgeschlagen: %s</string>
     <string name="update_available_download">Update %s verfügbar — Herunterladen</string>
+
+    <string name="app_name">MyPwdTool</string>
+    <string name="unlock_password_empty">Das Passwort darf nicht leer sein</string>
+    <string name="unlock_passwords_dont_match">Die Passwörter stimmen nicht überein</string>
+    <string name="unlock_vault_corrupted">Der Tresor ist beschädigt — Schlüssel fehlen</string>
+    <string name="unlock_wrong_password">Falsches Passwort</string>
+    <string name="field_master_password">Master-Passwort</string>
+    <string name="field_confirm_password">Passwort bestätigen</string>
+    <string name="common_or">oder</string>
+    <string name="common_unlock">Entsperren</string>
+
+    <string name="unlock_create_master_password">Master-Passwort erstellen</string>
+    <string name="unlock_enter_master_password">Geben Sie Ihr Master-Passwort ein</string>
+    <string name="unlock_master_password_required_every_day">Das Master-Passwort wird täglich benötigt.</string>
+    <string name="unlock_master_password_required_every_days">Das Master-Passwort wird alle %d Tage benötigt.</string>
+    <string name="unlock_fingerprint_accepted_every_hour"> Der Fingerabdruck wird in der Zwischenzeit stündlich akzeptiert.</string>
+    <string name="unlock_fingerprint_accepted_every_hours"> Der Fingerabdruck wird in der Zwischenzeit alle %d Stunden akzeptiert.</string>
+    <string name="unlock_verifying">Wird überprüft…</string>
+    <string name="unlock_with_fingerprint">Mit Fingerabdruck entsperren</string>
+    <string name="unlock_create_vault_button">Tresor erstellen</string>
+    <string name="biometric_prompt_reason">Entsperren Sie Ihren Tresor</string>
+
+    <string name="unlock_create_your_vault_title">Erstellen Sie Ihren Tresor</string>
+    <string name="unlock_unlock_vault_title">Tresor entsperren</string>
+    <string name="unlock_create_vault_button_desktop">Tresor erstellen</string>
     <string name="common_back">Zurück</string>
     <string name="unit_day_singular">1 Tag</string>
     <string name="unit_day_plural">%d Tage</string>

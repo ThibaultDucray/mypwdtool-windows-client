@@ -39,6 +39,31 @@
     <string name="update_up_to_date">Actualizado</string>
     <string name="update_check_failed">Error al comprobar: %s</string>
     <string name="update_available_download">Actualización %s disponible — Descargar</string>
+
+    <string name="app_name">MyPwdTool</string>
+    <string name="unlock_password_empty">La contraseña no puede estar vacía</string>
+    <string name="unlock_passwords_dont_match">Las contraseñas no coinciden</string>
+    <string name="unlock_vault_corrupted">La bóveda está dañada — faltan claves</string>
+    <string name="unlock_wrong_password">Contraseña incorrecta</string>
+    <string name="field_master_password">Contraseña maestra</string>
+    <string name="field_confirm_password">Confirmar contraseña</string>
+    <string name="common_or">o</string>
+    <string name="common_unlock">Desbloquear</string>
+
+    <string name="unlock_create_master_password">Crear una contraseña maestra</string>
+    <string name="unlock_enter_master_password">Introduce tu contraseña maestra</string>
+    <string name="unlock_master_password_required_every_day">La contraseña maestra se solicita cada día.</string>
+    <string name="unlock_master_password_required_every_days">La contraseña maestra se solicita cada %d días.</string>
+    <string name="unlock_fingerprint_accepted_every_hour"> Mientras tanto, la huella dactilar se acepta cada hora.</string>
+    <string name="unlock_fingerprint_accepted_every_hours"> Mientras tanto, la huella dactilar se acepta cada %d horas.</string>
+    <string name="unlock_verifying">Verificando…</string>
+    <string name="unlock_with_fingerprint">Desbloquear con huella dactilar</string>
+    <string name="unlock_create_vault_button">Crear bóveda</string>
+    <string name="biometric_prompt_reason">Desbloquea tu bóveda</string>
+
+    <string name="unlock_create_your_vault_title">Crea tu bóveda</string>
+    <string name="unlock_unlock_vault_title">Desbloquear la bóveda</string>
+    <string name="unlock_create_vault_button_desktop">Crear bóveda</string>
     <string name="common_back">Atrás</string>
     <string name="unit_day_singular">1 día</string>
     <string name="unit_day_plural">%d días</string>
