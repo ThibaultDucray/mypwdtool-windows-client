@@ -26,19 +26,19 @@
     <string name="about_associated_data_value">vault - entry - field</string>
     <string name="common_help">Help</string>
     <string name="settings_chrome_edge_extension">Chrome / Edge Extension (Windows)</string>
-    <string name="extension_register">Register %s</string>
+    <string name="extension_register">Register %1$s</string>
     <string name="extension_registered">Registered.</string>
-    <string name="extension_failed">Failed: %s</string>
+    <string name="extension_failed">Failed: %1$s</string>
     <string name="extension_hide_advanced">Hide advanced</string>
     <string name="extension_advanced_different_id">Advanced: use a different extension ID</string>
     <string name="extension_advanced_hint">Only needed for a locally loaded unpacked build (Developer mode) — its ID differs from the published one. Leave empty to use the published ID.</string>
-    <string name="extension_id_label">%s extension ID</string>
+    <string name="extension_id_label">%1$s extension ID</string>
     <string name="extension_install_hint">Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button.</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking…</string>
     <string name="update_up_to_date">Up to date</string>
-    <string name="update_check_failed">Check failed: %s</string>
-    <string name="update_available_download">Update %s available — Download</string>
+    <string name="update_check_failed">Check failed: %1$s</string>
+    <string name="update_available_download">Update %1$s available — Download</string>
 
     <string name="app_name">MyPwdTool</string>
     <string name="unlock_password_empty">Password can\'t be empty</string>
@@ -53,9 +53,9 @@
     <string name="unlock_create_master_password">Create a master password</string>
     <string name="unlock_enter_master_password">Enter your master password</string>
     <string name="unlock_master_password_required_every_day">Master password is required every day.</string>
-    <string name="unlock_master_password_required_every_days">Master password is required every %d days.</string>
+    <string name="unlock_master_password_required_every_days">Master password is required every %1$d days.</string>
     <string name="unlock_fingerprint_accepted_every_hour"> Fingerprint is accepted every hour in between.</string>
-    <string name="unlock_fingerprint_accepted_every_hours"> Fingerprint is accepted every %d hours in between.</string>
+    <string name="unlock_fingerprint_accepted_every_hours"> Fingerprint is accepted every %1$d hours in between.</string>
     <string name="unlock_verifying">Verifying…</string>
     <string name="unlock_with_fingerprint">Unlock with fingerprint</string>
     <string name="unlock_create_vault_button">Create Vault</string>
@@ -122,7 +122,7 @@
     <string name="field_card_pin">PIN</string>
     <string name="section_note">Note</string>
 
-    <string name="entry_delete_permanently_title">Permanently delete "%s"?</string>
+    <string name="entry_delete_permanently_title">Permanently delete "%1$s"?</string>
     <string name="entry_cannot_be_undone">This can\'t be undone.</string>
     <string name="entry_discard_changes_title">Discard changes?</string>
     <string name="entry_discard_changes_body">This entry has unsaved changes that will be lost.</string>
@@ -133,7 +133,7 @@
     <string name="field_totp_secret">TOTP secret (base32)</string>
     <string name="totp_remove_confirm_title">Remove this authenticator?</string>
 
-    <string name="password_history_title">Password history (%d)</string>
+    <string name="password_history_title">Password history (%1$d)</string>
     <string name="password_history_show">Show previous passwords</string>
 
     <string name="unlock_create_your_vault_title">Create your vault</string>
@@ -141,16 +141,16 @@
     <string name="unlock_create_vault_button_desktop">Create vault</string>
     <string name="common_back">Back</string>
     <string name="unit_day_singular">1 day</string>
-    <string name="unit_day_plural">%d days</string>
+    <string name="unit_day_plural">%1$d days</string>
     <string name="unit_hour_singular">1 hour</string>
-    <string name="unit_hour_plural">%d hours</string>
+    <string name="unit_hour_plural">%1$d hours</string>
 
     <string name="tab_login">Login</string>
     <string name="tab_card">Card</string>
     <string name="entry_information">Information</string>
-    <string name="entry_created">Created: %s</string>
-    <string name="entry_updated">Updated: %s</string>
-    <string name="entry_in_bin_notice">In Bin — deleted %s. Permanently removed after 30 days.</string>
+    <string name="entry_created">Created: %1$s</string>
+    <string name="entry_updated">Updated: %1$s</string>
+    <string name="entry_in_bin_notice">In Bin — deleted %1$s. Permanently removed after 30 days.</string>
     <string name="entry_restore">Restore</string>
     <string name="entry_delete_permanently_button">Delete Permanently</string>
     <string name="entry_delete_entry">Delete Entry</string>
@@ -163,4 +163,47 @@
     <string name="field_relying_party">Relying party</string>
     <string name="field_credential_id">Credential ID</string>
     <string name="field_user_handle">User handle</string>
+
+    <string name="sync_join_a_group">Join a sync group</string>
+    <string name="field_pairing_code">Pairing code</string>
+    <string name="field_device_name">This device\'s name</string>
+    <string name="sync_join_hint_android">Paste the pairing code shown on another device (Settings › Sync › Add a device).</string>
+    <string name="sync_join_hint_desktop">Paste the pairing code shown on another device (Settings → Sync → Add device).</string>
+    <string name="sync_join_failed">Failed: %1$s</string>
+    <string name="sync_couldnt_join">Couldn\'t join: %1$s</string>
+    <string name="sync_joining">Joining…</string>
+    <string name="sync_join">Join</string>
+    <string name="sync_join_group_title">Join sync group</string>
+    <string name="sync_this_device">This device</string>
+    <string name="sync_rename">Rename</string>
+    <string name="sync_server_label">Server</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_relay_open_source_note">The relay server is open source — the code that routes your encrypted sync traffic can be independently reviewed.</string>
+    <string name="sync_paired_devices">Paired devices</string>
+    <string name="sync_no_paired_devices">No paired devices</string>
+    <string name="sync_new_device_delay_note">A newly added device can take up to a minute to appear here.</string>
+    <string name="sync_add_a_device">Add a device…</string>
+    <string name="sync_pairing_left_one">1 left</string>
+    <string name="sync_pairing_left_zero">0 left</string>
+    <string name="sync_add_device_hint">Shows the pairing code to scan on the new device.</string>
+    <string name="sync_suspended_badge">Suspended</string>
+    <string name="sync_last_seen">Last seen %1$s</string>
+    <string name="sync_resume_cd">Resume %1$s</string>
+    <string name="sync_suspend_cd">Suspend %1$s</string>
+    <string name="sync_revoke_cd">Revoke %1$s</string>
+    <string name="sync_revoke_title">Revoke %1$s?</string>
+    <string name="sync_revoke_body">A revocation message will be sent to all devices. If %1$s is online, it will delete its vault contents and leave the sync group. This cannot be undone.</string>
+    <string name="common_revoke">Revoke</string>
+    <string name="sync_add_device_title">Add a device</string>
+    <string name="sync_add_device_instructions">On the new device, go to Settings › Sync › Join and paste this code.</string>
+    <string name="sync_pairing_qr_cd">Pairing QR code</string>
+    <string name="sync_disable">Disable sync</string>
+    <string name="sync_disabling">Disabling…</string>
+    <string name="sync_disable_confirm_title">Disable sync?</string>
+    <string name="sync_disable_confirm_body">This device will leave the group and rotate the shared key so it can no longer decrypt future sync traffic. Your local entries are kept — only sync is affected.</string>
+    <string name="sync_disconnect_revoke">Disconnect &amp; Revoke</string>
+    <string name="sync_disconnecting">Disconnecting…</string>
+    <string name="sync_disconnect_confirm_title">Disconnect from sync group?</string>
+    <string name="sync_disconnect_confirm_body">This device will leave the group and rotate the shared key so it can no longer decrypt future sync traffic. Your local entries are kept — only sync is affected.</string>
 </resources>

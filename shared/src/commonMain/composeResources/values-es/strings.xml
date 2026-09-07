@@ -26,19 +26,19 @@
     <string name="about_associated_data_value">vault - entry - field</string>
     <string name="common_help">Ayuda</string>
     <string name="settings_chrome_edge_extension">Extensión de Chrome / Edge (Windows)</string>
-    <string name="extension_register">Registrar %s</string>
+    <string name="extension_register">Registrar %1$s</string>
     <string name="extension_registered">Registrada.</string>
-    <string name="extension_failed">Error: %s</string>
+    <string name="extension_failed">Error: %1$s</string>
     <string name="extension_hide_advanced">Ocultar opciones avanzadas</string>
     <string name="extension_advanced_different_id">Avanzado: usar un ID de extensión diferente</string>
     <string name="extension_advanced_hint">Solo es necesario para una compilación sin empaquetar cargada localmente (modo desarrollador) — su ID difiere del publicado. Déjalo vacío para usar el ID publicado.</string>
-    <string name="extension_id_label">ID de extensión de %s</string>
+    <string name="extension_id_label">ID de extensión de %1$s</string>
     <string name="extension_install_hint">Instala MyPwdTool desde Chrome Web Store o Edge Add-ons y luego haz clic en el botón Registrar correspondiente.</string>
     <string name="update_check">Buscar actualizaciones</string>
     <string name="update_checking">Buscando…</string>
     <string name="update_up_to_date">Actualizado</string>
-    <string name="update_check_failed">Error al comprobar: %s</string>
-    <string name="update_available_download">Actualización %s disponible — Descargar</string>
+    <string name="update_check_failed">Error al comprobar: %1$s</string>
+    <string name="update_available_download">Actualización %1$s disponible — Descargar</string>
 
     <string name="app_name">MyPwdTool</string>
     <string name="unlock_password_empty">La contraseña no puede estar vacía</string>
@@ -53,9 +53,9 @@
     <string name="unlock_create_master_password">Crear una contraseña maestra</string>
     <string name="unlock_enter_master_password">Introduce tu contraseña maestra</string>
     <string name="unlock_master_password_required_every_day">La contraseña maestra se solicita cada día.</string>
-    <string name="unlock_master_password_required_every_days">La contraseña maestra se solicita cada %d días.</string>
+    <string name="unlock_master_password_required_every_days">La contraseña maestra se solicita cada %1$d días.</string>
     <string name="unlock_fingerprint_accepted_every_hour"> Mientras tanto, la huella dactilar se acepta cada hora.</string>
-    <string name="unlock_fingerprint_accepted_every_hours"> Mientras tanto, la huella dactilar se acepta cada %d horas.</string>
+    <string name="unlock_fingerprint_accepted_every_hours"> Mientras tanto, la huella dactilar se acepta cada %1$d horas.</string>
     <string name="unlock_verifying">Verificando…</string>
     <string name="unlock_with_fingerprint">Desbloquear con huella dactilar</string>
     <string name="unlock_create_vault_button">Crear bóveda</string>
@@ -122,7 +122,7 @@
     <string name="field_card_pin">PIN</string>
     <string name="section_note">Nota</string>
 
-    <string name="entry_delete_permanently_title">¿Eliminar «%s» permanentemente?</string>
+    <string name="entry_delete_permanently_title">¿Eliminar «%1$s» permanentemente?</string>
     <string name="entry_cannot_be_undone">Esta acción no se puede deshacer.</string>
     <string name="entry_discard_changes_title">¿Descartar los cambios?</string>
     <string name="entry_discard_changes_body">Esta entrada tiene cambios sin guardar que se perderán.</string>
@@ -133,7 +133,7 @@
     <string name="field_totp_secret">Clave secreta TOTP (base32)</string>
     <string name="totp_remove_confirm_title">¿Eliminar este autenticador?</string>
 
-    <string name="password_history_title">Historial de contraseñas (%d)</string>
+    <string name="password_history_title">Historial de contraseñas (%1$d)</string>
     <string name="password_history_show">Mostrar contraseñas anteriores</string>
 
     <string name="unlock_create_your_vault_title">Crea tu bóveda</string>
@@ -141,16 +141,16 @@
     <string name="unlock_create_vault_button_desktop">Crear bóveda</string>
     <string name="common_back">Atrás</string>
     <string name="unit_day_singular">1 día</string>
-    <string name="unit_day_plural">%d días</string>
+    <string name="unit_day_plural">%1$d días</string>
     <string name="unit_hour_singular">1 hora</string>
-    <string name="unit_hour_plural">%d horas</string>
+    <string name="unit_hour_plural">%1$d horas</string>
 
     <string name="tab_login">Inicio de sesión</string>
     <string name="tab_card">Tarjeta</string>
     <string name="entry_information">Información</string>
-    <string name="entry_created">Creada: %s</string>
-    <string name="entry_updated">Actualizada: %s</string>
-    <string name="entry_in_bin_notice">En la papelera — eliminada el %s. Se eliminará definitivamente tras 30 días.</string>
+    <string name="entry_created">Creada: %1$s</string>
+    <string name="entry_updated">Actualizada: %1$s</string>
+    <string name="entry_in_bin_notice">En la papelera — eliminada el %1$s. Se eliminará definitivamente tras 30 días.</string>
     <string name="entry_restore">Restaurar</string>
     <string name="entry_delete_permanently_button">Eliminar definitivamente</string>
     <string name="entry_delete_entry">Eliminar entrada</string>
@@ -163,4 +163,47 @@
     <string name="field_relying_party">Parte de confianza</string>
     <string name="field_credential_id">ID de credencial</string>
     <string name="field_user_handle">Identificador de usuario</string>
+
+    <string name="sync_join_a_group">Unirse a un grupo de sincronización</string>
+    <string name="field_pairing_code">Código de emparejamiento</string>
+    <string name="field_device_name">Nombre de este dispositivo</string>
+    <string name="sync_join_hint_android">Pega el código de emparejamiento mostrado en otro dispositivo (Ajustes › Sincronización › Añadir un dispositivo).</string>
+    <string name="sync_join_hint_desktop">Pega el código de emparejamiento mostrado en otro dispositivo (Ajustes → Sincronización → Añadir dispositivo).</string>
+    <string name="sync_join_failed">Error: %1$s</string>
+    <string name="sync_couldnt_join">No se pudo unir: %1$s</string>
+    <string name="sync_joining">Uniéndose…</string>
+    <string name="sync_join">Unirse</string>
+    <string name="sync_join_group_title">Unirse a un grupo de sincronización</string>
+    <string name="sync_this_device">Este dispositivo</string>
+    <string name="sync_rename">Cambiar nombre</string>
+    <string name="sync_server_label">Servidor</string>
+    <string name="sync_now">Sincronizar ahora</string>
+    <string name="sync_syncing">Sincronizando…</string>
+    <string name="sync_relay_open_source_note">El servidor de retransmisión es de código abierto — el código que enruta tu tráfico de sincronización cifrado puede revisarse de forma independiente.</string>
+    <string name="sync_paired_devices">Dispositivos emparejados</string>
+    <string name="sync_no_paired_devices">No hay dispositivos emparejados</string>
+    <string name="sync_new_device_delay_note">Un dispositivo recién añadido puede tardar hasta un minuto en aparecer aquí.</string>
+    <string name="sync_add_a_device">Añadir un dispositivo…</string>
+    <string name="sync_pairing_left_one">1 restante</string>
+    <string name="sync_pairing_left_zero">0 restantes</string>
+    <string name="sync_add_device_hint">Muestra el código de emparejamiento para escanear en el nuevo dispositivo.</string>
+    <string name="sync_suspended_badge">Suspendido</string>
+    <string name="sync_last_seen">Visto por última vez %1$s</string>
+    <string name="sync_resume_cd">Reanudar %1$s</string>
+    <string name="sync_suspend_cd">Suspender %1$s</string>
+    <string name="sync_revoke_cd">Revocar %1$s</string>
+    <string name="sync_revoke_title">¿Revocar %1$s?</string>
+    <string name="sync_revoke_body">Se enviará un mensaje de revocación a todos los dispositivos. Si %1$s está en línea, eliminará el contenido de su bóveda y abandonará el grupo de sincronización. Esta acción no se puede deshacer.</string>
+    <string name="common_revoke">Revocar</string>
+    <string name="sync_add_device_title">Añadir un dispositivo</string>
+    <string name="sync_add_device_instructions">En el nuevo dispositivo, ve a Ajustes › Sincronización › Unirse y pega este código.</string>
+    <string name="sync_pairing_qr_cd">Código QR de emparejamiento</string>
+    <string name="sync_disable">Desactivar la sincronización</string>
+    <string name="sync_disabling">Desactivando…</string>
+    <string name="sync_disable_confirm_title">¿Desactivar la sincronización?</string>
+    <string name="sync_disable_confirm_body">Este dispositivo abandonará el grupo y rotará la clave compartida para no poder descifrar el tráfico de sincronización futuro. Tus entradas locales se conservan — solo se ve afectada la sincronización.</string>
+    <string name="sync_disconnect_revoke">Desconectar y revocar</string>
+    <string name="sync_disconnecting">Desconectando…</string>
+    <string name="sync_disconnect_confirm_title">¿Desconectar del grupo de sincronización?</string>
+    <string name="sync_disconnect_confirm_body">Este dispositivo abandonará el grupo y rotará la clave compartida para no poder descifrar el tráfico de sincronización futuro. Tus entradas locales se conservan — solo se ve afectada la sincronización.</string>
 </resources>

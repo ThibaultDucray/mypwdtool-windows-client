@@ -1203,13 +1203,13 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
 
     AlertDialog(
         onDismissRequest = { if (!isLeaving) onDismiss() },
-        title = { Text("Sync") },
+        title = { Text(stringResource(Res.string.settings_sync)) },
         text = {
             Column(Modifier.width(420.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
-                SectionLabel("This device")
+                SectionLabel(stringResource(Res.string.sync_this_device))
                 SectionCard {
                     FieldBox(
-                        label = "Name",
+                        label = stringResource(Res.string.field_name),
                         value = nameDraft,
                         onValueChange = { nameDraft = it },
                         onFocusChanged = { focus ->
@@ -1219,7 +1219,7 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                         },
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("Server", style = MaterialTheme.typography.labelSmall, color = fieldLabelColor)
+                    Text(stringResource(Res.string.sync_server_label), style = MaterialTheme.typography.labelSmall, color = fieldLabelColor)
                     Text(SyncManager.SERVER_URL, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
@@ -1228,21 +1228,21 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                     ) {
                         Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Sync now")
+                        Text(stringResource(Res.string.sync_now))
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "The relay server is open source — the code that routes your encrypted sync traffic can be independently reviewed.",
+                    stringResource(Res.string.sync_relay_open_source_note),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Paired devices")
+                SectionLabel(stringResource(Res.string.sync_paired_devices))
                 SectionCard {
                     if (peers.isEmpty()) {
-                        Text("No paired devices", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.sync_no_paired_devices), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         peers.forEachIndexed { index, peer ->
                             SyncPeerRow(
@@ -1267,7 +1267,7 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                 // happens to pick up its announcement, up to a full poll interval away. Reported
                 // live (2026-07-31) as "didn't appear" when checked before that window elapsed.
                 Text(
-                    "A newly added device can take up to a minute to appear here.",
+                    stringResource(Res.string.sync_new_device_delay_note),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1279,19 +1279,19 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                 ) {
                     Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Add a device…", modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
+                    Text(stringResource(Res.string.sync_add_a_device), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                     // Windows/Linux has no purchase flow at all, so this is always the one-shot
                     // limit — see SyncManager.canShowPairingCode. Surfaces it before the user
                     // taps through and hits the error. Reported live (2026-07-30).
                     Text(
-                        if (syncManager.canShowPairingCode) "1 left" else "0 left",
+                        if (syncManager.canShowPairingCode) stringResource(Res.string.sync_pairing_left_one) else stringResource(Res.string.sync_pairing_left_zero),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Shows the pairing code to scan on the new device.",
+                    stringResource(Res.string.sync_add_device_hint),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1302,10 +1302,10 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                 enabled = !isLeaving,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 onClick = { showConfirmLeave = true },
-            ) { Text(if (isLeaving) "Disconnecting…" else "Disconnect & Revoke") }
+            ) { Text(if (isLeaving) stringResource(Res.string.sync_disconnecting) else stringResource(Res.string.sync_disconnect_revoke)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isLeaving) { Text("Close") }
+            TextButton(onClick = onDismiss, enabled = !isLeaving) { Text(stringResource(Res.string.common_close)) }
         },
     )
 
@@ -1316,11 +1316,10 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
     peerToRevoke?.let { peer ->
         AlertDialog(
             onDismissRequest = { peerToRevoke = null },
-            title = { Text("Revoke ${peer.deviceName}?") },
+            title = { Text(stringResource(Res.string.sync_revoke_title, peer.deviceName)) },
             text = {
                 Text(
-                    "A revocation message will be sent to all devices. If ${peer.deviceName} is online, " +
-                        "it will delete its vault contents and leave the sync group. This cannot be undone.",
+                    stringResource(Res.string.sync_revoke_body, peer.deviceName),
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
@@ -1334,20 +1333,19 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                             refreshPeers()
                         }
                     },
-                ) { Text("Revoke") }
+                ) { Text(stringResource(Res.string.common_revoke)) }
             },
-            dismissButton = { TextButton(onClick = { peerToRevoke = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { peerToRevoke = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
     if (showConfirmLeave) {
         AlertDialog(
             onDismissRequest = { showConfirmLeave = false },
-            title = { Text("Disconnect from sync group?") },
+            title = { Text(stringResource(Res.string.sync_disconnect_confirm_title)) },
             text = {
                 Text(
-                    "This device will leave the group and rotate the shared key so it can no longer decrypt " +
-                        "future sync traffic. Your local entries are kept — only sync is affected.",
+                    stringResource(Res.string.sync_disconnect_confirm_body),
                     style = MaterialTheme.typography.bodySmall,
                 )
             },
@@ -1366,10 +1364,10 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                             }
                         }
                     },
-                ) { Text("Disconnect & Revoke") }
+                ) { Text(stringResource(Res.string.sync_disconnect_revoke)) }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmLeave = false }) { Text("Cancel") }
+                TextButton(onClick = { showConfirmLeave = false }) { Text(stringResource(Res.string.common_cancel)) }
             },
         )
     }
@@ -1397,18 +1395,18 @@ private fun SyncPeerRow(peer: SyncPeer, onToggleSuspend: () -> Unit, onRevoke: (
                             .background(Color(0xFFFF9800).copy(alpha = 0.15f))
                             .padding(horizontal = 5.dp, vertical = 1.dp),
                     ) {
-                        Text("Suspended", fontSize = 10.sp, color = Color(0xFFFF9800))
+                        Text(stringResource(Res.string.sync_suspended_badge), fontSize = 10.sp, color = Color(0xFFFF9800))
                     }
                 }
             }
             peer.lastSeenAt?.let {
-                Text("Last seen ${formatRelativeTime(it)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.sync_last_seen, formatRelativeTime(it)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SmallIconButton(onClick = onToggleSuspend) {
             Icon(
                 if (peer.isSuspended) Icons.Filled.PlayCircle else Icons.Filled.PauseCircle,
-                contentDescription = if (peer.isSuspended) "Resume ${peer.deviceName}" else "Suspend ${peer.deviceName}",
+                contentDescription = if (peer.isSuspended) stringResource(Res.string.sync_resume_cd, peer.deviceName) else stringResource(Res.string.sync_suspend_cd, peer.deviceName),
                 tint = if (peer.isSuspended) Color(0xFF34A853) else Color(0xFFFF9800),
                 modifier = Modifier.size(18.dp),
             )
@@ -1416,7 +1414,7 @@ private fun SyncPeerRow(peer: SyncPeer, onToggleSuspend: () -> Unit, onRevoke: (
         SmallIconButton(onClick = onRevoke) {
             Icon(
                 Icons.Filled.GppBad,
-                contentDescription = "Revoke ${peer.deviceName}",
+                contentDescription = stringResource(Res.string.sync_revoke_cd, peer.deviceName),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(18.dp),
             )
@@ -1441,11 +1439,11 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a device") },
+        title = { Text(stringResource(Res.string.sync_add_device_title)) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    "On the new device, go to Settings › Sync › Join and paste this code.",
+                    stringResource(Res.string.sync_add_device_instructions),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1453,7 +1451,7 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
                 val code = pairingCode
                 when {
                     code != null -> {
-                        Image(generateQrCodeImage(code), contentDescription = "Pairing QR code", modifier = Modifier.size(220.dp))
+                        Image(generateQrCodeImage(code), contentDescription = stringResource(Res.string.sync_pairing_qr_cd), modifier = Modifier.size(220.dp))
                         Spacer(Modifier.height(16.dp))
                         Text(
                             code,
@@ -1469,7 +1467,7 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
                             // fontSize alone, without an explicit lineHeight, left the text's own
                             // line box too tight for its descenders ("y", "p") at this size —
                             // clipped the bottom of "Copy" live (2026-07-30 screenshot).
-                            Text("Copy code", fontSize = 13.sp, lineHeight = 18.sp)
+                            Text(stringResource(Res.string.common_copy_code), fontSize = 13.sp, lineHeight = 18.sp)
                         }
                     }
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
@@ -1477,7 +1475,7 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },
     )
 }
 
@@ -1488,13 +1486,14 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
     var error by remember { mutableStateOf<String?>(null) }
     var isJoining by remember { mutableStateOf(false) }
 
+    val couldntJoinTemplate = stringResource(Res.string.sync_couldnt_join)
     AlertDialog(
         onDismissRequest = { if (!isJoining) onDismiss() },
-        title = { Text("Join sync group") },
+        title = { Text(stringResource(Res.string.sync_join_group_title)) },
         text = {
             Column {
                 Text(
-                    "Paste the pairing code shown on another device (Settings → Sync → Add device).",
+                    stringResource(Res.string.sync_join_hint_desktop),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1502,7 +1501,7 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
                 OutlinedTextField(
                     value = pairingCode,
                     onValueChange = { pairingCode = it; error = null },
-                    label = { Text("Pairing code") },
+                    label = { Text(stringResource(Res.string.field_pairing_code)) },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1510,7 +1509,7 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
                 OutlinedTextField(
                     value = deviceName,
                     onValueChange = { deviceName = it; syncStore.lastDeviceNameDraft = it },
-                    label = { Text("This device's name") },
+                    label = { Text(stringResource(Res.string.field_device_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1533,14 +1532,14 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
                             onDismiss()
                         } catch (e: Exception) {
                             isJoining = false
-                            error = "Couldn't join: ${e.message ?: e.javaClass.simpleName}"
+                            error = couldntJoinTemplate.format(e.message ?: e.javaClass.simpleName)
                         }
                     }
                 },
-            ) { Text(if (isJoining) "Joining…" else "Join") }
+            ) { Text(if (isJoining) stringResource(Res.string.sync_joining) else stringResource(Res.string.sync_join)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isJoining) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !isJoining) { Text(stringResource(Res.string.common_cancel)) }
         },
     )
 }

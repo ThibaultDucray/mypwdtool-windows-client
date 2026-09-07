@@ -26,19 +26,19 @@
     <string name="about_associated_data_value">vault - entry - field</string>
     <string name="common_help">Hilfe</string>
     <string name="settings_chrome_edge_extension">Chrome-/Edge-Erweiterung (Windows)</string>
-    <string name="extension_register">%s registrieren</string>
+    <string name="extension_register">%1$s registrieren</string>
     <string name="extension_registered">Registriert.</string>
-    <string name="extension_failed">Fehlgeschlagen: %s</string>
+    <string name="extension_failed">Fehlgeschlagen: %1$s</string>
     <string name="extension_hide_advanced">Erweiterte Optionen ausblenden</string>
     <string name="extension_advanced_different_id">Erweitert: eine andere Erweiterungs-ID verwenden</string>
     <string name="extension_advanced_hint">Nur erforderlich für einen lokal geladenen, ungepackten Build (Entwicklermodus) — dessen ID unterscheidet sich von der veröffentlichten. Leer lassen, um die veröffentlichte ID zu verwenden.</string>
-    <string name="extension_id_label">%s-Erweiterungs-ID</string>
+    <string name="extension_id_label">%1$s-Erweiterungs-ID</string>
     <string name="extension_install_hint">Installieren Sie MyPwdTool aus dem Chrome Web Store oder den Edge Add-ons und klicken Sie dann auf die entsprechende Schaltfläche „Registrieren“.</string>
     <string name="update_check">Nach Updates suchen</string>
     <string name="update_checking">Wird gesucht…</string>
     <string name="update_up_to_date">Aktuell</string>
-    <string name="update_check_failed">Prüfung fehlgeschlagen: %s</string>
-    <string name="update_available_download">Update %s verfügbar — Herunterladen</string>
+    <string name="update_check_failed">Prüfung fehlgeschlagen: %1$s</string>
+    <string name="update_available_download">Update %1$s verfügbar — Herunterladen</string>
 
     <string name="app_name">MyPwdTool</string>
     <string name="unlock_password_empty">Das Passwort darf nicht leer sein</string>
@@ -53,9 +53,9 @@
     <string name="unlock_create_master_password">Master-Passwort erstellen</string>
     <string name="unlock_enter_master_password">Geben Sie Ihr Master-Passwort ein</string>
     <string name="unlock_master_password_required_every_day">Das Master-Passwort wird täglich benötigt.</string>
-    <string name="unlock_master_password_required_every_days">Das Master-Passwort wird alle %d Tage benötigt.</string>
+    <string name="unlock_master_password_required_every_days">Das Master-Passwort wird alle %1$d Tage benötigt.</string>
     <string name="unlock_fingerprint_accepted_every_hour"> Der Fingerabdruck wird in der Zwischenzeit stündlich akzeptiert.</string>
-    <string name="unlock_fingerprint_accepted_every_hours"> Der Fingerabdruck wird in der Zwischenzeit alle %d Stunden akzeptiert.</string>
+    <string name="unlock_fingerprint_accepted_every_hours"> Der Fingerabdruck wird in der Zwischenzeit alle %1$d Stunden akzeptiert.</string>
     <string name="unlock_verifying">Wird überprüft…</string>
     <string name="unlock_with_fingerprint">Mit Fingerabdruck entsperren</string>
     <string name="unlock_create_vault_button">Tresor erstellen</string>
@@ -122,7 +122,7 @@
     <string name="field_card_pin">PIN</string>
     <string name="section_note">Notiz</string>
 
-    <string name="entry_delete_permanently_title">„%s“ endgültig löschen?</string>
+    <string name="entry_delete_permanently_title">„%1$s“ endgültig löschen?</string>
     <string name="entry_cannot_be_undone">Dies kann nicht rückgängig gemacht werden.</string>
     <string name="entry_discard_changes_title">Änderungen verwerfen?</string>
     <string name="entry_discard_changes_body">Dieser Eintrag enthält nicht gespeicherte Änderungen, die verloren gehen.</string>
@@ -133,7 +133,7 @@
     <string name="field_totp_secret">TOTP-Geheimschlüssel (Base32)</string>
     <string name="totp_remove_confirm_title">Diesen Authentifikator entfernen?</string>
 
-    <string name="password_history_title">Passwortverlauf (%d)</string>
+    <string name="password_history_title">Passwortverlauf (%1$d)</string>
     <string name="password_history_show">Vorherige Passwörter anzeigen</string>
 
     <string name="unlock_create_your_vault_title">Erstellen Sie Ihren Tresor</string>
@@ -141,16 +141,16 @@
     <string name="unlock_create_vault_button_desktop">Tresor erstellen</string>
     <string name="common_back">Zurück</string>
     <string name="unit_day_singular">1 Tag</string>
-    <string name="unit_day_plural">%d Tage</string>
+    <string name="unit_day_plural">%1$d Tage</string>
     <string name="unit_hour_singular">1 Stunde</string>
-    <string name="unit_hour_plural">%d Stunden</string>
+    <string name="unit_hour_plural">%1$d Stunden</string>
 
     <string name="tab_login">Login</string>
     <string name="tab_card">Karte</string>
     <string name="entry_information">Informationen</string>
-    <string name="entry_created">Erstellt: %s</string>
-    <string name="entry_updated">Aktualisiert: %s</string>
-    <string name="entry_in_bin_notice">Im Papierkorb — gelöscht am %s. Nach 30 Tagen endgültig entfernt.</string>
+    <string name="entry_created">Erstellt: %1$s</string>
+    <string name="entry_updated">Aktualisiert: %1$s</string>
+    <string name="entry_in_bin_notice">Im Papierkorb — gelöscht am %1$s. Nach 30 Tagen endgültig entfernt.</string>
     <string name="entry_restore">Wiederherstellen</string>
     <string name="entry_delete_permanently_button">Endgültig löschen</string>
     <string name="entry_delete_entry">Eintrag löschen</string>
@@ -163,4 +163,47 @@
     <string name="field_relying_party">Vertrauende Partei</string>
     <string name="field_credential_id">Anmeldedaten-ID</string>
     <string name="field_user_handle">Benutzer-Handle</string>
+
+    <string name="sync_join_a_group">Einer Synchronisierungsgruppe beitreten</string>
+    <string name="field_pairing_code">Kopplungscode</string>
+    <string name="field_device_name">Name dieses Geräts</string>
+    <string name="sync_join_hint_android">Fügen Sie den auf einem anderen Gerät angezeigten Kopplungscode ein (Einstellungen › Synchronisierung › Gerät hinzufügen).</string>
+    <string name="sync_join_hint_desktop">Fügen Sie den auf einem anderen Gerät angezeigten Kopplungscode ein (Einstellungen → Synchronisierung → Gerät hinzufügen).</string>
+    <string name="sync_join_failed">Fehlgeschlagen: %1$s</string>
+    <string name="sync_couldnt_join">Beitritt fehlgeschlagen: %1$s</string>
+    <string name="sync_joining">Wird beigetreten…</string>
+    <string name="sync_join">Beitreten</string>
+    <string name="sync_join_group_title">Synchronisierungsgruppe beitreten</string>
+    <string name="sync_this_device">Dieses Gerät</string>
+    <string name="sync_rename">Umbenennen</string>
+    <string name="sync_server_label">Server</string>
+    <string name="sync_now">Jetzt synchronisieren</string>
+    <string name="sync_syncing">Wird synchronisiert…</string>
+    <string name="sync_relay_open_source_note">Der Relay-Server ist Open Source — der Code, der Ihren verschlüsselten Synchronisierungsverkehr weiterleitet, kann unabhängig überprüft werden.</string>
+    <string name="sync_paired_devices">Gekoppelte Geräte</string>
+    <string name="sync_no_paired_devices">Keine gekoppelten Geräte</string>
+    <string name="sync_new_device_delay_note">Ein neu hinzugefügtes Gerät kann bis zu einer Minute brauchen, um hier zu erscheinen.</string>
+    <string name="sync_add_a_device">Gerät hinzufügen…</string>
+    <string name="sync_pairing_left_one">1 übrig</string>
+    <string name="sync_pairing_left_zero">0 übrig</string>
+    <string name="sync_add_device_hint">Zeigt den Kopplungscode zum Scannen auf dem neuen Gerät an.</string>
+    <string name="sync_suspended_badge">Pausiert</string>
+    <string name="sync_last_seen">Zuletzt gesehen %1$s</string>
+    <string name="sync_resume_cd">%1$s fortsetzen</string>
+    <string name="sync_suspend_cd">%1$s pausieren</string>
+    <string name="sync_revoke_cd">%1$s widerrufen</string>
+    <string name="sync_revoke_title">%1$s widerrufen?</string>
+    <string name="sync_revoke_body">Eine Widerrufsnachricht wird an alle Geräte gesendet. Wenn %1$s online ist, löscht es seine Tresorinhalte und verlässt die Synchronisierungsgruppe. Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="common_revoke">Widerrufen</string>
+    <string name="sync_add_device_title">Gerät hinzufügen</string>
+    <string name="sync_add_device_instructions">Gehen Sie auf dem neuen Gerät zu Einstellungen › Synchronisierung › Beitreten und fügen Sie diesen Code ein.</string>
+    <string name="sync_pairing_qr_cd">Kopplungs-QR-Code</string>
+    <string name="sync_disable">Synchronisierung deaktivieren</string>
+    <string name="sync_disabling">Wird deaktiviert…</string>
+    <string name="sync_disable_confirm_title">Synchronisierung deaktivieren?</string>
+    <string name="sync_disable_confirm_body">Dieses Gerät verlässt die Gruppe und rotiert den gemeinsamen Schlüssel, sodass es künftigen Synchronisierungsverkehr nicht mehr entschlüsseln kann. Ihre lokalen Einträge bleiben erhalten — nur die Synchronisierung ist betroffen.</string>
+    <string name="sync_disconnect_revoke">Trennen &amp; Widerrufen</string>
+    <string name="sync_disconnecting">Wird getrennt…</string>
+    <string name="sync_disconnect_confirm_title">Von der Synchronisierungsgruppe trennen?</string>
+    <string name="sync_disconnect_confirm_body">Dieses Gerät verlässt die Gruppe und rotiert den gemeinsamen Schlüssel, sodass es künftigen Synchronisierungsverkehr nicht mehr entschlüsseln kann. Ihre lokalen Einträge bleiben erhalten — nur die Synchronisierung ist betroffen.</string>
 </resources>
