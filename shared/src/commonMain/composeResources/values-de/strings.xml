@@ -239,4 +239,29 @@
     <string name="backup_format_plain_body">Identische äußere Struktur, aber das payload-Feld wird durch ein vault_id-Feld und ein Klartext-Array von Einträgen ersetzt. Mit jedem Texteditor zu öffnen.</string>
     <string name="backup_format_csv_heading">Generisches CSV</string>
     <string name="backup_format_csv_body">Jede CSV-Datei mit einer Kopfzeile, die enthält: Title (oder Name), URL, Username, Password, Notes. Exporte von Chrome, Firefox, Safari, 1Password und Bitwarden werden anhand ihrer eigenen Spaltennamen automatisch erkannt.</string>
+
+    <string name="activity_title">Aktivitätsprotokoll</string>
+    <string name="activity_none_yet_android">Noch keine Aktivität.</string>
+    <string name="activity_none_yet_desktop">Noch keine Aktivität. Entsperrungen, Eintragsänderungen und Synchronisierungsaktivitäten werden hier angezeigt.</string>
+    <string name="activity_vault_unlocked">Tresor entsperrt</string>
+    <string name="activity_vault_locked">Tresor gesperrt</string>
+    <string name="activity_master_password_changed">Master-Passwort geändert</string>
+    <string name="activity_entry_created">Eintrag erstellt</string>
+    <string name="activity_entry_updated">Eintrag aktualisiert</string>
+    <string name="activity_entry_deleted">Eintrag gelöscht</string>
+    <string name="activity_entry_trashed">Eintrag in den Papierkorb verschoben</string>
+    <string name="activity_entry_restored">Eintrag aus dem Papierkorb wiederhergestellt</string>
+    <string name="activity_entry_favorited">Eintrag favorisiert</string>
+    <string name="activity_password_revealed">Passwort angezeigt</string>
+    <string name="activity_password_history_revealed">Passwortverlauf angezeigt</string>
+    <string name="activity_password_copied">Passwort kopiert</string>
+    <string name="activity_sync_group_joined">Synchronisierungsgruppe beigetreten</string>
+    <string name="activity_device_revoked">Gerät widerrufen</string>
+    <string name="activity_self_revoked">Gerät widerrufen (Selbstlöschung)</string>
+    <string name="activity_sync_key_rotated">Synchronisierungsschlüssel rotiert</string>
+    <string name="activity_peer_left_sync_group">Gerät hat Synchronisierungsgruppe verlassen</string>
+    <string name="activity_sync_message_undecryptable">Synchronisierungsnachricht verloren (nicht entschlüsselbar)</string>
+    <string name="activity_backup_exported">Sicherung exportiert</string>
+    <string name="activity_backup_imported">Sicherung importiert</string>
+    <string name="activity_csv_imported">CSV importiert</string>
 </resources>

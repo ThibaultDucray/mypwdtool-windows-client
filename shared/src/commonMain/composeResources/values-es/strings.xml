@@ -239,4 +239,29 @@
     <string name="backup_format_plain_body">Estructura externa idéntica, pero el payload se reemplaza por un campo vault_id y un array de entradas en claro. Se abre con cualquier editor de texto.</string>
     <string name="backup_format_csv_heading">CSV genérico</string>
     <string name="backup_format_csv_body">Cualquier CSV con una fila de encabezado que contenga: Title (o Name), URL, Username, Password, Notes. Las exportaciones de Chrome, Firefox, Safari, 1Password y Bitwarden se detectan automáticamente por sus propios nombres de columna.</string>
+
+    <string name="activity_title">Registro de actividad</string>
+    <string name="activity_none_yet_android">Aún no hay actividad.</string>
+    <string name="activity_none_yet_desktop">Aún no hay actividad. Los desbloqueos, cambios de entradas y la actividad de sincronización aparecerán aquí.</string>
+    <string name="activity_vault_unlocked">Bóveda desbloqueada</string>
+    <string name="activity_vault_locked">Bóveda bloqueada</string>
+    <string name="activity_master_password_changed">Contraseña maestra cambiada</string>
+    <string name="activity_entry_created">Entrada creada</string>
+    <string name="activity_entry_updated">Entrada actualizada</string>
+    <string name="activity_entry_deleted">Entrada eliminada</string>
+    <string name="activity_entry_trashed">Entrada movida a la papelera</string>
+    <string name="activity_entry_restored">Entrada restaurada de la papelera</string>
+    <string name="activity_entry_favorited">Entrada marcada como favorita</string>
+    <string name="activity_password_revealed">Contraseña mostrada</string>
+    <string name="activity_password_history_revealed">Historial de contraseñas mostrado</string>
+    <string name="activity_password_copied">Contraseña copiada</string>
+    <string name="activity_sync_group_joined">Grupo de sincronización unido</string>
+    <string name="activity_device_revoked">Dispositivo revocado</string>
+    <string name="activity_self_revoked">Dispositivo revocado (autoborrado)</string>
+    <string name="activity_sync_key_rotated">Clave de sincronización rotada</string>
+    <string name="activity_peer_left_sync_group">Dispositivo abandonó el grupo de sincronización</string>
+    <string name="activity_sync_message_undecryptable">Mensaje de sincronización perdido (indescifrable)</string>
+    <string name="activity_backup_exported">Copia de seguridad exportada</string>
+    <string name="activity_backup_imported">Copia de seguridad importada</string>
+    <string name="activity_csv_imported">CSV importado</string>
 </resources>

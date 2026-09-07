@@ -239,4 +239,29 @@
     <string name="backup_format_plain_body">Identical outer structure, but payload is replaced by a vault_id field and a cleartext entries array. Open with any text editor.</string>
     <string name="backup_format_csv_heading">Generic CSV</string>
     <string name="backup_format_csv_body">Any CSV with a header row containing: Title (or Name), URL, Username, Password, Notes. Chrome, Firefox, Safari, 1Password, and Bitwarden exports are auto-detected by their own column names.</string>
+
+    <string name="activity_title">Activity Log</string>
+    <string name="activity_none_yet_android">No activity yet.</string>
+    <string name="activity_none_yet_desktop">No activity yet. Unlocks, entry changes, and sync activity will appear here.</string>
+    <string name="activity_vault_unlocked">Vault unlocked</string>
+    <string name="activity_vault_locked">Vault locked</string>
+    <string name="activity_master_password_changed">Master password changed</string>
+    <string name="activity_entry_created">Entry created</string>
+    <string name="activity_entry_updated">Entry updated</string>
+    <string name="activity_entry_deleted">Entry deleted</string>
+    <string name="activity_entry_trashed">Entry moved to Bin</string>
+    <string name="activity_entry_restored">Entry restored from Bin</string>
+    <string name="activity_entry_favorited">Entry favorited</string>
+    <string name="activity_password_revealed">Password revealed</string>
+    <string name="activity_password_history_revealed">Password history revealed</string>
+    <string name="activity_password_copied">Password copied</string>
+    <string name="activity_sync_group_joined">Sync group joined</string>
+    <string name="activity_device_revoked">Device revoked</string>
+    <string name="activity_self_revoked">Device revoked (self-wipe)</string>
+    <string name="activity_sync_key_rotated">Sync key rotated</string>
+    <string name="activity_peer_left_sync_group">Device left sync group</string>
+    <string name="activity_sync_message_undecryptable">Sync message lost (undecryptable)</string>
+    <string name="activity_backup_exported">Backup exported</string>
+    <string name="activity_backup_imported">Backup imported</string>
+    <string name="activity_csv_imported">CSV imported</string>
 </resources>

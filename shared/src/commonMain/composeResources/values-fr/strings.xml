@@ -239,4 +239,29 @@
     <string name="backup_format_plain_body">Structure externe identique, mais le payload est remplacé par un champ vault_id et un tableau d’entrées en clair. Ouvrable avec n’importe quel éditeur de texte.</string>
     <string name="backup_format_csv_heading">CSV générique</string>
     <string name="backup_format_csv_body">Tout CSV avec une ligne d’en-tête contenant : Title (ou Name), URL, Username, Password, Notes. Les exports Chrome, Firefox, Safari, 1Password et Bitwarden sont détectés automatiquement par leurs propres noms de colonnes.</string>
+
+    <string name="activity_title">Journal d’activité</string>
+    <string name="activity_none_yet_android">Aucune activité pour l’instant.</string>
+    <string name="activity_none_yet_desktop">Aucune activité pour l’instant. Les déverrouillages, modifications d’entrées et l’activité de synchronisation apparaîtront ici.</string>
+    <string name="activity_vault_unlocked">Coffre-fort déverrouillé</string>
+    <string name="activity_vault_locked">Coffre-fort verrouillé</string>
+    <string name="activity_master_password_changed">Mot de passe maître modifié</string>
+    <string name="activity_entry_created">Entrée créée</string>
+    <string name="activity_entry_updated">Entrée modifiée</string>
+    <string name="activity_entry_deleted">Entrée supprimée</string>
+    <string name="activity_entry_trashed">Entrée mise à la corbeille</string>
+    <string name="activity_entry_restored">Entrée restaurée depuis la corbeille</string>
+    <string name="activity_entry_favorited">Entrée ajoutée aux favoris</string>
+    <string name="activity_password_revealed">Mot de passe affiché</string>
+    <string name="activity_password_history_revealed">Historique des mots de passe affiché</string>
+    <string name="activity_password_copied">Mot de passe copié</string>
+    <string name="activity_sync_group_joined">Groupe de synchronisation rejoint</string>
+    <string name="activity_device_revoked">Appareil révoqué</string>
+    <string name="activity_self_revoked">Appareil révoqué (auto-effacement)</string>
+    <string name="activity_sync_key_rotated">Clé de synchronisation renouvelée</string>
+    <string name="activity_peer_left_sync_group">Appareil ayant quitté le groupe de synchronisation</string>
+    <string name="activity_sync_message_undecryptable">Message de synchronisation perdu (indéchiffrable)</string>
+    <string name="activity_backup_exported">Sauvegarde exportée</string>
+    <string name="activity_backup_imported">Sauvegarde importée</string>
+    <string name="activity_csv_imported">CSV importé</string>
 </resources>

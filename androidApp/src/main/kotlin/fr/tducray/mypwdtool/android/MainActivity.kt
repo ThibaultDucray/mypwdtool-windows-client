@@ -1880,14 +1880,14 @@ private fun ActivityLogScreen(db: VaultDatabase, dek: ByteArray, onBack: () -> U
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-                title = { Text("Activity Log", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.common_back)) } },
+                title = { Text(stringResource(Res.string.activity_title), fontWeight = FontWeight.Bold) },
             )
         },
     ) { padding ->
         if (events.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("No activity yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.activity_none_yet_android), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(padding)) {
@@ -1896,7 +1896,7 @@ private fun ActivityLogScreen(db: VaultDatabase, dek: ByteArray, onBack: () -> U
                     val detail = event.encryptedDetail?.let {
                         runCatching { CryptoManager.decrypt(it, dek, CryptoManager.aad(vaultId, event.id.toString(), "security_event")) }.getOrNull()
                     }
-                    val label = type?.displayName ?: event.eventType
+                    val label = type?.let { stringResource(it.labelRes) } ?: event.eventType
                     val (icon, tint) = activityLogAppearance(type)
                     ListItem(
                         leadingContent = {

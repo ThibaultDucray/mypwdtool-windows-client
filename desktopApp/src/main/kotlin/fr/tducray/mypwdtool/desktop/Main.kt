@@ -2258,11 +2258,11 @@ private fun ActivityLogDialog(db: VaultDatabase, dek: ByteArray, onDismiss: () -
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Activity Log") },
+        title = { Text(stringResource(Res.string.activity_title)) },
         text = {
             if (events.isEmpty()) {
                 Text(
-                    "No activity yet. Unlocks, entry changes, and sync activity will appear here.",
+                    stringResource(Res.string.activity_none_yet_desktop),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -2279,7 +2279,7 @@ private fun ActivityLogDialog(db: VaultDatabase, dek: ByteArray, onDismiss: () -
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },
     )
 }
 
@@ -2296,7 +2296,7 @@ private fun ActivityLogRow(row: fr.tducray.mypwdtool.vault.SecurityEventRow, det
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(type?.displayName ?: row.eventType, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(type?.let { stringResource(it.labelRes) } ?: row.eventType, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             if (!detail.isNullOrEmpty()) {
                 Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
