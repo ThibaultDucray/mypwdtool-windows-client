@@ -92,6 +92,50 @@
     <string name="common_filter">Filtrar</string>
     <string name="desktop_no_entries_yet">Aún no hay entradas</string>
 
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_save">Guardar</string>
+    <string name="common_delete">Eliminar</string>
+    <string name="common_discard">Descartar</string>
+    <string name="common_remove">Eliminar</string>
+    <string name="common_clear_cd">Borrar</string>
+    <string name="common_copy_cd">Copiar</string>
+    <string name="common_copy_code">Copiar código</string>
+    <string name="common_toggle_visibility_cd">Mostrar/ocultar</string>
+
+    <string name="entry_new_title">Nueva entrada</string>
+    <string name="entry_default_title">Entrada</string>
+    <string name="entry_favorite_cd">Favorito</string>
+    <string name="entry_restore_cd">Restaurar</string>
+    <string name="entry_delete_permanently_cd">Eliminar permanentemente</string>
+    <string name="entry_move_to_bin_cd">Mover a la papelera</string>
+    <string name="field_unnamed">Sin nombre</string>
+
+    <string name="section_general">General</string>
+    <string name="field_name">Nombre</string>
+    <string name="field_username">Usuario</string>
+    <string name="field_website">Sitio web</string>
+    <string name="field_password">Contraseña</string>
+    <string name="section_credit_card">Tarjeta de crédito</string>
+    <string name="field_card_number">Número</string>
+    <string name="field_card_expires">Caducidad</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">PIN</string>
+    <string name="section_note">Nota</string>
+
+    <string name="entry_delete_permanently_title">¿Eliminar «%s» permanentemente?</string>
+    <string name="entry_cannot_be_undone">Esta acción no se puede deshacer.</string>
+    <string name="entry_discard_changes_title">¿Descartar los cambios?</string>
+    <string name="entry_discard_changes_body">Esta entrada tiene cambios sin guardar que se perderán.</string>
+
+    <string name="section_two_factor_auth">Autenticación de dos factores</string>
+    <string name="totp_add_authenticator">Añadir autenticador TOTP 2FA</string>
+    <string name="totp_invalid_secret">Clave secreta no válida</string>
+    <string name="field_totp_secret">Clave secreta TOTP (base32)</string>
+    <string name="totp_remove_confirm_title">¿Eliminar este autenticador?</string>
+
+    <string name="password_history_title">Historial de contraseñas (%d)</string>
+    <string name="password_history_show">Mostrar contraseñas anteriores</string>
+
     <string name="unlock_create_your_vault_title">Crea tu bóveda</string>
     <string name="unlock_unlock_vault_title">Desbloquear la bóveda</string>
     <string name="unlock_create_vault_button_desktop">Crear bóveda</string>
@@ -100,4 +144,23 @@
     <string name="unit_day_plural">%d días</string>
     <string name="unit_hour_singular">1 hora</string>
     <string name="unit_hour_plural">%d horas</string>
+
+    <string name="tab_login">Inicio de sesión</string>
+    <string name="tab_card">Tarjeta</string>
+    <string name="entry_information">Información</string>
+    <string name="entry_created">Creada: %s</string>
+    <string name="entry_updated">Actualizada: %s</string>
+    <string name="entry_in_bin_notice">En la papelera — eliminada el %s. Se eliminará definitivamente tras 30 días.</string>
+    <string name="entry_restore">Restaurar</string>
+    <string name="entry_delete_permanently_button">Eliminar definitivamente</string>
+    <string name="entry_delete_entry">Eliminar entrada</string>
+    <string name="entry_add_url">Añadir URL</string>
+    <string name="entry_generate_password_cd">Generar</string>
+    <string name="password_history_dialog_title">Historial de contraseñas</string>
+    <string name="common_close">Cerrar</string>
+    <string name="section_passkey">Clave de acceso</string>
+    <string name="passkey_add_info">Añadir información de clave de acceso</string>
+    <string name="field_relying_party">Parte de confianza</string>
+    <string name="field_credential_id">ID de credencial</string>
+    <string name="field_user_handle">Identificador de usuario</string>
 </resources>

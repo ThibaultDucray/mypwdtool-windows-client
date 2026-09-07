@@ -1060,17 +1060,17 @@ private fun VaultScreen(
     if (pending != null) {
         AlertDialog(
             onDismissRequest = { pendingSelectionChange = null },
-            title = { Text("Discard changes?") },
-            text = { Text("This entry has unsaved changes that will be lost.") },
+            title = { Text(stringResource(Res.string.entry_discard_changes_title)) },
+            text = { Text(stringResource(Res.string.entry_discard_changes_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     isCurrentEntryDirty = false
                     pendingSelectionChange = null
                     pending()
-                }) { Text("Discard") }
+                }) { Text(stringResource(Res.string.common_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingSelectionChange = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingSelectionChange = null }) { Text(stringResource(Res.string.common_cancel)) }
             },
         )
     }
@@ -1152,16 +1152,16 @@ private fun VaultScreen(
     if (showListPermaDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showListPermaDeleteConfirm = false },
-            title = { Text("Permanently delete this entry?") },
+            title = { Text(stringResource(Res.string.entry_delete_permanently_title, listEntryToDelete?.name.orEmpty())) },
             confirmButton = {
                 TextButton(onClick = {
                     showListPermaDeleteConfirm = false
                     listEntryToDelete?.let { permanentlyDeleteEntry(it) }
                     listEntryToDelete = null
-                }) { Text("Delete Permanently") }
+                }) { Text(stringResource(Res.string.entry_delete_permanently_button)) }
             },
             dismissButton = {
-                TextButton(onClick = { showListPermaDeleteConfirm = false; listEntryToDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { showListPermaDeleteConfirm = false; listEntryToDelete = null }) { Text(stringResource(Res.string.common_cancel)) }
             },
         )
     }
@@ -1826,11 +1826,11 @@ private fun EntryDetailPane(
                 onClick = { save() },
                 enabled = name.isNotBlank() && isDirty,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            ) { Text("Save", fontSize = 13.sp) }
+            ) { Text(stringResource(Res.string.common_save), fontSize = 13.sp) }
             SmallIconButton(onClick = { toggleFavorite() }) {
                 Icon(
                     if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = "Favorite",
+                    contentDescription = stringResource(Res.string.entry_favorite_cd),
                     tint = if (isFavorite) Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
@@ -1852,7 +1852,7 @@ private fun EntryDetailPane(
                 Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "In Bin — deleted ${entry.deletedAt}. Permanently removed after 30 days.",
+                    stringResource(Res.string.entry_in_bin_notice, entry.deletedAt.toString()),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1870,7 +1870,7 @@ private fun EntryDetailPane(
                 CompactTextField(
                     value = name,
                     onValueChange = dirty { name = it },
-                    placeholder = "Name",
+                    placeholder = stringResource(Res.string.field_name),
                     textStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     modifier = Modifier
                         .weight(1f)
@@ -1883,17 +1883,17 @@ private fun EntryDetailPane(
         Spacer(Modifier.height(10.dp))
 
         if (entryType == EntryType.LOGIN) {
-            SectionLabel("General")
+            SectionLabel(stringResource(Res.string.section_general))
             SectionCard {
-                FieldBox("Username", username, dirty { username = it }, trailing = {
+                FieldBox(stringResource(Res.string.field_username), username, dirty { username = it }, trailing = {
                     CopyIconButton(clipboard, username)
                 })
                 websites.forEachIndexed { idx, url ->
                     Spacer(Modifier.height(6.dp))
-                    FieldBox("URL", url, dirty { newVal -> websites = websites.toMutableList().also { it[idx] = newVal } }, trailing = {
+                    FieldBox(stringResource(Res.string.field_website), url, dirty { newVal -> websites = websites.toMutableList().also { it[idx] = newVal } }, trailing = {
                         if (websites.size > 1) {
                             SmallIconButton(onClick = { isDirty = true; websites = websites.toMutableList().also { it.removeAt(idx) } }) {
-                                Icon(Icons.Filled.RemoveCircle, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.RemoveCircle, contentDescription = stringResource(Res.string.common_remove), tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                             }
                         }
                     })
@@ -1905,26 +1905,28 @@ private fun EntryDetailPane(
                 ) {
                     Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add URL", fontSize = 13.sp)
+                    Text(stringResource(Res.string.entry_add_url), fontSize = 13.sp)
                 }
             }
             Spacer(Modifier.height(10.dp))
 
-            SectionLabel("Password")
+            SectionLabel(stringResource(Res.string.field_password))
             SectionCard {
+                val toggleVisibilityText = stringResource(Res.string.common_toggle_visibility_cd)
+                val generateText = stringResource(Res.string.entry_generate_password_cd)
                 FieldBox(
-                    "Password", password, dirty { password = it },
+                    stringResource(Res.string.field_password), password, dirty { password = it },
                     isPassword = !showPassword,
                     trailing = {
                         SmallIconButton(onClick = {
                             if (!showPassword) securityLogger.log(SecurityEventType.PASSWORD_REVEALED, detail = entry.name)
                             showPassword = !showPassword
                         }) {
-                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
+                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityText, modifier = Modifier.size(16.dp))
                         }
                         CopyIconButton(clipboard, password, onCopied = { securityLogger.log(SecurityEventType.PASSWORD_COPIED, detail = entry.name) })
                         SmallIconButton(onClick = { isDirty = true; password = generatePassword() }) {
-                            Icon(Icons.Filled.Casino, contentDescription = "Generate", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Casino, contentDescription = generateText, modifier = Modifier.size(16.dp))
                         }
                     },
                 )
@@ -1947,46 +1949,47 @@ private fun EntryDetailPane(
                 TextButton(onClick = { showHistory = true }) {
                     Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Password history (${passwordHistory.size})", fontSize = 13.sp)
+                    Text(stringResource(Res.string.password_history_title, passwordHistory.size), fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(10.dp))
             }
         }
 
         if (entryType == EntryType.CARD) {
-            SectionLabel("Credit Card")
+            SectionLabel(stringResource(Res.string.section_credit_card))
             SectionCard {
                 // Matches Swift's behavior: while focused, the raw digits are shown as typed (no
                 // reflowing space insertion mid-edit, which was jumping the cursor — the first
                 // digit of each new group of 4 kept landing at the end instead of where typed);
                 // the grouped-with-spaces display only appears once the field loses focus.
                 var cardNumberFocused by remember { mutableStateOf(false) }
+                val toggleVisibilityText = stringResource(Res.string.common_toggle_visibility_cd)
                 FieldBox(
-                    "Number",
+                    stringResource(Res.string.field_card_number),
                     if (cardNumberFocused) cardNumber else formatCardNumber(cardNumber),
                     dirty { cardNumber = it.filter(Char::isDigit).take(19) },
                     onFocusChanged = { cardNumberFocused = it.isFocused },
                     trailing = { CopyIconButton(clipboard, cardNumber) },
                 )
                 Spacer(Modifier.height(6.dp))
-                FieldBox("Expires", cardExpiry, dirty { cardExpiry = it })
+                FieldBox(stringResource(Res.string.field_card_expires), cardExpiry, dirty { cardExpiry = it })
                 Spacer(Modifier.height(6.dp))
-                FieldBox("CVV", cardCvv, dirty { cardCvv = it }, isPassword = !showCvv, trailing = {
+                FieldBox(stringResource(Res.string.field_card_cvv), cardCvv, dirty { cardCvv = it }, isPassword = !showCvv, trailing = {
                     SmallIconButton(onClick = { showCvv = !showCvv }) {
-                        Icon(if (showCvv) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
+                        Icon(if (showCvv) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityText, modifier = Modifier.size(16.dp))
                     }
                 })
                 Spacer(Modifier.height(6.dp))
-                FieldBox("PIN", cardPin, dirty { cardPin = it }, isPassword = !showPin, trailing = {
+                FieldBox(stringResource(Res.string.field_card_pin), cardPin, dirty { cardPin = it }, isPassword = !showPin, trailing = {
                     SmallIconButton(onClick = { showPin = !showPin }) {
-                        Icon(if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility", modifier = Modifier.size(16.dp))
+                        Icon(if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityText, modifier = Modifier.size(16.dp))
                     }
                 })
             }
             Spacer(Modifier.height(10.dp))
         }
 
-        SectionLabel("Note")
+        SectionLabel(stringResource(Res.string.section_note))
         SectionCard {
             BasicTextField(
                 value = note,
@@ -2003,10 +2006,10 @@ private fun EntryDetailPane(
         }
 
         Spacer(Modifier.height(10.dp))
-        SectionLabel("Information")
+        SectionLabel(stringResource(Res.string.entry_information))
         SectionCard {
-            Text("Created: ${entry.createdAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Updated: ${entry.updatedAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.entry_created, entry.createdAt.toString()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.entry_updated, entry.updatedAt.toString()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(10.dp))
         if (entry.deletedAt != null) {
@@ -2018,7 +2021,7 @@ private fun EntryDetailPane(
                 ) {
                     Icon(Icons.Filled.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Restore", fontSize = 13.sp)
+                    Text(stringResource(Res.string.entry_restore), fontSize = 13.sp)
                 }
                 OutlinedButton(
                     onClick = { showDeleteConfirm = true },
@@ -2028,7 +2031,7 @@ private fun EntryDetailPane(
                 ) {
                     Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Delete Permanently", fontSize = 13.sp)
+                    Text(stringResource(Res.string.entry_delete_permanently_button), fontSize = 13.sp)
                 }
             }
         } else {
@@ -2042,7 +2045,7 @@ private fun EntryDetailPane(
             ) {
                 Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Delete Entry", fontSize = 13.sp)
+                Text(stringResource(Res.string.entry_delete_entry), fontSize = 13.sp)
             }
         }
         }
@@ -2051,14 +2054,14 @@ private fun EntryDetailPane(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Permanently delete this entry?") },
+            title = { Text(stringResource(Res.string.entry_delete_permanently_title, name)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
                     permanentlyDeleteEntry()
-                }) { Text("Delete Permanently") }
+                }) { Text(stringResource(Res.string.entry_delete_permanently_button)) }
             },
-            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
@@ -2066,7 +2069,7 @@ private fun EntryDetailPane(
         LaunchedEffect(Unit) { securityLogger.log(SecurityEventType.PASSWORD_HISTORY_REVEALED, detail = entry.name) }
         AlertDialog(
             onDismissRequest = { showHistory = false },
-            title = { Text("Password History") },
+            title = { Text(stringResource(Res.string.password_history_dialog_title)) },
             text = {
                 Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                     passwordHistory.forEach { (changedAt, pwd) ->
@@ -2078,7 +2081,7 @@ private fun EntryDetailPane(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showHistory = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showHistory = false }) { Text(stringResource(Res.string.common_close)) } },
         )
     }
 }
@@ -2091,7 +2094,7 @@ internal fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> U
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(3.dp),
     ) {
-        listOf(EntryType.LOGIN to "Login", EntryType.CARD to "Card").forEach { (type, label) ->
+        listOf(EntryType.LOGIN to stringResource(Res.string.tab_login), EntryType.CARD to stringResource(Res.string.tab_card)).forEach { (type, label) ->
             val isSelected = selected == type
             Box(
                 Modifier

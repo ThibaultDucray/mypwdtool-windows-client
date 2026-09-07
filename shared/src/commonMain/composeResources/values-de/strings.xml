@@ -92,6 +92,50 @@
     <string name="common_filter">Filtern</string>
     <string name="desktop_no_entries_yet">Noch keine Einträge</string>
 
+    <string name="common_cancel">Abbrechen</string>
+    <string name="common_save">Speichern</string>
+    <string name="common_delete">Löschen</string>
+    <string name="common_discard">Verwerfen</string>
+    <string name="common_remove">Entfernen</string>
+    <string name="common_clear_cd">Löschen</string>
+    <string name="common_copy_cd">Kopieren</string>
+    <string name="common_copy_code">Code kopieren</string>
+    <string name="common_toggle_visibility_cd">Sichtbarkeit umschalten</string>
+
+    <string name="entry_new_title">Neuer Eintrag</string>
+    <string name="entry_default_title">Eintrag</string>
+    <string name="entry_favorite_cd">Favorit</string>
+    <string name="entry_restore_cd">Wiederherstellen</string>
+    <string name="entry_delete_permanently_cd">Endgültig löschen</string>
+    <string name="entry_move_to_bin_cd">In den Papierkorb verschieben</string>
+    <string name="field_unnamed">Unbenannt</string>
+
+    <string name="section_general">Allgemein</string>
+    <string name="field_name">Name</string>
+    <string name="field_username">Benutzername</string>
+    <string name="field_website">Website</string>
+    <string name="field_password">Passwort</string>
+    <string name="section_credit_card">Kreditkarte</string>
+    <string name="field_card_number">Nummer</string>
+    <string name="field_card_expires">Gültig bis</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">PIN</string>
+    <string name="section_note">Notiz</string>
+
+    <string name="entry_delete_permanently_title">„%s“ endgültig löschen?</string>
+    <string name="entry_cannot_be_undone">Dies kann nicht rückgängig gemacht werden.</string>
+    <string name="entry_discard_changes_title">Änderungen verwerfen?</string>
+    <string name="entry_discard_changes_body">Dieser Eintrag enthält nicht gespeicherte Änderungen, die verloren gehen.</string>
+
+    <string name="section_two_factor_auth">Zwei-Faktor-Authentifizierung</string>
+    <string name="totp_add_authenticator">TOTP-2FA-Authentifikator hinzufügen</string>
+    <string name="totp_invalid_secret">Ungültiger geheimer Schlüssel</string>
+    <string name="field_totp_secret">TOTP-Geheimschlüssel (Base32)</string>
+    <string name="totp_remove_confirm_title">Diesen Authentifikator entfernen?</string>
+
+    <string name="password_history_title">Passwortverlauf (%d)</string>
+    <string name="password_history_show">Vorherige Passwörter anzeigen</string>
+
     <string name="unlock_create_your_vault_title">Erstellen Sie Ihren Tresor</string>
     <string name="unlock_unlock_vault_title">Tresor entsperren</string>
     <string name="unlock_create_vault_button_desktop">Tresor erstellen</string>
@@ -100,4 +144,23 @@
     <string name="unit_day_plural">%d Tage</string>
     <string name="unit_hour_singular">1 Stunde</string>
     <string name="unit_hour_plural">%d Stunden</string>
+
+    <string name="tab_login">Login</string>
+    <string name="tab_card">Karte</string>
+    <string name="entry_information">Informationen</string>
+    <string name="entry_created">Erstellt: %s</string>
+    <string name="entry_updated">Aktualisiert: %s</string>
+    <string name="entry_in_bin_notice">Im Papierkorb — gelöscht am %s. Nach 30 Tagen endgültig entfernt.</string>
+    <string name="entry_restore">Wiederherstellen</string>
+    <string name="entry_delete_permanently_button">Endgültig löschen</string>
+    <string name="entry_delete_entry">Eintrag löschen</string>
+    <string name="entry_add_url">URL hinzufügen</string>
+    <string name="entry_generate_password_cd">Generieren</string>
+    <string name="password_history_dialog_title">Passwortverlauf</string>
+    <string name="common_close">Schließen</string>
+    <string name="section_passkey">Passkey</string>
+    <string name="passkey_add_info">Passkey-Informationen hinzufügen</string>
+    <string name="field_relying_party">Vertrauende Partei</string>
+    <string name="field_credential_id">Anmeldedaten-ID</string>
+    <string name="field_user_handle">Benutzer-Handle</string>
 </resources>

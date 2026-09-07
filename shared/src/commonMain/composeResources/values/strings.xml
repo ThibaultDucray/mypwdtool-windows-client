@@ -92,6 +92,50 @@
     <string name="common_filter">Filter</string>
     <string name="desktop_no_entries_yet">No entries yet</string>
 
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_discard">Discard</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_clear_cd">Clear</string>
+    <string name="common_copy_cd">Copy</string>
+    <string name="common_copy_code">Copy code</string>
+    <string name="common_toggle_visibility_cd">Toggle visibility</string>
+
+    <string name="entry_new_title">New entry</string>
+    <string name="entry_default_title">Entry</string>
+    <string name="entry_favorite_cd">Favorite</string>
+    <string name="entry_restore_cd">Restore</string>
+    <string name="entry_delete_permanently_cd">Delete permanently</string>
+    <string name="entry_move_to_bin_cd">Move to Bin</string>
+    <string name="field_unnamed">Unnamed</string>
+
+    <string name="section_general">General</string>
+    <string name="field_name">Name</string>
+    <string name="field_username">Username</string>
+    <string name="field_website">Website</string>
+    <string name="field_password">Password</string>
+    <string name="section_credit_card">Credit Card</string>
+    <string name="field_card_number">Number</string>
+    <string name="field_card_expires">Expires</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">PIN</string>
+    <string name="section_note">Note</string>
+
+    <string name="entry_delete_permanently_title">Permanently delete "%s"?</string>
+    <string name="entry_cannot_be_undone">This can\'t be undone.</string>
+    <string name="entry_discard_changes_title">Discard changes?</string>
+    <string name="entry_discard_changes_body">This entry has unsaved changes that will be lost.</string>
+
+    <string name="section_two_factor_auth">Two-Factor Auth</string>
+    <string name="totp_add_authenticator">Add TOTP 2FA authenticator</string>
+    <string name="totp_invalid_secret">Invalid secret</string>
+    <string name="field_totp_secret">TOTP secret (base32)</string>
+    <string name="totp_remove_confirm_title">Remove this authenticator?</string>
+
+    <string name="password_history_title">Password history (%d)</string>
+    <string name="password_history_show">Show previous passwords</string>
+
     <string name="unlock_create_your_vault_title">Create your vault</string>
     <string name="unlock_unlock_vault_title">Unlock vault</string>
     <string name="unlock_create_vault_button_desktop">Create vault</string>
@@ -100,4 +144,23 @@
     <string name="unit_day_plural">%d days</string>
     <string name="unit_hour_singular">1 hour</string>
     <string name="unit_hour_plural">%d hours</string>
+
+    <string name="tab_login">Login</string>
+    <string name="tab_card">Card</string>
+    <string name="entry_information">Information</string>
+    <string name="entry_created">Created: %s</string>
+    <string name="entry_updated">Updated: %s</string>
+    <string name="entry_in_bin_notice">In Bin — deleted %s. Permanently removed after 30 days.</string>
+    <string name="entry_restore">Restore</string>
+    <string name="entry_delete_permanently_button">Delete Permanently</string>
+    <string name="entry_delete_entry">Delete Entry</string>
+    <string name="entry_add_url">Add URL</string>
+    <string name="entry_generate_password_cd">Generate</string>
+    <string name="password_history_dialog_title">Password History</string>
+    <string name="common_close">Close</string>
+    <string name="section_passkey">Passkey</string>
+    <string name="passkey_add_info">Add passkey info</string>
+    <string name="field_relying_party">Relying party</string>
+    <string name="field_credential_id">Credential ID</string>
+    <string name="field_user_handle">User handle</string>
 </resources>

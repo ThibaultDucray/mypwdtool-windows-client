@@ -40,8 +40,10 @@ import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.tducray.mypwdtool.shared.resources.*
 import fr.tducray.mypwdtool.totp.TOTPGenerator
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Port of `Views/EntryDetailView.swift`'s `totpSection` — collapsible "Two-Factor Auth" section,
@@ -64,12 +66,12 @@ internal fun TotpSection(
     var expanded by remember(key) { mutableStateOf(secret.isNotBlank()) }
     var showClearConfirm by remember(key) { mutableStateOf(false) }
 
-    SectionLabel("Two-Factor Auth")
+    SectionLabel(stringResource(Res.string.section_two_factor_auth))
     if (!expanded) {
         TextButton(onClick = { expanded = true }) {
             Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Add TOTP 2FA authenticator", fontSize = 13.sp)
+            Text(stringResource(Res.string.totp_add_authenticator), fontSize = 13.sp)
         }
         return
     }
@@ -121,8 +123,9 @@ internal fun TotpSection(
                     )
                 }
                 Spacer(Modifier.width(10.dp))
+                val invalidSecretText = stringResource(Res.string.totp_invalid_secret)
                 Text(
-                    currentCode?.let { it.take(3) + " " + it.drop(3) } ?: "Invalid secret",
+                    currentCode?.let { it.take(3) + " " + it.drop(3) } ?: invalidSecretText,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -130,15 +133,16 @@ internal fun TotpSection(
             }
             Spacer(Modifier.height(8.dp))
         }
+        val clearCdText = stringResource(Res.string.common_clear_cd)
         FieldBox(
-            "TOTP secret (base32)",
+            stringResource(Res.string.field_totp_secret),
             secret,
             onSecretChange,
             isPassword = true,
             trailing = {
                 if (secret.isNotBlank()) {
                     SmallIconButton(onClick = { showClearConfirm = true }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Close, contentDescription = clearCdText, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                     }
                 }
             },
@@ -148,11 +152,11 @@ internal fun TotpSection(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Remove this authenticator?") },
+            title = { Text(stringResource(Res.string.totp_remove_confirm_title)) },
             confirmButton = {
-                TextButton(onClick = { onSecretChange(""); expanded = false; showClearConfirm = false }) { Text("Remove") }
+                TextButton(onClick = { onSecretChange(""); expanded = false; showClearConfirm = false }) { Text(stringResource(Res.string.common_remove)) }
             },
-            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 }
@@ -176,24 +180,24 @@ internal fun PasskeySection(
     // See TotpSection's identical fix — same unkeyed-remember-reused-across-entries bug.
     var expanded by remember(key) { mutableStateOf(relyingPartyId.isNotBlank() || credentialId.isNotBlank() || userHandle.isNotBlank()) }
 
-    SectionLabel("Passkey")
+    SectionLabel(stringResource(Res.string.section_passkey))
     if (!expanded) {
         TextButton(onClick = { expanded = true }) {
             Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Add passkey info", fontSize = 13.sp)
+            Text(stringResource(Res.string.passkey_add_info), fontSize = 13.sp)
         }
         return
     }
 
     SectionCard {
-        FieldBox("Relying party", relyingPartyId, onRelyingPartyIdChange)
+        FieldBox(stringResource(Res.string.field_relying_party), relyingPartyId, onRelyingPartyIdChange)
         Spacer(Modifier.height(6.dp))
-        FieldBox("Credential ID", credentialId, onCredentialIdChange, isPassword = true, trailing = {
+        FieldBox(stringResource(Res.string.field_credential_id), credentialId, onCredentialIdChange, isPassword = true, trailing = {
             CopyIconButton(clipboard, credentialId)
         })
         Spacer(Modifier.height(6.dp))
-        FieldBox("User handle", userHandle, onUserHandleChange, isPassword = true, trailing = {
+        FieldBox(stringResource(Res.string.field_user_handle), userHandle, onUserHandleChange, isPassword = true, trailing = {
             CopyIconButton(clipboard, userHandle)
         })
     }

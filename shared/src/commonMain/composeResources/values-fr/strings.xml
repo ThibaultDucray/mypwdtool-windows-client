@@ -92,6 +92,50 @@
     <string name="common_filter">Filtrer</string>
     <string name="desktop_no_entries_yet">Aucune entrée pour l’instant</string>
 
+    <string name="common_cancel">Annuler</string>
+    <string name="common_save">Enregistrer</string>
+    <string name="common_delete">Supprimer</string>
+    <string name="common_discard">Ignorer</string>
+    <string name="common_remove">Supprimer</string>
+    <string name="common_clear_cd">Effacer</string>
+    <string name="common_copy_cd">Copier</string>
+    <string name="common_copy_code">Copier le code</string>
+    <string name="common_toggle_visibility_cd">Afficher/masquer</string>
+
+    <string name="entry_new_title">Nouvelle entrée</string>
+    <string name="entry_default_title">Entrée</string>
+    <string name="entry_favorite_cd">Favori</string>
+    <string name="entry_restore_cd">Restaurer</string>
+    <string name="entry_delete_permanently_cd">Supprimer définitivement</string>
+    <string name="entry_move_to_bin_cd">Mettre à la corbeille</string>
+    <string name="field_unnamed">Sans nom</string>
+
+    <string name="section_general">Général</string>
+    <string name="field_name">Nom</string>
+    <string name="field_username">Identifiant</string>
+    <string name="field_website">Site web</string>
+    <string name="field_password">Mot de passe</string>
+    <string name="section_credit_card">Carte bancaire</string>
+    <string name="field_card_number">Numéro</string>
+    <string name="field_card_expires">Expire le</string>
+    <string name="field_card_cvv">CVV</string>
+    <string name="field_card_pin">Code PIN</string>
+    <string name="section_note">Note</string>
+
+    <string name="entry_delete_permanently_title">Supprimer définitivement « %s » ?</string>
+    <string name="entry_cannot_be_undone">Cette action est irréversible.</string>
+    <string name="entry_discard_changes_title">Ignorer les modifications ?</string>
+    <string name="entry_discard_changes_body">Cette entrée contient des modifications non enregistrées qui seront perdues.</string>
+
+    <string name="section_two_factor_auth">Authentification à deux facteurs</string>
+    <string name="totp_add_authenticator">Ajouter un authentificateur TOTP 2FA</string>
+    <string name="totp_invalid_secret">Clé secrète invalide</string>
+    <string name="field_totp_secret">Clé secrète TOTP (base32)</string>
+    <string name="totp_remove_confirm_title">Supprimer cet authentificateur ?</string>
+
+    <string name="password_history_title">Historique des mots de passe (%d)</string>
+    <string name="password_history_show">Afficher les mots de passe précédents</string>
+
     <string name="unlock_create_your_vault_title">Créez votre coffre-fort</string>
     <string name="unlock_unlock_vault_title">Déverrouiller le coffre-fort</string>
     <string name="unlock_create_vault_button_desktop">Créer le coffre-fort</string>
@@ -100,4 +144,23 @@
     <string name="unit_day_plural">%d jours</string>
     <string name="unit_hour_singular">1 heure</string>
     <string name="unit_hour_plural">%d heures</string>
+
+    <string name="tab_login">Connexion</string>
+    <string name="tab_card">Carte</string>
+    <string name="entry_information">Informations</string>
+    <string name="entry_created">Créée le : %s</string>
+    <string name="entry_updated">Mise à jour le : %s</string>
+    <string name="entry_in_bin_notice">Dans la corbeille — supprimée le %s. Suppression définitive après 30 jours.</string>
+    <string name="entry_restore">Restaurer</string>
+    <string name="entry_delete_permanently_button">Supprimer définitivement</string>
+    <string name="entry_delete_entry">Supprimer l’entrée</string>
+    <string name="entry_add_url">Ajouter une URL</string>
+    <string name="entry_generate_password_cd">Générer</string>
+    <string name="password_history_dialog_title">Historique des mots de passe</string>
+    <string name="common_close">Fermer</string>
+    <string name="section_passkey">Clé d’accès</string>
+    <string name="passkey_add_info">Ajouter des informations de clé d’accès</string>
+    <string name="field_relying_party">Partie de confiance</string>
+    <string name="field_credential_id">ID d’identifiant</string>
+    <string name="field_user_handle">Identifiant utilisateur</string>
 </resources>

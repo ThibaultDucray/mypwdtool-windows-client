@@ -1263,34 +1263,34 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = ::requestBack) {
-                        Icon(if (existing == null) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (existing == null) "Cancel" else "Back")
+                        Icon(if (existing == null) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(if (existing == null) Res.string.common_cancel else Res.string.common_back))
                     }
                 },
-                title = { Text(if (existing == null) "New entry" else name.ifBlank { "Entry" }, fontWeight = if (existing == null) FontWeight.Normal else FontWeight.Bold) },
+                title = { Text(if (existing == null) stringResource(Res.string.entry_new_title) else name.ifBlank { stringResource(Res.string.entry_default_title) }, fontWeight = if (existing == null) FontWeight.Normal else FontWeight.Bold) },
                 actions = {
                     if (existing != null && !isInBin) {
                         IconButton(onClick = ::toggleFavorite) {
                             Icon(
                                 if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                                contentDescription = "Favorite",
+                                contentDescription = stringResource(Res.string.entry_favorite_cd),
                                 tint = if (isFavorite) androidx.compose.ui.graphics.Color(0xFFFFC107) else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     if (existing != null && isInBin) {
                         IconButton(onClick = ::restoreEntry) {
-                            Icon(Icons.Filled.RestoreFromTrash, contentDescription = "Restore")
+                            Icon(Icons.Filled.RestoreFromTrash, contentDescription = stringResource(Res.string.entry_restore_cd))
                         }
                     }
                     if (existing != null) {
                         // Moving to Bin is reversible, so it acts immediately (no confirm) —
                         // matches desktopApp/Swift; only the irreversible permanent delete confirms.
                         IconButton(onClick = { if (isInBin) showConfirmDelete = true else trashEntry() }) {
-                            Icon(Icons.Filled.Delete, contentDescription = if (isInBin) "Delete permanently" else "Move to Bin", tint = MaterialTheme.colorScheme.error)
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(if (isInBin) Res.string.entry_delete_permanently_cd else Res.string.entry_move_to_bin_cd), tint = MaterialTheme.colorScheme.error)
                         }
                     }
                     if (!isInBin) {
-                        TextButton(onClick = ::save, enabled = canSave) { Text("Save") }
+                        TextButton(onClick = ::save, enabled = canSave) { Text(stringResource(Res.string.common_save)) }
                     }
                 },
             )
@@ -1318,7 +1318,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        name.ifBlank { "Unnamed" },
+                        name.ifBlank { stringResource(Res.string.field_unnamed) },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -1326,21 +1326,21 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             }
             Spacer(Modifier.height(20.dp))
 
-            FormSectionLabel("General")
+            FormSectionLabel(stringResource(Res.string.section_general))
             FormSection {
-                FormField(name, { name = it }, "Name")
+                FormField(name, { name = it }, stringResource(Res.string.field_name))
                 if (entryType == EntryType.LOGIN) {
-                    FormField(username, { username = it }, "Username")
-                    FormField(website, { website = it }, "Website")
+                    FormField(username, { username = it }, stringResource(Res.string.field_username))
+                    FormField(website, { website = it }, stringResource(Res.string.field_website))
                 }
             }
 
             if (entryType == EntryType.LOGIN) {
                 Spacer(Modifier.height(20.dp))
-                FormSectionLabel("Password")
+                FormSectionLabel(stringResource(Res.string.field_password))
                 FormSection {
                     FormField(
-                        password, { password = it }, "Password",
+                        password, { password = it }, stringResource(Res.string.field_password),
                         visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             RevealCopyIcons(
@@ -1367,17 +1367,17 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 // Cards carry no password/TOTP — CVV and PIN instead, matching the Swift app's
                 // Credit Card section exactly (2026-09-04 screenshot).
                 Spacer(Modifier.height(20.dp))
-                FormSectionLabel("Credit Card")
+                FormSectionLabel(stringResource(Res.string.section_credit_card))
                 FormSection {
-                    FormField(cardNumber, { cardNumber = it }, "Number", keyboardType = KeyboardType.Number)
-                    FormField(cardExpiry, { cardExpiry = it }, "Expires")
+                    FormField(cardNumber, { cardNumber = it }, stringResource(Res.string.field_card_number), keyboardType = KeyboardType.Number)
+                    FormField(cardExpiry, { cardExpiry = it }, stringResource(Res.string.field_card_expires))
                     FormField(
-                        cardCvv, { cardCvv = it }, "CVV", keyboardType = KeyboardType.Number,
+                        cardCvv, { cardCvv = it }, stringResource(Res.string.field_card_cvv), keyboardType = KeyboardType.Number,
                         visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = { RevealCopyIcons(passwordRevealed, { passwordRevealed = !passwordRevealed }, cardCvv, clipboard) },
                     )
                     FormField(
-                        cardPin, { cardPin = it }, "PIN", keyboardType = KeyboardType.Number,
+                        cardPin, { cardPin = it }, stringResource(Res.string.field_card_pin), keyboardType = KeyboardType.Number,
                         visualTransformation = if (cardPinRevealed) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = { RevealCopyIcons(cardPinRevealed, { cardPinRevealed = !cardPinRevealed }, cardPin, clipboard) },
                         showDivider = false,
@@ -1386,9 +1386,9 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             }
 
             Spacer(Modifier.height(20.dp))
-            FormSectionLabel("Note")
+            FormSectionLabel(stringResource(Res.string.section_note))
             FormSection {
-                FormField(note, { note = it }, placeholder = "Note", minLines = 3, showDivider = false)
+                FormField(note, { note = it }, placeholder = stringResource(Res.string.section_note), minLines = 3, showDivider = false)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -1397,24 +1397,24 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     if (showConfirmDelete) {
         AlertDialog(
             onDismissRequest = { showConfirmDelete = false },
-            title = { Text("Permanently delete \"${name}\"?") },
-            text = { Text("This can't be undone.") },
+            title = { Text(stringResource(Res.string.entry_delete_permanently_title, name)) },
+            text = { Text(stringResource(Res.string.entry_cannot_be_undone)) },
             confirmButton = {
-                TextButton(onClick = { showConfirmDelete = false; permanentlyDeleteEntry() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { showConfirmDelete = false; permanentlyDeleteEntry() }) { Text(stringResource(Res.string.common_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { showConfirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showConfirmDelete = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
     if (showDiscardConfirm) {
         AlertDialog(
             onDismissRequest = { showDiscardConfirm = false },
-            title = { Text("Discard changes?") },
-            text = { Text("This entry has unsaved changes that will be lost.") },
+            title = { Text(stringResource(Res.string.entry_discard_changes_title)) },
+            text = { Text(stringResource(Res.string.entry_discard_changes_body)) },
             confirmButton = {
-                TextButton(onClick = { showDiscardConfirm = false; onBack() }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { showDiscardConfirm = false; onBack() }) { Text(stringResource(Res.string.common_discard), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { showDiscardConfirm = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showDiscardConfirm = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 }
@@ -1509,12 +1509,12 @@ private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> U
     var showClearConfirm by remember(key) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    FormSectionLabel("Two-Factor Auth")
+    FormSectionLabel(stringResource(Res.string.section_two_factor_auth))
     if (!expanded) {
         TextButton(onClick = { expanded = true }) {
             Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Add TOTP 2FA authenticator")
+            Text(stringResource(Res.string.totp_add_authenticator))
         }
         return
     }
@@ -1535,6 +1535,8 @@ private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> U
             val animatedProgress by animateFloatAsState(progress.toFloat(), animationSpec = tween(900, easing = LinearEasing), label = "totp")
             val ringColor = MaterialTheme.colorScheme.primary
             val currentCode = code
+            val invalidSecretText = stringResource(Res.string.totp_invalid_secret)
+            val copyCodeText = stringResource(Res.string.common_copy_code)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.size(28.dp)) {
@@ -1553,22 +1555,23 @@ private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> U
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    currentCode?.let { it.take(3) + " " + it.drop(3) } ?: "Invalid secret",
+                    currentCode?.let { it.take(3) + " " + it.drop(3) } ?: invalidSecretText,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
                 if (currentCode != null) {
                     IconButton(onClick = { copyWithAutoClear(clipboard, currentCode, scope) }) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy code")
+                        Icon(Icons.Filled.ContentCopy, contentDescription = copyCodeText)
                     }
                 }
             }
         }
+        val clearCdText = stringResource(Res.string.common_clear_cd)
         FormField(
-            secret, onSecretChange, "TOTP secret (base32)",
+            secret, onSecretChange, stringResource(Res.string.field_totp_secret),
             visualTransformation = PasswordVisualTransformation(),
             trailingIcon = if (secret.isNotBlank()) {
-                { IconButton(onClick = { showClearConfirm = true }) { Icon(Icons.Filled.Close, contentDescription = "Clear", tint = MaterialTheme.colorScheme.error) } }
+                { IconButton(onClick = { showClearConfirm = true }) { Icon(Icons.Filled.Close, contentDescription = clearCdText, tint = MaterialTheme.colorScheme.error) } }
             } else null,
             showDivider = false,
         )
@@ -1577,9 +1580,9 @@ private fun TotpSection(key: Any?, secret: String, onSecretChange: (String) -> U
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Remove this authenticator?") },
-            confirmButton = { TextButton(onClick = { onSecretChange(""); expanded = false; showClearConfirm = false }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } },
+            title = { Text(stringResource(Res.string.totp_remove_confirm_title)) },
+            confirmButton = { TextButton(onClick = { onSecretChange(""); expanded = false; showClearConfirm = false }) { Text(stringResource(Res.string.common_remove)) } },
+            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 }
@@ -1589,11 +1592,12 @@ private fun PasswordHistorySection(history: List<Pair<java.time.Instant, String>
     var expanded by remember { mutableStateOf(false) }
     val formatter = remember { java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(java.time.ZoneId.systemDefault()) }
 
-    FormSectionLabel("Password history (${history.size})")
+    FormSectionLabel(stringResource(Res.string.password_history_title, history.size))
     if (!expanded) {
-        TextButton(onClick = { expanded = true }) { Text("Show previous passwords") }
+        TextButton(onClick = { expanded = true }) { Text(stringResource(Res.string.password_history_show)) }
         return
     }
+    val passwordPlaceholder = stringResource(Res.string.field_password)
     FormSection {
         history.forEachIndexed { index, (changedAt, pwd) ->
             var revealed by remember(changedAt) { mutableStateOf(false) }
@@ -1603,7 +1607,7 @@ private fun PasswordHistorySection(history: List<Pair<java.time.Instant, String>
                 modifier = Modifier.padding(start = 12.dp, top = 6.dp),
             )
             FormField(
-                value = pwd, onValueChange = {}, placeholder = "Password",
+                value = pwd, onValueChange = {}, placeholder = passwordPlaceholder,
                 visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = { RevealCopyIcons(revealed, { revealed = !revealed }, pwd, clipboard) },
                 showDivider = index != history.lastIndex,
@@ -1617,10 +1621,10 @@ private fun RevealCopyIcons(revealed: Boolean, onToggleReveal: () -> Unit, value
     val scope = rememberCoroutineScope()
     Row {
         IconButton(onClick = onToggleReveal) {
-            Icon(if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
+            Icon(if (revealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = stringResource(Res.string.common_toggle_visibility_cd))
         }
         IconButton(onClick = { copyWithAutoClear(clipboard, value, scope); onCopy?.invoke() }) {
-            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
+            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(Res.string.common_copy_cd))
         }
     }
 }
