@@ -180,7 +180,7 @@ fun SettingsDialog(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Chrome / Edge Extension (Windows)")
+                SectionLabel(stringResource(Res.string.settings_chrome_edge_extension))
                 SettingsCard {
                     // Keyed by Browser.name rather than one remembered var per browser, so a
                     // future Firefox case (see project_roadmap.md item 7b) is one more enum entry,
@@ -195,18 +195,20 @@ fun SettingsDialog(
                     }
                     val statuses = remember { mutableStateMapOf<String, String>() }
 
+                    val registeredText = stringResource(Res.string.extension_registered)
+                    val failedTemplate = stringResource(Res.string.extension_failed)
                     fun register(browser: NativeHostInstaller.Browser) {
                         val customId = customIds[browser.name].orEmpty()
                         db.setSetting("${browser.name.lowercase()}_extension_id", customId)
                         statuses[browser.name] = NativeHostInstaller.install(browser, customId.ifBlank { null }).fold(
-                            onSuccess = { "Registered." },
-                            onFailure = { "Failed: ${it.message}" },
+                            onSuccess = { registeredText },
+                            onFailure = { failedTemplate.replace("%s", it.message ?: "") },
                         )
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeHostInstaller.Browser.entries.forEach { browser ->
-                            Button(onClick = { register(browser) }) { Text("Register ${browser.displayName}", fontSize = 13.sp) }
+                            Button(onClick = { register(browser) }) { Text(stringResource(Res.string.extension_register, browser.displayName), fontSize = 13.sp) }
                         }
                     }
                     NativeHostInstaller.Browser.entries.forEach { browser ->
@@ -218,13 +220,13 @@ fun SettingsDialog(
                     Spacer(Modifier.height(6.dp))
                     SettingsRow(
                         icon = Icons.Filled.Build,
-                        label = if (showAdvanced) "Hide advanced" else "Advanced: use a different extension ID",
+                        label = stringResource(if (showAdvanced) Res.string.extension_hide_advanced else Res.string.extension_advanced_different_id),
                         onClick = { showAdvanced = !showAdvanced },
                     )
                     if (showAdvanced) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Only needed for a locally loaded unpacked build (Developer mode) — its ID differs from the published one. Leave empty to use the published ID.",
+                            stringResource(Res.string.extension_advanced_hint),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -233,7 +235,7 @@ fun SettingsDialog(
                             OutlinedTextField(
                                 value = customIds[browser.name].orEmpty(),
                                 onValueChange = { customIds[browser.name] = it; statuses.remove(browser.name) },
-                                label = { Text("${browser.displayName} extension ID", fontSize = 12.sp) },
+                                label = { Text(stringResource(Res.string.extension_id_label, browser.displayName), fontSize = 12.sp) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -242,7 +244,7 @@ fun SettingsDialog(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Install MyPwdTool from the Chrome Web Store or Edge Add-ons, then click the matching Register button.",
+                        stringResource(Res.string.extension_install_hint),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -345,14 +347,14 @@ private fun UpdateCheckRow() {
                 }
             },
             enabled = !checking,
-        ) { Text(if (checking) "Checking…" else "Check for updates", fontSize = 12.sp) }
+        ) { Text(stringResource(if (checking) Res.string.update_checking else Res.string.update_check), fontSize = 12.sp) }
 
         when (val r = result) {
-            is UpdateCheckResult.UpToDate -> Text("Up to date", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            is UpdateCheckResult.Error -> Text("Check failed: ${r.message}", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            is UpdateCheckResult.UpToDate -> Text(stringResource(Res.string.update_up_to_date), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            is UpdateCheckResult.Error -> Text(stringResource(Res.string.update_check_failed, r.message), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
             is UpdateCheckResult.UpdateAvailable -> TextButton(onClick = {
                 runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(r.info.url)) }
-            }) { Text("Update ${r.info.latest} available — Download", fontSize = 12.sp) }
+            }) { Text(stringResource(Res.string.update_available_download, r.info.latest), fontSize = 12.sp) }
             null -> {}
         }
     }
