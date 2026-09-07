@@ -206,4 +206,37 @@
     <string name="sync_disconnecting">Wird getrennt…</string>
     <string name="sync_disconnect_confirm_title">Von der Synchronisierungsgruppe trennen?</string>
     <string name="sync_disconnect_confirm_body">Dieses Gerät verlässt die Gruppe und rotiert den gemeinsamen Schlüssel, sodass es künftigen Synchronisierungsverkehr nicht mehr entschlüsseln kann. Ihre lokalen Einträge bleiben erhalten — nur die Synchronisierung ist betroffen.</string>
+
+    <string name="backup_encrypted_section">Verschlüsselte Sicherung (.mptbak)</string>
+    <string name="backup_export_encrypted_button">Verschlüsselte Sicherung exportieren</string>
+    <string name="backup_encrypted_note">Geschützt mit AES-256-GCM. Sie benötigen dieses Passwort zur Wiederherstellung.</string>
+    <string name="backup_plain_section">Unverschlüsselter Export (.json)</string>
+    <string name="backup_plain_warning">Diese Datei enthält alle Ihre Passwörter im Klartext. Bewahren Sie sie unmittelbar nach dem Export an einem sicheren Ort auf.</string>
+    <string name="backup_plain_confirm_checkbox">Ich verstehe, dass dies eine unverschlüsselte Datei ist</string>
+    <string name="backup_export_plain_button">Als reines JSON exportieren</string>
+    <string name="backup_import_section">Importieren</string>
+    <string name="backup_import_button">Sicherung oder Exportdatei importieren</string>
+    <string name="backup_import_csv_hint">CSV — erkennt automatisch Exporte von Chrome, Firefox, Safari, 1Password, Bitwarden, oder verwenden Sie:</string>
+    <string name="backup_import_csv_columns">Title, URL, Username, Password, Notes</string>
+    <string name="backup_import_accepts_hint">Akzeptiert .mptbak (verschlüsselt), .json (Klartext) und .csv. Bestehende Einträge werden nie überschrieben.</string>
+    <string name="backup_about_format">Über das Sicherungsformat</string>
+    <string name="backup_encrypted_dialog_title">Verschlüsselte Sicherung</string>
+    <string name="backup_enter_password_hint">Geben Sie das beim Erstellen der Sicherung verwendete Passwort ein.</string>
+    <string name="field_backup_password">Sicherungspasswort</string>
+    <string name="common_import">Importieren</string>
+    <string name="backup_import_complete_title">Import abgeschlossen</string>
+    <string name="common_error">Fehler</string>
+    <string name="common_ok">OK</string>
+    <string name="backup_couldnt_read_file">Datei konnte nicht gelesen werden</string>
+    <string name="backup_csv_result_imported">%1$d Einträge importiert.</string>
+    <string name="backup_csv_result_totp"> %1$d mit 2FA.</string>
+    <string name="backup_csv_result_skipped"> %1$d Zeilen übersprungen (leer).</string>
+    <string name="backup_result_imported_skipped">%1$d Einträge importiert, %2$d übersprungen.</string>
+    <string name="backup_format_title">Sicherungsformat</string>
+    <string name="backup_format_encrypted_body">Eine standardmäßige JSON-Datei mit einem AES-256-GCM-verschlüsselten Feld (payload). Der Schlüssel wird aus Ihrem Passwort mittels PBKDF2-SHA256 (400.000 Iterationen) abgeleitet. Entschlüsselbar mit jeder Sprache, die diese Primitiven unterstützt — keine spezielle Software nötig.</string>
+    <string name="backup_format_payload_bytes">payload bytes: 0x01 | nonce(12 B) | ciphertext | GCM tag(16 B)\nAAD: "mypwdtool-backup-v1"</string>
+    <string name="backup_format_plain_heading">Klartext-Export (.json)</string>
+    <string name="backup_format_plain_body">Identische äußere Struktur, aber das payload-Feld wird durch ein vault_id-Feld und ein Klartext-Array von Einträgen ersetzt. Mit jedem Texteditor zu öffnen.</string>
+    <string name="backup_format_csv_heading">Generisches CSV</string>
+    <string name="backup_format_csv_body">Jede CSV-Datei mit einer Kopfzeile, die enthält: Title (oder Name), URL, Username, Password, Notes. Exporte von Chrome, Firefox, Safari, 1Password und Bitwarden werden anhand ihrer eigenen Spaltennamen automatisch erkannt.</string>
 </resources>

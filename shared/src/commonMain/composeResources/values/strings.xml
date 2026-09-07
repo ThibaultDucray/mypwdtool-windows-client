@@ -206,4 +206,37 @@
     <string name="sync_disconnecting">Disconnecting…</string>
     <string name="sync_disconnect_confirm_title">Disconnect from sync group?</string>
     <string name="sync_disconnect_confirm_body">This device will leave the group and rotate the shared key so it can no longer decrypt future sync traffic. Your local entries are kept — only sync is affected.</string>
+
+    <string name="backup_encrypted_section">Encrypted backup (.mptbak)</string>
+    <string name="backup_export_encrypted_button">Export encrypted backup</string>
+    <string name="backup_encrypted_note">Protected with AES-256-GCM. You will need this password to restore.</string>
+    <string name="backup_plain_section">Unencrypted export (.json)</string>
+    <string name="backup_plain_warning">This file will contain all your passwords in plain text. Store it in a secure location immediately after export.</string>
+    <string name="backup_plain_confirm_checkbox">I understand this is an unencrypted file</string>
+    <string name="backup_export_plain_button">Export plain JSON</string>
+    <string name="backup_import_section">Import</string>
+    <string name="backup_import_button">Import backup or export file</string>
+    <string name="backup_import_csv_hint">CSV — auto-detects Chrome, Firefox, Safari, 1Password, Bitwarden exports, or use:</string>
+    <string name="backup_import_csv_columns">Title, URL, Username, Password, Notes</string>
+    <string name="backup_import_accepts_hint">Accepts .mptbak (encrypted), .json (plain), and .csv. Existing entries are never overwritten.</string>
+    <string name="backup_about_format">About the backup format</string>
+    <string name="backup_encrypted_dialog_title">Encrypted backup</string>
+    <string name="backup_enter_password_hint">Enter the password used when the backup was created.</string>
+    <string name="field_backup_password">Backup password</string>
+    <string name="common_import">Import</string>
+    <string name="backup_import_complete_title">Import complete</string>
+    <string name="common_error">Error</string>
+    <string name="common_ok">OK</string>
+    <string name="backup_couldnt_read_file">Couldn\'t read file</string>
+    <string name="backup_csv_result_imported">%1$d entries imported.</string>
+    <string name="backup_csv_result_totp"> %1$d with 2FA.</string>
+    <string name="backup_csv_result_skipped"> %1$d rows skipped (empty).</string>
+    <string name="backup_result_imported_skipped">%1$d entries imported, %2$d skipped.</string>
+    <string name="backup_format_title">Backup format</string>
+    <string name="backup_format_encrypted_body">A standard JSON file with one AES-256-GCM encrypted field (payload). The key is derived from your password using PBKDF2-SHA256 (400,000 iterations). Decryptable with any language supporting these primitives — no special software needed.</string>
+    <string name="backup_format_payload_bytes">payload bytes: 0x01 | nonce(12 B) | ciphertext | GCM tag(16 B)\nAAD: "mypwdtool-backup-v1"</string>
+    <string name="backup_format_plain_heading">Plain export (.json)</string>
+    <string name="backup_format_plain_body">Identical outer structure, but payload is replaced by a vault_id field and a cleartext entries array. Open with any text editor.</string>
+    <string name="backup_format_csv_heading">Generic CSV</string>
+    <string name="backup_format_csv_body">Any CSV with a header row containing: Title (or Name), URL, Username, Password, Notes. Chrome, Firefox, Safari, 1Password, and Bitwarden exports are auto-detected by their own column names.</string>
 </resources>

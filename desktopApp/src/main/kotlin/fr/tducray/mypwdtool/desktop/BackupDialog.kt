@@ -43,8 +43,10 @@ import fr.tducray.mypwdtool.backup.BackupManager
 import fr.tducray.mypwdtool.backup.CSVImporter
 import fr.tducray.mypwdtool.security.SecurityEventLogger
 import fr.tducray.mypwdtool.security.SecurityEventType
+import fr.tducray.mypwdtool.shared.resources.*
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.vault.VaultDatabase
+import org.jetbrains.compose.resources.stringResource
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -69,6 +71,11 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
     var importPassword by remember { mutableStateOf("") }
     var showFormatInfo by remember { mutableStateOf(false) }
 
+    val csvImportedTemplate = stringResource(Res.string.backup_csv_result_imported)
+    val csvTotpTemplate = stringResource(Res.string.backup_csv_result_totp)
+    val csvSkippedTemplate = stringResource(Res.string.backup_csv_result_skipped)
+    val importedSkippedTemplate = stringResource(Res.string.backup_result_imported_skipped)
+
     fun isoDate(): String = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
 
     fun runImport(data: ByteArray, extension: String, password: String?) {
@@ -80,15 +87,15 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
                 securityLogger.log(SecurityEventType.CSV_IMPORTED, detail = "${result.imported}")
                 onImported()
                 successMessage = buildString {
-                    append("${result.imported} entries imported.")
-                    if (result.totpImported > 0) append(" ${result.totpImported} with 2FA.")
-                    if (result.skipped > 0) append(" ${result.skipped} rows skipped (empty).")
+                    append(csvImportedTemplate.format(result.imported))
+                    if (result.totpImported > 0) append(csvTotpTemplate.format(result.totpImported))
+                    if (result.skipped > 0) append(csvSkippedTemplate.format(result.skipped))
                 }
             } else {
                 val result = BackupManager.importBackup(db, dek, syncManager, data, password)
                 securityLogger.log(SecurityEventType.BACKUP_IMPORTED, detail = "${result.imported} imported, ${result.skipped} skipped")
                 onImported()
-                successMessage = "${result.imported} entries imported, ${result.skipped} skipped."
+                successMessage = importedSkippedTemplate.format(result.imported, result.skipped)
             }
         } catch (e: Exception) {
             errorMessage = e.message ?: e.javaClass.simpleName
@@ -125,19 +132,19 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Backup & Export") },
+        title = { Text(stringResource(Res.string.settings_backup_export)) },
         text = {
             val scrollState = rememberScrollState()
             Column(Modifier.heightIn(max = 480.dp).width(460.dp).verticalScroll(scrollState).padding(end = 8.dp)) {
-                SectionLabel("Encrypted backup (.mptbak)")
+                SectionLabel(stringResource(Res.string.backup_encrypted_section))
                 SettingsCard {
                     OutlinedTextField(
-                        value = encPassword, onValueChange = { encPassword = it }, label = { Text("Password", fontSize = 13.sp) },
+                        value = encPassword, onValueChange = { encPassword = it }, label = { Text(stringResource(Res.string.field_password), fontSize = 13.sp) },
                         visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
-                        value = encPasswordConfirm, onValueChange = { encPasswordConfirm = it }, label = { Text("Confirm password", fontSize = 13.sp) },
+                        value = encPasswordConfirm, onValueChange = { encPasswordConfirm = it }, label = { Text(stringResource(Res.string.field_confirm_password), fontSize = 13.sp) },
                         visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -157,30 +164,30 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
                     ) {
                         Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Export encrypted backup", fontSize = 13.sp)
+                        Text(stringResource(Res.string.backup_export_encrypted_button), fontSize = 13.sp)
                     }
                 }
                 Text(
-                    "Protected with AES-256-GCM. You will need this password to restore.",
+                    stringResource(Res.string.backup_encrypted_note),
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                 )
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Unencrypted export (.json)")
+                SectionLabel(stringResource(Res.string.backup_plain_section))
                 SettingsCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFFF9800), modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "This file will contain all your passwords in plain text. Store it in a secure location immediately after export.",
+                            stringResource(Res.string.backup_plain_warning),
                             fontSize = 12.sp, modifier = Modifier.weight(1f),
                         )
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = plainConfirmed, onCheckedChange = { plainConfirmed = it })
-                        Text("I understand this is an unencrypted file", fontSize = 13.sp)
+                        Text(stringResource(Res.string.backup_plain_confirm_checkbox), fontSize = 13.sp)
                     }
                     Spacer(Modifier.height(4.dp))
                     Button(
@@ -199,53 +206,53 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
                     ) {
                         Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Export plain JSON", fontSize = 13.sp)
+                        Text(stringResource(Res.string.backup_export_plain_button), fontSize = 13.sp)
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Import")
+                SectionLabel(stringResource(Res.string.backup_import_section))
                 SettingsCard {
                     Button(onClick = { pickImportFile() }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Import backup or export file", fontSize = 13.sp)
+                        Text(stringResource(Res.string.backup_import_button), fontSize = 13.sp)
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "CSV — auto-detects Chrome, Firefox, Safari, 1Password, Bitwarden exports, or use:",
+                        stringResource(Res.string.backup_import_csv_hint),
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Title, URL, Username, Password, Notes",
+                        stringResource(Res.string.backup_import_csv_columns),
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    "Accepts .mptbak (encrypted), .json (plain), and .csv. Existing entries are never overwritten.",
+                    stringResource(Res.string.backup_import_accepts_hint),
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, start = 4.dp),
                 )
 
                 Spacer(Modifier.height(16.dp))
                 SettingsCard {
-                    SettingsRow(icon = Icons.AutoMirrored.Filled.InsertDriveFile, label = "About the backup format", onClick = { showFormatInfo = true })
+                    SettingsRow(icon = Icons.AutoMirrored.Filled.InsertDriveFile, label = stringResource(Res.string.backup_about_format), onClick = { showFormatInfo = true })
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },
     )
 
     if (showImportPassword) {
         AlertDialog(
             onDismissRequest = { showImportPassword = false; pendingImportFile = null },
-            title = { Text("Encrypted backup") },
+            title = { Text(stringResource(Res.string.backup_encrypted_dialog_title)) },
             text = {
                 Column {
-                    Text("Enter the password used when the backup was created.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.backup_enter_password_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = importPassword, onValueChange = { importPassword = it }, label = { Text("Backup password", fontSize = 13.sp) },
+                        value = importPassword, onValueChange = { importPassword = it }, label = { Text(stringResource(Res.string.field_backup_password), fontSize = 13.sp) },
                         visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -259,27 +266,27 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
                         if (file != null) runImport(file.readBytes(), file.extension.lowercase(), importPassword)
                         pendingImportFile = null
                     },
-                ) { Text("Import") }
+                ) { Text(stringResource(Res.string.common_import)) }
             },
-            dismissButton = { TextButton(onClick = { showImportPassword = false; pendingImportFile = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showImportPassword = false; pendingImportFile = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
 
     errorMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = { errorMessage = null },
-            title = { Text("Error") },
+            title = { Text(stringResource(Res.string.common_error)) },
             text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.common_ok)) } },
         )
     }
 
     successMessage?.let { msg ->
         AlertDialog(
             onDismissRequest = { successMessage = null },
-            title = { Text("Import complete") },
+            title = { Text(stringResource(Res.string.backup_import_complete_title)) },
             text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { successMessage = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { successMessage = null }) { Text(stringResource(Res.string.common_ok)) } },
         )
     }
 
@@ -295,13 +302,13 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
 private fun BackupFormatInfoDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Backup format") },
+        title = { Text(stringResource(Res.string.backup_format_title)) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).width(440.dp).verticalScroll(rememberScrollState())) {
-                Text("Encrypted backup (.mptbak)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(Res.string.backup_encrypted_section), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "A standard JSON file with one AES-256-GCM encrypted field (payload). The key is derived from your password using PBKDF2-SHA256 (400,000 iterations). Decryptable with any language supporting these primitives — no special software needed.",
+                    stringResource(Res.string.backup_format_encrypted_body),
                     fontSize = 12.sp,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -309,26 +316,26 @@ private fun BackupFormatInfoDialog(onDismiss: () -> Unit) {
                     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)).padding(8.dp),
                 ) {
                     Text(
-                        "payload bytes: 0x01 | nonce(12 B) | ciphertext | GCM tag(16 B)\nAAD: \"mypwdtool-backup-v1\"",
+                        stringResource(Res.string.backup_format_payload_bytes),
                         fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Plain export (.json)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(Res.string.backup_format_plain_heading), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Identical outer structure, but payload is replaced by a vault_id field and a cleartext entries array. Open with any text editor.",
+                    stringResource(Res.string.backup_format_plain_body),
                     fontSize = 12.sp,
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("Generic CSV", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(Res.string.backup_format_csv_heading), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Any CSV with a header row containing: Title (or Name), URL, Username, Password, Notes. Chrome, Firefox, Safari, 1Password, and Bitwarden exports are auto-detected by their own column names.",
+                    stringResource(Res.string.backup_format_csv_body),
                     fontSize = 12.sp,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },
     )
 }
