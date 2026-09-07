@@ -2,6 +2,16 @@ package fr.tducray.mypwdtool.desktop
 
 import fr.tducray.mypwdtool.vault.VaultDatabase
 
+// Endonyms (each language's own name for itself), matching Swift's SettingsView.languages and
+// androidApp's own APP_LANGUAGE_OPTIONS exactly — not translated per-current-UI-language, since
+// these are proper nouns naming the languages themselves, same in every locale.
+val APP_LANGUAGE_OPTIONS = listOf(
+    "en" to "English",
+    "fr" to "Français",
+    "de" to "Deutsch",
+    "es" to "Español",
+)
+
 /**
  * "Require master password every" — the single combined interval this client uses to
  * auto-lock the vault (no biometrics here, see the biometrics/tray discussion 2026-07-24, so

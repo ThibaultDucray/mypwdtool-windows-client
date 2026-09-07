@@ -88,6 +88,10 @@ fun main() {
     // untested and not something to risk. Must run before `application { }` builds any window or
     // opens the vault, and must actually stop the process (`return`) rather than merely skip UI.
     if (!SingleInstanceGuard.acquireOrNotifyExisting()) return
+    // Applied before the first composition so stringResource() resolves against the right
+    // language from the very first frame — matches Swift's own applyLanguage() call in
+    // mypwdtoolApp.init(), before RootView is ever built.
+    AppLanguage.apply(AppLanguage.get())
     application { mainWindow() }
 }
 
@@ -100,6 +104,9 @@ private fun ApplicationScope.mainWindow() {
     // Matches Swift's window title = active vault name — AppRoot reports it up here since the
     // Window composable (not AppRoot itself) owns the OS-level title.
     var windowTitle by remember { mutableStateOf("MyPwdTool") }
+    // Recomposes the whole tree from scratch on a language change (see AppLanguage.kt's doc
+    // comment for why this is needed) — matches Swift's `.id(refreshKey)`.
+    var appLanguage by remember { mutableStateOf(AppLanguage.get()) }
 
     // A later launch (blocked by SingleInstanceGuard from ever opening its own window) connects
     // to this instance's guard socket instead, which flips `showRequested` from a background
@@ -137,8 +144,13 @@ private fun ApplicationScope.mainWindow() {
         title = windowTitle,
         icon = appLogo,
     ) {
-        MaterialTheme(colorScheme = appColorScheme) {
-            AppRoot(onVaultNameChanged = { windowTitle = it })
+        key(appLanguage) {
+            MaterialTheme(colorScheme = appColorScheme) {
+                AppRoot(
+                    onVaultNameChanged = { windowTitle = it },
+                    onLanguageChanged = { appLanguage = it },
+                )
+            }
         }
     }
 }
@@ -178,7 +190,7 @@ private val appColorScheme = lightColorScheme(
 )
 
 @Composable
-private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}) {
+private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}, onLanguageChanged: (String) -> Unit = {}) {
     // Registers the pre-existing single-vault-era "vault.sqlite" as this machine's first vault —
     // see VaultRegistry.kt. Safe to call on every launch.
     LaunchedEffect(Unit) { VaultRegistry.migrateDefaultVaultIfNeeded() }
@@ -305,6 +317,7 @@ private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}) {
                     activeVault = activeVault,
                     onSwitchVault = ::switchToVault,
                     onDeleteActiveVault = ::deleteActiveVaultAndSwitchAway,
+                    onLanguageChanged = onLanguageChanged,
                     onLock = { dek = null; unlockTime = null },
                     onSessionChanged = { chromeHostSession = it },
                 )
@@ -755,6 +768,7 @@ private fun VaultScreen(
     activeVault: VaultRecord,
     onSwitchVault: (VaultRecord) -> Unit,
     onDeleteActiveVault: () -> Unit,
+    onLanguageChanged: (String) -> Unit,
     onLock: () -> Unit,
     onSessionChanged: (fr.tducray.mypwdtool.nativehost.UnlockedSession?) -> Unit = {},
 ) {
@@ -1099,6 +1113,7 @@ private fun VaultScreen(
             onShowPasswordHealth = { showSettingsDialog = false; showPasswordHealthDialog = true },
             onShowBackup = { showSettingsDialog = false; showBackupDialog = true },
             onLockVault = { securityLogger.log(SecurityEventType.VAULT_LOCKED); showSettingsDialog = false; onLock() },
+            onLanguageChanged = onLanguageChanged,
             onDismiss = { showSettingsDialog = false },
         )
     }

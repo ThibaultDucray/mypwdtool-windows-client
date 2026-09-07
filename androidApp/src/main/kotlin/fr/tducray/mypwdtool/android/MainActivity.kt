@@ -64,16 +64,25 @@ class MainActivity : FragmentActivity() {
         // Registers the pre-existing single-vault-era "vault.db" as this device's first vault —
         // see VaultRegistry.kt. Safe to call on every launch.
         VaultRegistry.migrateDefaultVaultIfNeeded(this)
+        // Applied before the first composition so stringResource() resolves against the right
+        // language from the very first frame — matches Swift's own applyLanguage() call in
+        // mypwdtoolApp.init(), before RootView is ever built.
+        AppLanguage.apply(AppLanguage.get(this))
         setContent {
-            // Grouped light-gray background + white section cards, matching the Swift app's
-            // grouped-form look, instead of Material's default flat white-on-white.
-            MaterialTheme(colorScheme = lightColorScheme(
-                background = AppBackground,
-                surface = androidx.compose.ui.graphics.Color.White,
-                surfaceVariant = AppSectionBackground,
-                outlineVariant = androidx.compose.ui.graphics.Color(0xFFDDDDE3),
-            )) {
-                AppRoot(activity = this@MainActivity)
+            // Recomposes the whole tree from scratch on a language change (see AppLanguage.kt's
+            // doc comment for why this is needed) — matches Swift's `.id(refreshKey)`.
+            var appLanguage by remember { mutableStateOf(AppLanguage.get(this@MainActivity)) }
+            key(appLanguage) {
+                // Grouped light-gray background + white section cards, matching the Swift app's
+                // grouped-form look, instead of Material's default flat white-on-white.
+                MaterialTheme(colorScheme = lightColorScheme(
+                    background = AppBackground,
+                    surface = androidx.compose.ui.graphics.Color.White,
+                    surfaceVariant = AppSectionBackground,
+                    outlineVariant = androidx.compose.ui.graphics.Color(0xFFDDDDE3),
+                )) {
+                    AppRoot(activity = this@MainActivity, onLanguageChanged = { appLanguage = it })
+                }
             }
         }
     }
@@ -83,7 +92,7 @@ private val AppBackground = androidx.compose.ui.graphics.Color(0xFFF2F2F7)
 private val AppSectionBackground = androidx.compose.ui.graphics.Color(0xFFEDEDF2)
 
 @Composable
-private fun AppRoot(activity: FragmentActivity) {
+private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     // `activeVault` drives which file `db` opens — reassigning it (via switchToVault below)
     // closes the old DB and opens the new one, and always relocks (a different vault always
@@ -153,6 +162,7 @@ private fun AppRoot(activity: FragmentActivity) {
             db = db, dek = currentDek, activeVault = activeVault,
             onSwitchVault = ::switchToVault,
             onDeleteActiveVault = ::deleteActiveVaultAndSwitchAway,
+            onLanguageChanged = onLanguageChanged,
             onLock = {
                 fr.tducray.mypwdtool.security.SecurityEventLogger(db, currentDek).log(fr.tducray.mypwdtool.security.SecurityEventType.VAULT_LOCKED)
                 dek = null
@@ -503,6 +513,7 @@ private fun VaultScreen(
     activeVault: VaultRecord,
     onSwitchVault: (VaultRecord) -> Unit,
     onDeleteActiveVault: () -> Unit,
+    onLanguageChanged: (String) -> Unit,
     onLock: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -640,6 +651,7 @@ private fun VaultScreen(
             onShowPasswordHealth = { route = VaultRoute.PasswordHealth },
             onShowBackup = { route = VaultRoute.Backup },
             onChangePassword = { showChangePassword = true },
+            onLanguageChanged = onLanguageChanged,
         )
         is VaultRoute.ActivityLog -> ActivityLogScreen(db = db, dek = dek, onBack = { route = VaultRoute.Settings })
         is VaultRoute.Sync -> SyncScreen(
@@ -1621,6 +1633,16 @@ private fun copyWithAutoClear(clipboard: androidx.compose.ui.platform.ClipboardM
  * [AppRoot] via a lifecycle observer, since Android has no long-running foreground process to
  * poll like the desktop client's Main.kt loop.
  */
+// Endonyms (each language's own name for itself), matching Swift's SettingsView.languages exactly
+// — not translated per-current-UI-language, since these are proper nouns naming the languages
+// themselves, same in every locale.
+private val APP_LANGUAGE_OPTIONS = listOf(
+    "en" to "English",
+    "fr" to "Français",
+    "de" to "Deutsch",
+    "es" to "Español",
+)
+
 private val PASSWORD_EXPIRY_DAY_OPTIONS = listOf(1, 3, 7, 14, 30, 60, 90)
 private val BIOMETRIC_EXPIRY_HOUR_OPTIONS = listOf(1, 2, 4, 8, 12, 24, 48)
 private const val PASSWORD_EXPIRY_DAYS_DEFAULT = 7
@@ -1671,10 +1693,13 @@ private fun SettingsScreen(
     onShowPasswordHealth: () -> Unit,
     onShowBackup: () -> Unit,
     onChangePassword: () -> Unit,
+    onLanguageChanged: (String) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var passwordExpiryDays by remember { mutableStateOf(getPasswordExpiryDays(db)) }
     var biometricExpiryHours by remember { mutableStateOf(getBiometricExpiryHours(db)) }
+    var appLanguage by remember { mutableStateOf(AppLanguage.get(context)) }
+    var showLanguageMenu by remember { mutableStateOf(false) }
     var showPasswordExpiryMenu by remember { mutableStateOf(false) }
     var showBiometricExpiryMenu by remember { mutableStateOf(false) }
     val biometricsAvailable = BiometricVaultKeyStore.isAvailable(context)
@@ -1740,9 +1765,31 @@ private fun SettingsScreen(
             Spacer(Modifier.height(20.dp))
             FormSectionLabel(stringResource(Res.string.settings_language_section))
             FormSection {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.settings_language_label), modifier = Modifier.weight(1f))
-                    Text(stringResource(Res.string.settings_system_language), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                    Box {
+                        TextButton(onClick = { showLanguageMenu = true }) {
+                            Text(APP_LANGUAGE_OPTIONS.firstOrNull { it.first == appLanguage }?.second ?: stringResource(Res.string.settings_system_language))
+                        }
+                        DropdownMenu(expanded = showLanguageMenu, onDismissRequest = { showLanguageMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.settings_system_language)) },
+                                leadingIcon = if (appLanguage.isEmpty()) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
+                                onClick = {
+                                    appLanguage = ""; AppLanguage.set(context, ""); showLanguageMenu = false; onLanguageChanged("")
+                                },
+                            )
+                            APP_LANGUAGE_OPTIONS.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    leadingIcon = if (code == appLanguage) { { Icon(Icons.Filled.Check, contentDescription = null) } } else null,
+                                    onClick = {
+                                        appLanguage = code; AppLanguage.set(context, code); showLanguageMenu = false; onLanguageChanged(code)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

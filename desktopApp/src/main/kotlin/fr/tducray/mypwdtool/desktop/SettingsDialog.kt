@@ -76,10 +76,13 @@ fun SettingsDialog(
     onShowPasswordHealth: () -> Unit,
     onShowBackup: () -> Unit,
     onLockVault: () -> Unit,
+    onLanguageChanged: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var interval by remember { mutableStateOf(getRequirePasswordInterval(db)) }
     var showIntervalMenu by remember { mutableStateOf(false) }
+    var appLanguage by remember { mutableStateOf(AppLanguage.get()) }
+    var showLanguageMenu by remember { mutableStateOf(false) }
     var showChangePassword by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -128,7 +131,32 @@ fun SettingsDialog(
                 SettingsCard {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.settings_language_label), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text(stringResource(Res.string.settings_system_language), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                        Box {
+                            TextButton(onClick = { showLanguageMenu = true }) {
+                                Text(
+                                    APP_LANGUAGE_OPTIONS.firstOrNull { it.first == appLanguage }?.second ?: stringResource(Res.string.settings_system_language),
+                                    fontSize = 13.sp,
+                                )
+                            }
+                            DropdownMenu(expanded = showLanguageMenu, onDismissRequest = { showLanguageMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.settings_system_language), fontSize = 13.sp) },
+                                    leadingIcon = if (appLanguage.isEmpty()) { { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) } } else null,
+                                    onClick = {
+                                        appLanguage = ""; AppLanguage.set(""); showLanguageMenu = false; onLanguageChanged("")
+                                    },
+                                )
+                                APP_LANGUAGE_OPTIONS.forEach { (code, label) ->
+                                    DropdownMenuItem(
+                                        text = { Text(label, fontSize = 13.sp) },
+                                        leadingIcon = if (code == appLanguage) { { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) } } else null,
+                                        onClick = {
+                                            appLanguage = code; AppLanguage.set(code); showLanguageMenu = false; onLanguageChanged(code)
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
