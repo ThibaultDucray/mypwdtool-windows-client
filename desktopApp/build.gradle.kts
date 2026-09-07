@@ -52,9 +52,9 @@ tasks.named("processResources") {
 
 // Single source of truth for the installer version field — was a separate hardcoded "1.1.0"
 // literal inside nativeDistributions, easy to forget to bump alongside APP_VERSION in
-// VersionCheck.kt (see that file's own doc comment on keeping all three platforms' version
-// numbers in sync). Also referenced by renameWindowsInstaller below.
-val appVersion = "1.1.0"
+// VersionCheck.kt (see that file's own doc comment on keeping all platforms' version numbers in
+// sync). Also referenced by renameWindowsInstaller below.
+val appVersion = "1.2.0"
 // Major.minor only (not the full 3-component appVersion) — matches what's shown to users
 // elsewhere (e.g. Settings' About "beta $APP_VERSION") and the macOS Intel DMG script's own
 // "-intel-mac" naming convention (windows-client/scripts/package-macos-intel-dmg.sh).

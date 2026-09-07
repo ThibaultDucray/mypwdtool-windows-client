@@ -534,7 +534,7 @@ private fun VaultScreen(
     fun refreshSyncConfigured() { isSyncConfigured = syncStore.isConfigured }
     val syncManager = remember {
         SyncManager(
-            db, syncStore, dek, platform = "Android", clientVersion = "1.1",
+            db, syncStore, dek, platform = "Android", clientVersion = APP_VERSION,
             securityLogger = securityLogger,
             onVaultChanged = { refresh(); refreshSyncConfigured() },
             onSelfRevoked = {
@@ -1764,7 +1764,7 @@ private fun SettingsScreen(
             FormSectionLabel("About")
             FormSection {
                 Column(Modifier.padding(12.dp)) {
-                    AboutRow("Version", "1.1")
+                    AboutRow("Version", APP_VERSION)
                     AboutRow("Encryption", "AES-256-GCM (DEK + KEK)")
                     AboutRow("Key derivation", "PBKDF2-SHA256 · 400k iter.")
                     AboutRow("Storage", "SQLite (local)")

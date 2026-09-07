@@ -1,0 +1,13 @@
+package fr.tducray.mypwdtool.android
+
+/** Single source of truth for the running app's own version — shown in Settings' About section
+ * (`AboutRow("Version", ...)`) and passed as `clientVersion` to `SyncManager`. Mirrors
+ * desktopApp's own `APP_VERSION` in VersionCheck.kt exactly, including the reason it's a
+ * hand-kept constant rather than something read from the Gradle-generated `BuildConfig`: keeping
+ * it as a plain, greppable string makes "is this in sync with the other platforms" a one-line
+ * check across all of them, not a build-variant-dependent lookup. Keep this in sync with
+ * `versionName` in this module's own `build.gradle.kts` (also "1.2"), with desktopApp's
+ * `APP_VERSION`/`appVersion` (also "1.2"/"1.2.0"), and with the Swift app's `MARKETING_VERSION`
+ * (also "1.2") — see VersionCheck.kt's own doc comment for why all platforms carry the same
+ * version number. Bumped to 1.2 on 2026-09-07 (multi-vault + biometric unlock). */
+internal const val APP_VERSION = "1.2"
