@@ -798,6 +798,7 @@ private fun VaultScreen(
     var showActivityLogDialog by remember { mutableStateOf(false) }
     var showPasswordHealthDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
+    var showDataProtectionDialog by remember { mutableStateOf(false) }
     val faviconService = remember { FaviconService(db) }
     val securityLogger = remember(dek) { SecurityEventLogger(db, dek) }
 
@@ -1118,6 +1119,14 @@ private fun VaultScreen(
         )
     }
 
+    if (showDataProtectionDialog) {
+        DataProtectionDialog(
+            isSyncConfigured = isSyncConfigured,
+            deviceCount = if (isSyncConfigured) syncStore.peers.size + 1 else 1,
+            onDismiss = { showDataProtectionDialog = false },
+        )
+    }
+
     if (showSettingsDialog) {
         SettingsDialog(
             db = db,
@@ -1127,6 +1136,7 @@ private fun VaultScreen(
             onShowSync = { showSettingsDialog = false; showJoinGroupDialog = true },
             onShowPasswordHealth = { showSettingsDialog = false; showPasswordHealthDialog = true },
             onShowBackup = { showSettingsDialog = false; showBackupDialog = true },
+            onShowDataProtection = { showSettingsDialog = false; showDataProtectionDialog = true },
             onLockVault = { securityLogger.log(SecurityEventType.VAULT_LOCKED); showSettingsDialog = false; onLock() },
             onLanguageChanged = onLanguageChanged,
             onDismiss = { showSettingsDialog = false },
@@ -2337,4 +2347,131 @@ private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compo
     SecurityEventType.BACKUP_IMPORTED -> Icons.Filled.Download to Color(0xFF009688)
     SecurityEventType.CSV_IMPORTED -> Icons.Filled.Download to Color(0xFF009688)
     null -> Icons.Filled.History to Color(0xFF9E9E9E)
+}
+
+/** Port of Swift's `DataProtectionView` — a static info page explaining the encryption model,
+ * with a live sync-status banner at the top. */
+@Composable
+private fun DataProtectionDialog(isSyncConfigured: Boolean, deviceCount: Int, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.settings_data_protection)) },
+        text = {
+            val scrollState = rememberScrollState()
+            Box(Modifier.heightIn(max = 520.dp).width(480.dp)) {
+                Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
+                    SettingsCard {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2E8CFA), Color(0xFF5457E6)))),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(stringResource(Res.string.data_protection_vault_encrypted), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(
+                                    if (!isSyncConfigured) stringResource(Res.string.data_protection_sync_local_only)
+                                    else if (deviceCount == 1) stringResource(Res.string.data_protection_sync_one_device)
+                                    else stringResource(Res.string.data_protection_sync_multi_devices, deviceCount),
+                                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    SectionLabel(stringResource(Res.string.data_protection_crypto_section))
+                    SettingsCard {
+                        DataProtectionRow(stringResource(Res.string.data_protection_row_encryption), "AES-256-GCM")
+                        DataProtectionRow(stringResource(Res.string.data_protection_row_key_derivation), "PBKDF2-SHA256")
+                        DataProtectionRow(stringResource(Res.string.data_protection_row_iterations), "400 000")
+                        DataProtectionRow(stringResource(Res.string.data_protection_row_architecture), "DEK + KEK")
+                        DataProtectionRow(stringResource(Res.string.data_protection_row_aad), "vault · entry · field")
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    DataProtectionBlock(
+                        Icons.Filled.Computer, stringResource(Res.string.data_protection_on_devices_title),
+                        listOf(
+                            stringResource(Res.string.data_protection_on_devices_1), stringResource(Res.string.data_protection_on_devices_2),
+                            stringResource(Res.string.data_protection_on_devices_3), stringResource(Res.string.data_protection_on_devices_4),
+                            stringResource(Res.string.data_protection_on_devices_5),
+                        ),
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+                    DataProtectionBlock(
+                        Icons.Filled.Sync, stringResource(Res.string.data_protection_during_sync_title),
+                        listOf(
+                            stringResource(Res.string.data_protection_during_sync_1), stringResource(Res.string.data_protection_during_sync_2),
+                            stringResource(Res.string.data_protection_during_sync_3), stringResource(Res.string.data_protection_during_sync_4),
+                        ),
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+                    DataProtectionBlock(
+                        Icons.Filled.Dns, stringResource(Res.string.data_protection_on_server_title),
+                        listOf(
+                            stringResource(Res.string.data_protection_on_server_1), stringResource(Res.string.data_protection_on_server_2),
+                            stringResource(Res.string.data_protection_on_server_3), stringResource(Res.string.data_protection_on_server_4),
+                            stringResource(Res.string.data_protection_on_server_5),
+                        ),
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+                    DataProtectionBlock(
+                        Icons.Filled.GppMaybe, stringResource(Res.string.data_protection_device_lost_title),
+                        listOf(
+                            stringResource(Res.string.data_protection_device_lost_1), stringResource(Res.string.data_protection_device_lost_2),
+                            stringResource(Res.string.data_protection_device_lost_3), stringResource(Res.string.data_protection_device_lost_4),
+                        ),
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+                    DataProtectionBlock(
+                        Icons.Filled.GppBad, stringResource(Res.string.data_protection_not_do_title),
+                        listOf(
+                            stringResource(Res.string.data_protection_not_do_1), stringResource(Res.string.data_protection_not_do_2),
+                            stringResource(Res.string.data_protection_not_do_3),
+                        ),
+                        iconColor = Color(0xFFFF9800),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },
+    )
+}
+
+@Composable
+private fun DataProtectionRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(value, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DataProtectionBlock(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    items: List<String>,
+    iconColor: Color = Color(0xFF5457E6),
+) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = iconColor)
+        }
+        Spacer(Modifier.height(8.dp))
+        items.forEach { item ->
+            Row(Modifier.padding(bottom = 6.dp)) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = iconColor, modifier = Modifier.size(12.dp).padding(top = 2.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(item, fontSize = 12.sp)
+            }
+        }
+    }
 }

@@ -75,6 +75,7 @@ fun SettingsDialog(
     onShowSync: () -> Unit,
     onShowPasswordHealth: () -> Unit,
     onShowBackup: () -> Unit,
+    onShowDataProtection: () -> Unit,
     onLockVault: () -> Unit,
     onLanguageChanged: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -166,10 +167,7 @@ fun SettingsDialog(
                     SettingsDivider()
                     SettingsRow(icon = Icons.Filled.HealthAndSafety, label = stringResource(Res.string.settings_password_health), onClick = onShowPasswordHealth)
                     SettingsDivider()
-                    // Placeholder — port of Swift's "Comment vos données sont protégées" info
-                    // page not written yet; shown disabled rather than omitted so the section's
-                    // shape matches Swift exactly and it's easy to find once the copy exists.
-                    SettingsRow(icon = Icons.Filled.Security, label = stringResource(Res.string.settings_data_protection), onClick = {}, enabled = false)
+                    SettingsRow(icon = Icons.Filled.Security, label = stringResource(Res.string.settings_data_protection), onClick = onShowDataProtection)
                     SettingsDivider()
                     SettingsRow(icon = Icons.Filled.CloudQueue, label = stringResource(Res.string.settings_sync), onClick = onShowSync)
                 }
