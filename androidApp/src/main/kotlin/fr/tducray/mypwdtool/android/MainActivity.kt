@@ -606,6 +606,7 @@ private fun VaultScreen(
             onOpenVaults = { showVaultManager = true },
             onOpenSync = { route = VaultRoute.Sync },
             isSyncConfigured = isSyncConfigured,
+            vaultName = activeVault.name,
         )
         is VaultRoute.Detail -> {
             val entry = entries.firstOrNull { it.id == current.id }
@@ -661,6 +662,7 @@ private fun VaultScreen(
         VaultManagerDialog(
             context = context,
             activeVault = activeVault,
+            isActiveVaultSyncConfigured = isSyncConfigured,
             onSwitchVault = { vault -> showVaultManager = false; onSwitchVault(vault) },
             // Leaving the sync group (if configured) needs the live syncManager/syncStore for
             // THIS vault, which is only available while it's still open — done here, before
@@ -686,6 +688,7 @@ private fun VaultScreen(
 private fun VaultManagerDialog(
     context: Context,
     activeVault: VaultRecord,
+    isActiveVaultSyncConfigured: Boolean,
     onSwitchVault: (VaultRecord) -> Unit,
     onDeleteActiveVault: () -> Unit,
     onDismiss: () -> Unit,
@@ -839,8 +842,11 @@ private fun VaultManagerDialog(
             text = {
                 Text(
                     if (isActive) {
-                        "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
-                            "If this vault is part of a sync group, it will be properly removed from it first."
+                        // We actually know whether this vault is configured for sync (it's the
+                        // open one) — no need to hedge with "if" the way the force-delete path
+                        // below has to for a vault we can't check.
+                        "The vault file and all its contents will be permanently deleted. This cannot be undone." +
+                            (if (isActiveVaultSyncConfigured) " This vault is part of a sync group, it will be properly removed from it first." else "")
                     } else {
                         "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
                             "If this vault is part of a sync group, its other devices won't be notified. " +
@@ -912,11 +918,14 @@ private fun EntryListScreen(
     sortOption: SortOption, onSortChange: (SortOption) -> Unit,
     onEntryClick: (UUID) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit,
     onOpenVaults: () -> Unit, onOpenSync: () -> Unit, isSyncConfigured: Boolean,
+    vaultName: String,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("My Passwords", fontWeight = FontWeight.Bold) },
+                // Matches Swift's window title = active vault name — the closest Android
+                // equivalent, since there's no OS-level window chrome to put it in here.
+                title = { Text(vaultName, fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onOpenVaults) {
                         Icon(Icons.Filled.UnfoldMore, contentDescription = "Switch vault")

@@ -97,6 +97,9 @@ private fun ApplicationScope.mainWindow() {
     // outright (per explicit direction, 2026-07-24) — the window's close button hides it, and
     // "Quit" in the tray menu is the only way to actually exit.
     var isWindowVisible by remember { mutableStateOf(true) }
+    // Matches Swift's window title = active vault name — AppRoot reports it up here since the
+    // Window composable (not AppRoot itself) owns the OS-level title.
+    var windowTitle by remember { mutableStateOf("MyPwdTool") }
 
     // A later launch (blocked by SingleInstanceGuard from ever opening its own window) connects
     // to this instance's guard socket instead, which flips `showRequested` from a background
@@ -131,11 +134,11 @@ private fun ApplicationScope.mainWindow() {
     Window(
         onCloseRequest = { isWindowVisible = false },
         visible = isWindowVisible,
-        title = "MyPwdTool",
+        title = windowTitle,
         icon = appLogo,
     ) {
         MaterialTheme(colorScheme = appColorScheme) {
-            AppRoot()
+            AppRoot(onVaultNameChanged = { windowTitle = it })
         }
     }
 }
@@ -175,13 +178,14 @@ private val appColorScheme = lightColorScheme(
 )
 
 @Composable
-private fun AppRoot() {
+private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}) {
     // Registers the pre-existing single-vault-era "vault.sqlite" as this machine's first vault —
     // see VaultRegistry.kt. Safe to call on every launch.
     LaunchedEffect(Unit) { VaultRegistry.migrateDefaultVaultIfNeeded() }
     var activeVault by remember {
         mutableStateOf(VaultRegistry.activeVault() ?: run { VaultRegistry.migrateDefaultVaultIfNeeded(); VaultRegistry.activeVault()!! })
     }
+    LaunchedEffect(activeVault.name) { onVaultNameChanged(activeVault.name) }
     // Reassigning `activeVault` (via switchToVault) closes the old DB and opens the new one, and
     // always relocks — a different vault always means a different DEK, so there's nothing
     // meaningful to carry over.
@@ -528,6 +532,7 @@ private fun QuickSwitchVaultDialog(
 @Composable
 private fun VaultManagerDialog(
     activeVault: VaultRecord,
+    isActiveVaultSyncConfigured: Boolean,
     onSwitchVault: (VaultRecord) -> Unit,
     onDeleteActiveVault: () -> Unit,
     onDismiss: () -> Unit,
@@ -674,8 +679,11 @@ private fun VaultManagerDialog(
             text = {
                 Text(
                     if (isActive) {
-                        "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
-                            "If this vault is part of a sync group, it will be properly removed from it first."
+                        // We actually know whether this vault is configured for sync (it's the
+                        // open one) — no need to hedge with "if" the way the force-delete path
+                        // below has to for a vault we can't check.
+                        "The vault file and all its contents will be permanently deleted. This cannot be undone." +
+                            (if (isActiveVaultSyncConfigured) " This vault is part of a sync group, it will be properly removed from it first." else "")
                     } else {
                         "The vault file and all its contents will be permanently deleted. This cannot be undone. " +
                             "If this vault is part of a sync group, its other devices won't be notified. " +
@@ -1098,6 +1106,7 @@ private fun VaultScreen(
     if (showVaultManager) {
         VaultManagerDialog(
             activeVault = activeVault,
+            isActiveVaultSyncConfigured = isSyncConfigured,
             onSwitchVault = { vault -> showVaultManager = false; onSwitchVault(vault) },
             // Leaving the sync group (if configured) needs the live syncManager/syncStore for
             // THIS vault, which is only available while it's still open — done here, before
