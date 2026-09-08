@@ -74,13 +74,19 @@ class SyncManager(
         // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
         // this is a fixed, developer-hosted relay, not a user setting.
         const val SERVER_URL = "https://relay.tducray.fr/relay/v3"
-        private const val NORMAL_POLL_INTERVAL_MS = 60_000L
+        private const val DESKTOP_POLL_INTERVAL_MS = 60_000L
+        // Matches Swift's own split (SyncManager.swift: 120s on iOS vs. 60s on macOS) — mobile
+        // polls less aggressively than a plugged-in-more-often desktop, aligned 2026-09-08.
+        private const val ANDROID_POLL_INTERVAL_MS = 120_000L
         private const val FAST_POLL_INTERVAL_MS = 10_000L
         private const val FAST_POLL_DURATION_MS = 3 * 60_000L
         private const val HEARTBEAT_INTERVAL_MS = 30 * 60_000L
         private const val SEND_DELAY_MS = 60L
         private const val POLL_BATCH_LIMIT = 100
     }
+
+    private val normalPollIntervalMs: Long =
+        if (platform.equals("Android", ignoreCase = true)) ANDROID_POLL_INTERVAL_MS else DESKTOP_POLL_INTERVAL_MS
 
     private val json = Json { ignoreUnknownKeys = true }
     private var client: RelayAPIClient = RelayAPIClient(SERVER_URL, platform, clientVersion)
@@ -532,7 +538,7 @@ class SyncManager(
     // MARK: - Poll loop
 
     private suspend fun pollLoop() {
-        println("[Sync] poll loop started (interval ${NORMAL_POLL_INTERVAL_MS}ms normal / ${FAST_POLL_INTERVAL_MS}ms fast)")
+        println("[Sync] poll loop started (interval ${normalPollIntervalMs}ms normal / ${FAST_POLL_INTERVAL_MS}ms fast)")
         while (currentCoroutineContext().isActive) {
             try {
                 pollOnce()
@@ -560,7 +566,7 @@ class SyncManager(
             // right after a fresh join) would sit stuck forever, since nothing else periodically
             // retries it.
             if (!outbox.isEmpty) sendOutboxItems()
-            delay(if (fastPoll) FAST_POLL_INTERVAL_MS else NORMAL_POLL_INTERVAL_MS)
+            delay(if (fastPoll) FAST_POLL_INTERVAL_MS else normalPollIntervalMs)
         }
     }
 
