@@ -101,11 +101,11 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
     val db = remember(activeVault.id) { VaultDatabase.open(context, context.getDatabasePath(activeVault.filename).absolutePath) }
     DisposableEffect(db) { onDispose { db.close() } }
     var dek by remember(activeVault.id) { mutableStateOf<ByteArray?>(null) }
-    var hasAcceptedTerms by remember { mutableStateOf(getHasAcceptedTerms(db)) }
+    var hasAcceptedTerms by remember { mutableStateOf(getAcceptedTermsVersion(db) == APP_VERSION) }
 
     if (!hasAcceptedTerms) {
         TermsAcceptanceScreen(
-            onAccept = { setHasAcceptedTerms(db, true); hasAcceptedTerms = true },
+            onAccept = { setAcceptedTermsVersion(db, APP_VERSION); hasAcceptedTerms = true },
             onQuit = { activity.finish() },
         )
         return
@@ -1714,13 +1714,17 @@ private fun setBiometricExpiryHours(db: VaultDatabase, hours: Int) {
     db.setSetting(BIOMETRIC_EXPIRY_HOURS_KEY, hours.toString())
 }
 
-private const val HAS_ACCEPTED_TERMS_KEY = "has_accepted_terms"
+// Versioned (not a plain accepted/not-accepted flag) so an app update re-prompts automatically
+// — matches Swift's and desktopApp's own acceptedTermsVersion gate (added 2026-09-08): terms
+// may have changed between versions, so acceptance under an older version shouldn't silently
+// carry forward.
+private const val ACCEPTED_TERMS_VERSION_KEY = "accepted_terms_version"
 
-private fun getHasAcceptedTerms(db: VaultDatabase): Boolean =
-    db.getSetting(HAS_ACCEPTED_TERMS_KEY)?.toBoolean() ?: false
+private fun getAcceptedTermsVersion(db: VaultDatabase): String? =
+    db.getSetting(ACCEPTED_TERMS_VERSION_KEY)
 
-private fun setHasAcceptedTerms(db: VaultDatabase, accepted: Boolean) {
-    db.setSetting(HAS_ACCEPTED_TERMS_KEY, accepted.toString())
+private fun setAcceptedTermsVersion(db: VaultDatabase, version: String) {
+    db.setSetting(ACCEPTED_TERMS_VERSION_KEY, version)
 }
 
 private fun getLastPasswordAuthAt(db: VaultDatabase): java.time.Instant? =

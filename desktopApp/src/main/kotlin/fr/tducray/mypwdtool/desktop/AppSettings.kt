@@ -60,11 +60,14 @@ fun setRequirePasswordInterval(db: VaultDatabase, interval: RequirePasswordInter
     db.setSetting(REQUIRE_PASSWORD_INTERVAL_KEY, interval.minutes.toString())
 }
 
-private const val HAS_ACCEPTED_TERMS_KEY = "has_accepted_terms"
+// Versioned (not a plain accepted/not-accepted flag) so an app update re-prompts automatically
+// — matches Swift's own acceptedTermsVersion gate (added 2026-09-08): terms may have changed
+// between versions, so acceptance under an older version shouldn't silently carry forward.
+private const val ACCEPTED_TERMS_VERSION_KEY = "accepted_terms_version"
 
-fun getHasAcceptedTerms(db: VaultDatabase): Boolean =
-    db.getSetting(HAS_ACCEPTED_TERMS_KEY)?.toBoolean() ?: false
+fun getAcceptedTermsVersion(db: VaultDatabase): String? =
+    db.getSetting(ACCEPTED_TERMS_VERSION_KEY)
 
-fun setHasAcceptedTerms(db: VaultDatabase, accepted: Boolean) {
-    db.setSetting(HAS_ACCEPTED_TERMS_KEY, accepted.toString())
+fun setAcceptedTermsVersion(db: VaultDatabase, version: String) {
+    db.setSetting(ACCEPTED_TERMS_VERSION_KEY, version)
 }

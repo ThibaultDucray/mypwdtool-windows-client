@@ -207,7 +207,7 @@ private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}, onLanguageChanged
     DisposableEffect(db) { onDispose { db.close() } }
     var dek by remember(activeVault.id) { mutableStateOf<ByteArray?>(null) }
     var unlockTime by remember(activeVault.id) { mutableStateOf<Instant?>(null) }
-    var hasAcceptedTerms by remember { mutableStateOf(getHasAcceptedTerms(db)) }
+    var hasAcceptedTerms by remember { mutableStateOf(getAcceptedTermsVersion(db) == APP_VERSION) }
 
     fun switchToVault(vault: VaultRecord) {
         VaultRegistry.activateVault(vault)
@@ -231,7 +231,7 @@ private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}, onLanguageChanged
     if (!hasAcceptedTerms) {
         TermsAcceptanceScreen(
             onAccept = {
-                setHasAcceptedTerms(db, true)
+                setAcceptedTermsVersion(db, APP_VERSION)
                 hasAcceptedTerms = true
             },
             onQuit = { kotlin.system.exitProcess(0) },
