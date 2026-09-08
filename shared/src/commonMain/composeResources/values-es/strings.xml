@@ -398,4 +398,5 @@
     <string name="time_hours_ago">hace %1$d horas</string>
     <string name="time_day_singular_ago">hace 1 día</string>
     <string name="time_days_ago">hace %1$d días</string>
+    <string name="settings_enable_autofill">Activar el autocompletado</string>
 </resources>

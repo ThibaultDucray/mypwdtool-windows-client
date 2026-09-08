@@ -21,5 +21,25 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- System-wide Autofill provider — lets Chrome and other apps fill MyPwdTool credentials
+             directly, the Android equivalent of the iOS/macOS AutoFill credential-provider
+             extension. Runs in this app's default process (no android:process override) so it
+             can share a live unlocked vault with MainActivity via UnlockedVaultHolder. -->
+        <service
+            android:name=".autofill.MyPwdToolAutofillService"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service_configuration" />
+        </service>
+        <activity
+            android:name=".autofill.AutofillUnlockActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MyPwdTool.Dialog" />
     </application>
 </manifest>

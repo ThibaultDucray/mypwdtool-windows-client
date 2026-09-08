@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.tducray.mypwdtool.android.autofill.UnlockedVaultHolder
 import fr.tducray.mypwdtool.crypto.CryptoManager
 import fr.tducray.mypwdtool.shared.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -114,6 +115,7 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
     fun switchToVault(vault: VaultRecord) {
         VaultRegistry.activateVault(context, vault)
         activeVault = vault
+        UnlockedVaultHolder.clear()
     }
 
     // Deleting the *active* vault (as opposed to some other, non-active one — see
@@ -126,6 +128,7 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
     // syncManager before invoking this, since a closed db can no longer read its own sync config.
     fun deleteActiveVaultAndSwitchAway() {
         db.close()
+        UnlockedVaultHolder.clear()
         VaultRegistry.deleteVault(context, activeVault)
         activeVault = requireNotNull(VaultRegistry.activeVault(context))
     }
@@ -146,7 +149,10 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
                     val bg = backgroundedAtMillis
                     if (bg != null && dek != null) {
                         val elapsedHours = (System.currentTimeMillis() - bg) / 3_600_000.0
-                        if (elapsedHours >= getBiometricExpiryHours(db)) dek = null
+                        if (elapsedHours >= getBiometricExpiryHours(db)) {
+                            dek = null
+                            UnlockedVaultHolder.clear()
+                        }
                     }
                 }
                 else -> {}
@@ -163,6 +169,7 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
             onSwitchVault = ::switchToVault,
             onUnlocked = { newDek ->
                 dek = newDek
+                db.vaultId?.let { UnlockedVaultHolder.publish(it.toString(), db, newDek) }
                 fr.tducray.mypwdtool.security.SecurityEventLogger(db, newDek).log(fr.tducray.mypwdtool.security.SecurityEventType.VAULT_UNLOCKED)
             },
         )
@@ -175,6 +182,7 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
             onLock = {
                 fr.tducray.mypwdtool.security.SecurityEventLogger(db, currentDek).log(fr.tducray.mypwdtool.security.SecurityEventType.VAULT_LOCKED)
                 dek = null
+                UnlockedVaultHolder.clear()
             },
         )
     }
@@ -1707,7 +1715,7 @@ private fun setPasswordExpiryDays(db: VaultDatabase, days: Int) {
     db.setSetting(PASSWORD_EXPIRY_DAYS_KEY, days.toString())
 }
 
-private fun getBiometricExpiryHours(db: VaultDatabase): Int =
+internal fun getBiometricExpiryHours(db: VaultDatabase): Int =
     db.getSetting(BIOMETRIC_EXPIRY_HOURS_KEY)?.toIntOrNull() ?: BIOMETRIC_EXPIRY_HOURS_DEFAULT
 
 private fun setBiometricExpiryHours(db: VaultDatabase, hours: Int) {
@@ -1730,13 +1738,13 @@ private fun setAcceptedTermsVersion(db: VaultDatabase, version: String) {
 private fun getLastPasswordAuthAt(db: VaultDatabase): java.time.Instant? =
     db.getSetting(LAST_PASSWORD_AUTH_AT_KEY)?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
 
-private fun setLastPasswordAuthAt(db: VaultDatabase, instant: java.time.Instant) {
+internal fun setLastPasswordAuthAt(db: VaultDatabase, instant: java.time.Instant) {
     db.setSetting(LAST_PASSWORD_AUTH_AT_KEY, instant.toString())
 }
 
 /** Matches Swift's `canUnlockWithBiometrics`: only offered once a key exists AND the hard
  * `passwordExpiryDays` gate hasn't elapsed since the last *password* unlock. */
-private fun canUnlockWithBiometrics(context: Context, db: VaultDatabase): Boolean {
+internal fun canUnlockWithBiometrics(context: Context, db: VaultDatabase): Boolean {
     val vaultId = db.vaultId?.toString() ?: return false
     if (!BiometricVaultKeyStore.isAvailable(context) || !BiometricVaultKeyStore.hasKey(context, vaultId)) return false
     val last = getLastPasswordAuthAt(db) ?: return false
@@ -1822,6 +1830,19 @@ private fun SettingsScreen(
                 }
                 SettingsRow(Icons.Filled.Key, stringResource(Res.string.settings_change_master_password), onChangePassword)
                 SettingsRow(Icons.Filled.Lock, stringResource(Res.string.settings_lock_vault), onLock, destructive = true)
+                // Standard way apps prompt the user to pick them as the system Autofill provider
+                // — same role as the iOS/macOS AutoFill credential-provider extension. Always
+                // shown (no capability check like the biometric row above): every device on the
+                // app's minSdk (26) supports the Autofill framework, unlike biometrics which
+                // depends on enrolled hardware.
+                SettingsRow(Icons.Filled.AutoAwesome, stringResource(Res.string.settings_enable_autofill), {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE)
+                                .setData(android.net.Uri.parse("package:${context.packageName}"))
+                        )
+                    }
+                })
             }
 
             Spacer(Modifier.height(20.dp))

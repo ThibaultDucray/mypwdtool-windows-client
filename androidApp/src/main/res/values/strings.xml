@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Classic Android string resources — needed only for text shown by the system Autofill UI
+     itself (RemoteViews presentations, rendered by the system process before MyPwdTool's own
+     Compose UI ever runs), which can't use the shared Compose Resources `stringResource()`
+     mechanism the rest of the app's UI uses (see shared/.../composeResources). Keep this file to
+     the bare minimum such cases require. -->
+<resources>
+    <string name="autofill_unlock_title">Unlock MyPwdTool</string>
+    <string name="autofill_unlock_subtitle">Tap to autofill</string>
+</resources>

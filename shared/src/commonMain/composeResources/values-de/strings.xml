@@ -398,4 +398,5 @@
     <string name="time_hours_ago">vor %1$d Stunden</string>
     <string name="time_day_singular_ago">vor 1 Tag</string>
     <string name="time_days_ago">vor %1$d Tagen</string>
+    <string name="settings_enable_autofill">Autofill aktivieren</string>
 </resources>

@@ -398,4 +398,5 @@
     <string name="time_hours_ago">il y a %1$d heures</string>
     <string name="time_day_singular_ago">il y a 1 jour</string>
     <string name="time_days_ago">il y a %1$d jours</string>
+    <string name="settings_enable_autofill">Activer le remplissage automatique</string>
 </resources>
