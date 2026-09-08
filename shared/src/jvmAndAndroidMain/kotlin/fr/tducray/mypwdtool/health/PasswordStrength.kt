@@ -1,12 +1,16 @@
 package fr.tducray.mypwdtool.health
 
+import fr.tducray.mypwdtool.shared.resources.Res
+import fr.tducray.mypwdtool.shared.resources.*
+import org.jetbrains.compose.resources.StringResource
+
 /** Port of `Services/PasswordStrength.swift` — same point-based scoring, same thresholds. */
-enum class PasswordStrength(val rawValue: Int, val label: String) {
-    VERY_WEAK(0, "Very weak"),
-    WEAK(1, "Weak"),
-    FAIR(2, "Fair"),
-    STRONG(3, "Strong"),
-    VERY_STRONG(4, "Very strong");
+enum class PasswordStrength(val rawValue: Int, val labelRes: StringResource) {
+    VERY_WEAK(0, Res.string.strength_very_weak),
+    WEAK(1, Res.string.strength_weak),
+    FAIR(2, Res.string.strength_fair),
+    STRONG(3, Res.string.strength_strong),
+    VERY_STRONG(4, Res.string.strength_very_strong);
 
     companion object {
         /** Passwords rated below this threshold are reported as "weak" in the health audit. */

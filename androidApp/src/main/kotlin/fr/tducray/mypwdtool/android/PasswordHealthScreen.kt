@@ -33,6 +33,7 @@ import fr.tducray.mypwdtool.health.AuditRecord
 import fr.tducray.mypwdtool.health.HIBPService
 import fr.tducray.mypwdtool.health.PasswordIssue
 import fr.tducray.mypwdtool.health.PasswordStrength
+import fr.tducray.mypwdtool.shared.resources.*
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.VaultDatabase
 import kotlinx.coroutines.Dispatchers
@@ -40,15 +41,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.util.UUID
 
-private enum class HealthFilter(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    ALL("All", Icons.Filled.Shield),
-    WEAK("Weak", Icons.Filled.GppMaybe),
-    REUSED("Reused", Icons.Filled.Repeat),
-    OUTDATED("Outdated", Icons.Filled.Schedule),
-    BREACHED("Breached", Icons.Filled.Shield),
+private enum class HealthFilter(val labelRes: StringResource, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    ALL(Res.string.health_filter_all, Icons.Filled.Shield),
+    WEAK(Res.string.health_filter_weak, Icons.Filled.GppMaybe),
+    REUSED(Res.string.health_filter_reused, Icons.Filled.Repeat),
+    OUTDATED(Res.string.health_filter_outdated, Icons.Filled.Schedule),
+    BREACHED(Res.string.health_filter_breached, Icons.Filled.Shield),
 }
 
 /**
@@ -116,8 +119,8 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: Password
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-                title = { Text("Password Health", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.common_back)) } },
+                title = { Text(stringResource(Res.string.health_title), fontWeight = FontWeight.Bold) },
             )
         },
     ) { padding ->
@@ -126,7 +129,7 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: Password
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(8.dp))
-                    Text("Analysing passwords…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.health_analysing), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -146,7 +149,7 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: Password
                             Icon(Icons.Filled.Autorenew, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                         Spacer(Modifier.width(6.dp))
-                        Text("Refresh")
+                        Text(stringResource(Res.string.health_refresh))
                     }
                     OutlinedButton(
                         onClick = { controller.checkAllBreaches(issues) { loadFromDb() } },
@@ -155,7 +158,7 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: Password
                     ) {
                         Icon(if (controller.isChecking) Icons.Filled.Stop else Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (controller.isChecking) "Stop check" else "Check breaches")
+                        Text(if (controller.isChecking) stringResource(Res.string.health_stop_check) else stringResource(Res.string.health_check_breaches))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -180,36 +183,36 @@ fun PasswordHealthScreen(db: VaultDatabase, dek: ByteArray, controller: Password
                 }
 
                 if (activeFilter == HealthFilter.ALL || activeFilter == HealthFilter.WEAK) {
-                    IssueSection("Weak passwords", weakEntries, onSelectEntry) { issue ->
+                    IssueSection(stringResource(Res.string.health_section_weak), weakEntries, onSelectEntry) { issue ->
                         issue.strength?.let { StrengthPill(it) }
                     }
                 }
                 if (activeFilter == HealthFilter.ALL || activeFilter == HealthFilter.REUSED) {
-                    IssueSection("Reused passwords", reusedEntries, onSelectEntry) { issue ->
-                        Text("Reused ×${issue.reusedWith.size + 1}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF9800))
+                    IssueSection(stringResource(Res.string.health_section_reused), reusedEntries, onSelectEntry) { issue ->
+                        Text(stringResource(Res.string.health_reused_count, issue.reusedWith.size + 1), style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF9800))
                     }
                 }
                 if (activeFilter == HealthFilter.ALL || activeFilter == HealthFilter.OUTDATED) {
-                    IssueSection("Not rotated in 12+ months", outdatedEntries, onSelectEntry) { issue ->
+                    IssueSection(stringResource(Res.string.health_section_outdated), outdatedEntries, onSelectEntry) { issue ->
                         val days = issue.daysSinceRotation ?: 0
-                        Text("${days / 365}y ${days % 365 / 30}m ago", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.health_rotated_ago, days / 365, days % 365 / 30), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (activeFilter == HealthFilter.ALL || activeFilter == HealthFilter.BREACHED) {
-                    IssueSection("Breached passwords", breachedEntries, onSelectEntry) { issue ->
-                        Text("${issue.hibpBreachCount ?: 0} breach(es)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    IssueSection(stringResource(Res.string.health_section_breached), breachedEntries, onSelectEntry) { issue ->
+                        Text(stringResource(Res.string.health_breach_count, issue.hibpBreachCount ?: 0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
 
                 if (issues.isEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    Text("No login entries with passwords found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.health_no_entries), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else if (affectedCount == 0) {
                     Spacer(Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color(0xFF34A853), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("All good — no vulnerable passwords found.", color = Color(0xFF34A853))
+                        Text(stringResource(Res.string.health_all_good), color = Color(0xFF34A853))
                     }
                 }
                 Spacer(Modifier.height(24.dp))
@@ -249,22 +252,22 @@ private fun ScoreHeader(
             Column {
                 Text(
                     when {
-                        score >= 90 -> "Excellent"
-                        score >= 70 -> "Good"
-                        score >= 50 -> "Fair"
-                        else -> "Needs attention"
+                        score >= 90 -> stringResource(Res.string.health_score_excellent)
+                        score >= 70 -> stringResource(Res.string.health_score_good)
+                        score >= 50 -> stringResource(Res.string.health_score_fair)
+                        else -> stringResource(Res.string.health_score_needs_attention)
                     },
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    StatBadge(weak, "Weak", Color(0xFFEA4335), HealthFilter.WEAK, activeFilter, onTapStat)
-                    StatBadge(reused, "Reused", Color(0xFFFF9800), HealthFilter.REUSED, activeFilter, onTapStat)
-                    StatBadge(outdated, "Outdated", Color(0xFFFBC02D), HealthFilter.OUTDATED, activeFilter, onTapStat)
-                    StatBadge(breached, "Breached", Color(0xFFEA4335), HealthFilter.BREACHED, activeFilter, onTapStat)
+                    StatBadge(weak, stringResource(Res.string.health_filter_weak), Color(0xFFEA4335), HealthFilter.WEAK, activeFilter, onTapStat)
+                    StatBadge(reused, stringResource(Res.string.health_filter_reused), Color(0xFFFF9800), HealthFilter.REUSED, activeFilter, onTapStat)
+                    StatBadge(outdated, stringResource(Res.string.health_filter_outdated), Color(0xFFFBC02D), HealthFilter.OUTDATED, activeFilter, onTapStat)
+                    StatBadge(breached, stringResource(Res.string.health_filter_breached), Color(0xFFEA4335), HealthFilter.BREACHED, activeFilter, onTapStat)
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("$total login entries analysed.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.health_entries_analysed, total), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -300,7 +303,7 @@ private fun FilterChipsRow(active: HealthFilter, onChange: (HealthFilter) -> Uni
             ) {
                 Icon(filter.icon, contentDescription = null, tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(filter.label, style = MaterialTheme.typography.labelMedium, color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(filter.labelRes), style = MaterialTheme.typography.labelMedium, color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface)
             }
             if (index != HealthFilter.entries.lastIndex) Spacer(Modifier.width(6.dp))
         }
@@ -345,5 +348,5 @@ private fun StrengthPill(strength: PasswordStrength) {
         PasswordStrength.FAIR -> Color(0xFFFF9800)
         PasswordStrength.STRONG, PasswordStrength.VERY_STRONG -> Color(0xFF34A853)
     }
-    Text(strength.label, style = MaterialTheme.typography.labelSmall, color = color)
+    Text(stringResource(strength.labelRes), style = MaterialTheme.typography.labelSmall, color = color)
 }

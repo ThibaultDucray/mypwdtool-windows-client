@@ -326,4 +326,34 @@
     <string name="data_protection_not_do_1">It does not send your master password, DEK, or plaintext passwords to any server.</string>
     <string name="data_protection_not_do_2">It does not use a cloud for storage, it does not use proprietary relay services — the relay is open source.</string>
     <string name="data_protection_not_do_3">It does not make absolute claims: security depends on your master password strength and device security.</string>
+
+    <string name="health_title">Password Health</string>
+    <string name="health_analysing">Analysing passwords…</string>
+    <string name="health_refresh">Refresh</string>
+    <string name="health_check_breaches">Check breaches</string>
+    <string name="health_stop_check">Stop check</string>
+    <string name="health_filter_all">All</string>
+    <string name="health_filter_weak">Weak</string>
+    <string name="health_filter_reused">Reused</string>
+    <string name="health_filter_outdated">Outdated</string>
+    <string name="health_filter_breached">Breached</string>
+    <string name="health_score_excellent">Excellent</string>
+    <string name="health_score_good">Good</string>
+    <string name="health_score_fair">Fair</string>
+    <string name="health_score_needs_attention">Needs attention</string>
+    <string name="health_entries_analysed">%1$d login entries analysed.</string>
+    <string name="health_section_weak">Weak passwords</string>
+    <string name="health_section_reused">Reused passwords</string>
+    <string name="health_section_outdated">Not rotated in 12+ months</string>
+    <string name="health_section_breached">Breached passwords</string>
+    <string name="health_reused_count">Reused ×%1$d</string>
+    <string name="health_rotated_ago">%1$dy %2$dm ago</string>
+    <string name="health_breach_count">%1$d breach(es)</string>
+    <string name="health_no_entries">No login entries with passwords found.</string>
+    <string name="health_all_good">All good — no vulnerable passwords found.</string>
+    <string name="strength_very_weak">Very weak</string>
+    <string name="strength_weak">Weak</string>
+    <string name="strength_fair">Fair</string>
+    <string name="strength_strong">Strong</string>
+    <string name="strength_very_strong">Very strong</string>
 </resources>

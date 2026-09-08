@@ -326,4 +326,34 @@
     <string name="data_protection_not_do_1">Elle n’envoie jamais votre mot de passe maître, votre DEK, ou vos mots de passe en clair à un serveur.</string>
     <string name="data_protection_not_do_2">Elle n’utilise pas de cloud pour le stockage, ni de services relais propriétaires — le relais est open source.</string>
     <string name="data_protection_not_do_3">Elle ne fait pas de promesses absolues : la sécurité dépend de la force de votre mot de passe maître et de la sécurité de votre appareil.</string>
+
+    <string name="health_title">Santé des mots de passe</string>
+    <string name="health_analysing">Analyse des mots de passe…</string>
+    <string name="health_refresh">Actualiser</string>
+    <string name="health_check_breaches">Vérifier les fuites</string>
+    <string name="health_stop_check">Arrêter la vérification</string>
+    <string name="health_filter_all">Tous</string>
+    <string name="health_filter_weak">Faibles</string>
+    <string name="health_filter_reused">Réutilisés</string>
+    <string name="health_filter_outdated">Obsolètes</string>
+    <string name="health_filter_breached">Compromis</string>
+    <string name="health_score_excellent">Excellent</string>
+    <string name="health_score_good">Bon</string>
+    <string name="health_score_fair">Correct</string>
+    <string name="health_score_needs_attention">Attention requise</string>
+    <string name="health_entries_analysed">%1$d entrées de connexion analysées.</string>
+    <string name="health_section_weak">Mots de passe faibles</string>
+    <string name="health_section_reused">Mots de passe réutilisés</string>
+    <string name="health_section_outdated">Non renouvelés depuis 12 mois ou plus</string>
+    <string name="health_section_breached">Mots de passe compromis</string>
+    <string name="health_reused_count">Réutilisé ×%1$d</string>
+    <string name="health_rotated_ago">il y a %1$da %2$dm</string>
+    <string name="health_breach_count">%1$d fuite(s)</string>
+    <string name="health_no_entries">Aucune entrée de connexion avec mot de passe trouvée.</string>
+    <string name="health_all_good">Tout va bien — aucun mot de passe vulnérable trouvé.</string>
+    <string name="strength_very_weak">Très faible</string>
+    <string name="strength_weak">Faible</string>
+    <string name="strength_fair">Correct</string>
+    <string name="strength_strong">Fort</string>
+    <string name="strength_very_strong">Très fort</string>
 </resources>

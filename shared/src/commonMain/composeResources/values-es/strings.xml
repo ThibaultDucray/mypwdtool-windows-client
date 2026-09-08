@@ -326,4 +326,34 @@
     <string name="data_protection_not_do_1">No envía tu contraseña maestra, tu DEK ni contraseñas en texto plano a ningún servidor.</string>
     <string name="data_protection_not_do_2">No usa la nube para almacenamiento, ni servicios de retransmisión propietarios — el relay es de código abierto.</string>
     <string name="data_protection_not_do_3">No hace afirmaciones absolutas: la seguridad depende de la fortaleza de tu contraseña maestra y de la seguridad de tu dispositivo.</string>
+
+    <string name="health_title">Salud de las contraseñas</string>
+    <string name="health_analysing">Analizando contraseñas…</string>
+    <string name="health_refresh">Actualizar</string>
+    <string name="health_check_breaches">Comprobar filtraciones</string>
+    <string name="health_stop_check">Detener comprobación</string>
+    <string name="health_filter_all">Todas</string>
+    <string name="health_filter_weak">Débiles</string>
+    <string name="health_filter_reused">Reutilizadas</string>
+    <string name="health_filter_outdated">Obsoletas</string>
+    <string name="health_filter_breached">Filtradas</string>
+    <string name="health_score_excellent">Excelente</string>
+    <string name="health_score_good">Buena</string>
+    <string name="health_score_fair">Aceptable</string>
+    <string name="health_score_needs_attention">Requiere atención</string>
+    <string name="health_entries_analysed">%1$d entradas de inicio de sesión analizadas.</string>
+    <string name="health_section_weak">Contraseñas débiles</string>
+    <string name="health_section_reused">Contraseñas reutilizadas</string>
+    <string name="health_section_outdated">Sin renovar en 12+ meses</string>
+    <string name="health_section_breached">Contraseñas filtradas</string>
+    <string name="health_reused_count">Reutilizada ×%1$d</string>
+    <string name="health_rotated_ago">hace %1$da %2$dm</string>
+    <string name="health_breach_count">%1$d filtración(es)</string>
+    <string name="health_no_entries">No se encontraron entradas de inicio de sesión con contraseñas.</string>
+    <string name="health_all_good">Todo correcto — no se encontraron contraseñas vulnerables.</string>
+    <string name="strength_very_weak">Muy débil</string>
+    <string name="strength_weak">Débil</string>
+    <string name="strength_fair">Aceptable</string>
+    <string name="strength_strong">Fuerte</string>
+    <string name="strength_very_strong">Muy fuerte</string>
 </resources>

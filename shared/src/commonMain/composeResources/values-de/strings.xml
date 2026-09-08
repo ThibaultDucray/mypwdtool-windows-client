@@ -326,4 +326,34 @@
     <string name="data_protection_not_do_1">Sie sendet Ihr Master-Passwort, Ihren DEK oder Klartext-Passwörter niemals an einen Server.</string>
     <string name="data_protection_not_do_2">Sie nutzt keine Cloud zur Speicherung und keine proprietären Relay-Dienste — das Relay ist Open Source.</string>
     <string name="data_protection_not_do_3">Sie macht keine absoluten Zusicherungen: Die Sicherheit hängt von der Stärke Ihres Master-Passworts und der Sicherheit Ihres Geräts ab.</string>
+
+    <string name="health_title">Passwort-Gesundheit</string>
+    <string name="health_analysing">Passwörter werden analysiert…</string>
+    <string name="health_refresh">Aktualisieren</string>
+    <string name="health_check_breaches">Auf Datenlecks prüfen</string>
+    <string name="health_stop_check">Prüfung stoppen</string>
+    <string name="health_filter_all">Alle</string>
+    <string name="health_filter_weak">Schwach</string>
+    <string name="health_filter_reused">Wiederverwendet</string>
+    <string name="health_filter_outdated">Veraltet</string>
+    <string name="health_filter_breached">Kompromittiert</string>
+    <string name="health_score_excellent">Ausgezeichnet</string>
+    <string name="health_score_good">Gut</string>
+    <string name="health_score_fair">Mittelmäßig</string>
+    <string name="health_score_needs_attention">Aufmerksamkeit erforderlich</string>
+    <string name="health_entries_analysed">%1$d Login-Einträge analysiert.</string>
+    <string name="health_section_weak">Schwache Passwörter</string>
+    <string name="health_section_reused">Wiederverwendete Passwörter</string>
+    <string name="health_section_outdated">Seit 12+ Monaten nicht geändert</string>
+    <string name="health_section_breached">Kompromittierte Passwörter</string>
+    <string name="health_reused_count">Wiederverwendet ×%1$d</string>
+    <string name="health_rotated_ago">vor %1$dJ %2$dM</string>
+    <string name="health_breach_count">%1$d Datenleck(s)</string>
+    <string name="health_no_entries">Keine Login-Einträge mit Passwörtern gefunden.</string>
+    <string name="health_all_good">Alles gut — keine verwundbaren Passwörter gefunden.</string>
+    <string name="strength_very_weak">Sehr schwach</string>
+    <string name="strength_weak">Schwach</string>
+    <string name="strength_fair">Mittelmäßig</string>
+    <string name="strength_strong">Stark</string>
+    <string name="strength_very_strong">Sehr stark</string>
 </resources>
