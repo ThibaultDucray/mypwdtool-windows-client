@@ -229,10 +229,13 @@ private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}, onLanguageChanged
     }
 
     if (!hasAcceptedTerms) {
-        TermsAcceptanceScreen(onAccept = {
-            setHasAcceptedTerms(db, true)
-            hasAcceptedTerms = true
-        })
+        TermsAcceptanceScreen(
+            onAccept = {
+                setHasAcceptedTerms(db, true)
+                hasAcceptedTerms = true
+            },
+            onQuit = { kotlin.system.exitProcess(0) },
+        )
         return
     }
 

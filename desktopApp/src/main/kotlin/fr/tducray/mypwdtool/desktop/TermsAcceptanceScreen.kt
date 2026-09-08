@@ -8,26 +8,37 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.tducray.mypwdtool.shared.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Shown once, before the lock/unlock screen, until the user accepts the Terms and Conditions.
- * Placeholder body text — final legal text lives at the linked website URL and will replace
- * this once available; the acceptance flag/gate itself doesn't change when that happens.
- * Mirrors the Swift app's TermsAcceptanceView.
+ * Mirrors the Swift app's TermsAcceptanceView, plus a Decline path (confirmed, then quits the
+ * process) that Swift's own version doesn't have yet — added per explicit direction, since a
+ * desktop window has no equivalent of an unaccepted app simply staying backgrounded.
  */
 @Composable
-fun TermsAcceptanceScreen(onAccept: () -> Unit) {
+fun TermsAcceptanceScreen(onAccept: () -> Unit, onQuit: () -> Unit) {
+    var showDeclineConfirm by remember { mutableStateOf(false) }
+
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 480.dp).padding(32.dp),
@@ -35,11 +46,9 @@ fun TermsAcceptanceScreen(onAccept: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier)
-            Text("Terms and Conditions", fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(stringResource(Res.string.terms_title), fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             Text(
-                "Before using MyPwdTool, please review and accept our Terms and Conditions. " +
-                    "MyPwdTool encrypts your data on your device, but no security system is " +
-                    "infallible — the Terms explain what MyPwdTool does and does not guarantee.",
+                stringResource(Res.string.terms_body),
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -48,11 +57,32 @@ fun TermsAcceptanceScreen(onAccept: () -> Unit) {
                     java.awt.Desktop.getDesktop().browse(java.net.URI("https://tducray.fr/mypwdtool/terms-and-conditions/"))
                 }
             }) {
-                Text("Read the Terms and Conditions")
+                Text(stringResource(Res.string.terms_read_link))
             }
             Button(onClick = onAccept) {
-                Text("I Accept")
+                Text(stringResource(Res.string.terms_accept))
+            }
+            OutlinedButton(
+                onClick = { showDeclineConfirm = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(Res.string.terms_decline))
             }
         }
+    }
+
+    if (showDeclineConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeclineConfirm = false },
+            title = { Text(stringResource(Res.string.terms_decline_confirm_title)) },
+            text = { Text(stringResource(Res.string.terms_decline_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = onQuit,
+                ) { Text(stringResource(Res.string.terms_confirm_quit)) }
+            },
+            dismissButton = { TextButton(onClick = { showDeclineConfirm = false }) { Text(stringResource(Res.string.common_cancel)) } },
+        )
     }
 }

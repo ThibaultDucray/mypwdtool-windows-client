@@ -101,6 +101,15 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
     val db = remember(activeVault.id) { VaultDatabase.open(context, context.getDatabasePath(activeVault.filename).absolutePath) }
     DisposableEffect(db) { onDispose { db.close() } }
     var dek by remember(activeVault.id) { mutableStateOf<ByteArray?>(null) }
+    var hasAcceptedTerms by remember { mutableStateOf(getHasAcceptedTerms(db)) }
+
+    if (!hasAcceptedTerms) {
+        TermsAcceptanceScreen(
+            onAccept = { setHasAcceptedTerms(db, true); hasAcceptedTerms = true },
+            onQuit = { activity.finish() },
+        )
+        return
+    }
 
     fun switchToVault(vault: VaultRecord) {
         VaultRegistry.activateVault(context, vault)
@@ -1695,6 +1704,15 @@ private fun getBiometricExpiryHours(db: VaultDatabase): Int =
 
 private fun setBiometricExpiryHours(db: VaultDatabase, hours: Int) {
     db.setSetting(BIOMETRIC_EXPIRY_HOURS_KEY, hours.toString())
+}
+
+private const val HAS_ACCEPTED_TERMS_KEY = "has_accepted_terms"
+
+private fun getHasAcceptedTerms(db: VaultDatabase): Boolean =
+    db.getSetting(HAS_ACCEPTED_TERMS_KEY)?.toBoolean() ?: false
+
+private fun setHasAcceptedTerms(db: VaultDatabase, accepted: Boolean) {
+    db.setSetting(HAS_ACCEPTED_TERMS_KEY, accepted.toString())
 }
 
 private fun getLastPasswordAuthAt(db: VaultDatabase): java.time.Instant? =

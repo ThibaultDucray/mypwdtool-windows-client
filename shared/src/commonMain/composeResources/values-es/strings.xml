@@ -356,4 +356,13 @@
     <string name="strength_fair">Aceptable</string>
     <string name="strength_strong">Fuerte</string>
     <string name="strength_very_strong">Muy fuerte</string>
+
+    <string name="terms_title">Términos y condiciones</string>
+    <string name="terms_body">Antes de usar MyPwdTool, revisa y acepta nuestros Términos y condiciones. MyPwdTool cifra tus datos en tu dispositivo, pero ningún sistema de seguridad es infalible — los Términos explican qué garantiza MyPwdTool y qué no.</string>
+    <string name="terms_read_link">Leer los Términos y condiciones</string>
+    <string name="terms_accept">Acepto</string>
+    <string name="terms_decline">Rechazar</string>
+    <string name="terms_decline_confirm_title">¿Salir sin aceptar?</string>
+    <string name="terms_decline_confirm_body">MyPwdTool no se puede usar sin aceptar los Términos y condiciones. La aplicación se cerrará ahora.</string>
+    <string name="terms_confirm_quit">Salir</string>
 </resources>

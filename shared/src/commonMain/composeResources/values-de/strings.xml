@@ -356,4 +356,13 @@
     <string name="strength_fair">Mittelmäßig</string>
     <string name="strength_strong">Stark</string>
     <string name="strength_very_strong">Sehr stark</string>
+
+    <string name="terms_title">Allgemeine Geschäftsbedingungen</string>
+    <string name="terms_body">Bevor Sie MyPwdTool verwenden, lesen und akzeptieren Sie bitte unsere Allgemeinen Geschäftsbedingungen. MyPwdTool verschlüsselt Ihre Daten auf Ihrem Gerät, aber kein Sicherheitssystem ist unfehlbar — die AGB erklären, was MyPwdTool garantiert und was nicht.</string>
+    <string name="terms_read_link">Allgemeine Geschäftsbedingungen lesen</string>
+    <string name="terms_accept">Ich akzeptiere</string>
+    <string name="terms_decline">Ablehnen</string>
+    <string name="terms_decline_confirm_title">Ohne Zustimmung beenden?</string>
+    <string name="terms_decline_confirm_body">MyPwdTool kann ohne Zustimmung zu den Allgemeinen Geschäftsbedingungen nicht verwendet werden. Die App wird jetzt geschlossen.</string>
+    <string name="terms_confirm_quit">Beenden</string>
 </resources>

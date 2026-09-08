@@ -356,4 +356,13 @@
     <string name="strength_fair">Fair</string>
     <string name="strength_strong">Strong</string>
     <string name="strength_very_strong">Very strong</string>
+
+    <string name="terms_title">Terms and Conditions</string>
+    <string name="terms_body">Before using MyPwdTool, please review and accept our Terms and Conditions. MyPwdTool encrypts your data on your device, but no security system is infallible — the Terms explain what MyPwdTool does and does not guarantee.</string>
+    <string name="terms_read_link">Read the Terms and Conditions</string>
+    <string name="terms_accept">I Accept</string>
+    <string name="terms_decline">Decline</string>
+    <string name="terms_decline_confirm_title">Quit without accepting?</string>
+    <string name="terms_decline_confirm_body">MyPwdTool cannot be used without accepting the Terms and Conditions. The app will now close.</string>
+    <string name="terms_confirm_quit">Quit</string>
 </resources>

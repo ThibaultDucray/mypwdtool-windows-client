@@ -102,12 +102,12 @@ fun SettingsDialog(
                         Text(stringResource(Res.string.settings_require_master_password_every), fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Box {
                             TextButton(onClick = { showIntervalMenu = true }) {
-                                Text(interval.displayName, fontSize = 13.sp)
+                                Text(interval.displayLabel(), fontSize = 13.sp)
                             }
                             DropdownMenu(expanded = showIntervalMenu, onDismissRequest = { showIntervalMenu = false }) {
                                 RequirePasswordInterval.entries.forEach { option ->
                                     DropdownMenuItem(
-                                        text = { Text(option.displayName, fontSize = 13.sp) },
+                                        text = { Text(option.displayLabel(), fontSize = 13.sp) },
                                         leadingIcon = if (option == interval) {
                                             { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                         } else null,
