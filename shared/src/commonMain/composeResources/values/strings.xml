@@ -183,6 +183,7 @@
     <string name="sync_paired_devices">Paired devices</string>
     <string name="sync_no_paired_devices">No paired devices</string>
     <string name="sync_new_device_delay_note">A newly added device can take up to a minute to appear here.</string>
+    <string name="sync_new_device_delay_note_android">A newly added device can take up to 2 minutes to appear here.</string>
     <string name="sync_add_a_device">Add a device…</string>
     <string name="sync_pairing_left_one">1 left</string>
     <string name="sync_pairing_left_zero">0 left</string>

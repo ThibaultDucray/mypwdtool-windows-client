@@ -183,6 +183,7 @@
     <string name="sync_paired_devices">Appareils appairés</string>
     <string name="sync_no_paired_devices">Aucun appareil appairé</string>
     <string name="sync_new_device_delay_note">Un appareil récemment ajouté peut mettre jusqu’à une minute à apparaître ici.</string>
+    <string name="sync_new_device_delay_note_android">Un appareil récemment ajouté peut mettre jusqu’à 2 minutes à apparaître ici.</string>
     <string name="sync_add_a_device">Ajouter un appareil…</string>
     <string name="sync_pairing_left_one">1 restant</string>
     <string name="sync_pairing_left_zero">0 restant</string>

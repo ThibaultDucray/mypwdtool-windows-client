@@ -2299,7 +2299,7 @@ private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, sco
                 }
             }
             Text(
-                stringResource(Res.string.sync_new_device_delay_note),
+                stringResource(Res.string.sync_new_device_delay_note_android),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp, start = 4.dp),
