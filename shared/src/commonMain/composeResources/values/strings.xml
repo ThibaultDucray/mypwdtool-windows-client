@@ -389,4 +389,12 @@
     <string name="biometric_key_not_found_error">Key not found — re-enter your master password</string>
     <string name="biometric_decryption_failed_error">Decryption failed — re-enter your master password</string>
     <string name="update_banner_notice">MyPwdTool %1$s is available.</string>
+
+    <string name="time_just_now">just now</string>
+    <string name="time_minute_singular_ago">1 minute ago</string>
+    <string name="time_minutes_ago">%1$d minutes ago</string>
+    <string name="time_hour_singular_ago">1 hour ago</string>
+    <string name="time_hours_ago">%1$d hours ago</string>
+    <string name="time_day_singular_ago">1 day ago</string>
+    <string name="time_days_ago">%1$d days ago</string>
 </resources>

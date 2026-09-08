@@ -389,4 +389,12 @@
     <string name="biometric_key_not_found_error">Clave no encontrada — vuelve a introducir tu contraseña maestra</string>
     <string name="biometric_decryption_failed_error">Error al descifrar — vuelve a introducir tu contraseña maestra</string>
     <string name="update_banner_notice">MyPwdTool %1$s está disponible.</string>
+
+    <string name="time_just_now">justo ahora</string>
+    <string name="time_minute_singular_ago">hace 1 minuto</string>
+    <string name="time_minutes_ago">hace %1$d minutos</string>
+    <string name="time_hour_singular_ago">hace 1 hora</string>
+    <string name="time_hours_ago">hace %1$d horas</string>
+    <string name="time_day_singular_ago">hace 1 día</string>
+    <string name="time_days_ago">hace %1$d días</string>
 </resources>

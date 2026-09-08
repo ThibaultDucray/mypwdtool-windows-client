@@ -2400,7 +2400,16 @@ private fun SyncPeerRow(peer: fr.tducray.mypwdtool.sync.SyncPeer, onToggleSuspen
                 }
             }
             peer.lastSeenAt?.let {
-                Text(stringResource(Res.string.sync_last_seen, it.toString()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Shown in the device's own local timezone rather than the raw UTC ISO instant
+                // the relay stores it as — matching the rest of the app's timestamp formatting
+                // (ActivityLogScreen, PasswordHistorySection). Falls back to the raw string on a
+                // parse failure rather than showing nothing.
+                val formatted = runCatching {
+                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                        .withZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.Instant.parse(it))
+                }.getOrDefault(it)
+                Text(stringResource(Res.string.sync_last_seen, formatted), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         IconButton(onClick = onToggleSuspend) {

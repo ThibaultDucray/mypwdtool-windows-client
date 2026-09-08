@@ -1194,14 +1194,24 @@ private fun VaultScreen(
  * row — a raw ISO timestamp ("2026-09-05T11:53:32.219396Z") isn't something a user should have
  * to parse mentally. Falls back to the raw string if it isn't parseable (defensive, shouldn't
  * happen — `lastSeenAt` is always written by `Instant.now().toString()`). */
+@Composable
 private fun formatRelativeTime(iso: String): String {
     val then = runCatching { java.time.Instant.parse(iso) }.getOrNull() ?: return iso
     val seconds = java.time.Duration.between(then, java.time.Instant.now()).seconds.coerceAtLeast(0)
     return when {
-        seconds < 60 -> "just now"
-        seconds < 3600 -> "${seconds / 60} minute${if (seconds / 60 == 1L) "" else "s"} ago"
-        seconds < 86400 -> "${seconds / 3600} hour${if (seconds / 3600 == 1L) "" else "s"} ago"
-        else -> "${seconds / 86400} day${if (seconds / 86400 == 1L) "" else "s"} ago"
+        seconds < 60 -> stringResource(Res.string.time_just_now)
+        seconds < 3600 -> {
+            val minutes = seconds / 60
+            if (minutes == 1L) stringResource(Res.string.time_minute_singular_ago) else stringResource(Res.string.time_minutes_ago, minutes.toInt())
+        }
+        seconds < 86400 -> {
+            val hours = seconds / 3600
+            if (hours == 1L) stringResource(Res.string.time_hour_singular_ago) else stringResource(Res.string.time_hours_ago, hours.toInt())
+        }
+        else -> {
+            val days = seconds / 86400
+            if (days == 1L) stringResource(Res.string.time_day_singular_ago) else stringResource(Res.string.time_days_ago, days.toInt())
+        }
     }
 }
 

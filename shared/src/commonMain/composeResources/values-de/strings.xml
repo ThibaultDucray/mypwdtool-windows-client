@@ -389,4 +389,12 @@
     <string name="biometric_key_not_found_error">Schlüssel nicht gefunden — geben Sie Ihr Master-Passwort erneut ein</string>
     <string name="biometric_decryption_failed_error">Entschlüsselung fehlgeschlagen — geben Sie Ihr Master-Passwort erneut ein</string>
     <string name="update_banner_notice">MyPwdTool %1$s ist verfügbar.</string>
+
+    <string name="time_just_now">gerade eben</string>
+    <string name="time_minute_singular_ago">vor 1 Minute</string>
+    <string name="time_minutes_ago">vor %1$d Minuten</string>
+    <string name="time_hour_singular_ago">vor 1 Stunde</string>
+    <string name="time_hours_ago">vor %1$d Stunden</string>
+    <string name="time_day_singular_ago">vor 1 Tag</string>
+    <string name="time_days_ago">vor %1$d Tagen</string>
 </resources>

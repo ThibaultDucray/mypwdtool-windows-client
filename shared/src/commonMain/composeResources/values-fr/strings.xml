@@ -389,4 +389,12 @@
     <string name="biometric_key_not_found_error">Clé introuvable — ressaisissez votre mot de passe maître</string>
     <string name="biometric_decryption_failed_error">Échec du déchiffrement — ressaisissez votre mot de passe maître</string>
     <string name="update_banner_notice">MyPwdTool %1$s est disponible.</string>
+
+    <string name="time_just_now">à l’instant</string>
+    <string name="time_minute_singular_ago">il y a 1 minute</string>
+    <string name="time_minutes_ago">il y a %1$d minutes</string>
+    <string name="time_hour_singular_ago">il y a 1 heure</string>
+    <string name="time_hours_ago">il y a %1$d heures</string>
+    <string name="time_day_singular_ago">il y a 1 jour</string>
+    <string name="time_days_ago">il y a %1$d jours</string>
 </resources>
