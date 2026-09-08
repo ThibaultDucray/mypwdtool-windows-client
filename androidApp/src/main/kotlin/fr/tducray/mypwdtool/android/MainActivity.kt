@@ -209,6 +209,10 @@ private fun UnlockScreen(
     val vaultCorruptedError = stringResource(Res.string.unlock_vault_corrupted)
     val wrongPasswordError = stringResource(Res.string.unlock_wrong_password)
     val biometricPromptReason = stringResource(Res.string.biometric_prompt_reason)
+    val biometricPromptTitle = stringResource(Res.string.biometric_prompt_title)
+    val biometricUseMasterPasswordText = stringResource(Res.string.biometric_use_master_password)
+    val biometricKeyNotFoundError = stringResource(Res.string.biometric_key_not_found_error)
+    val biometricDecryptionFailedError = stringResource(Res.string.biometric_decryption_failed_error)
 
     fun onPasswordUnlockSucceeded(dek: ByteArray) {
         setLastPasswordAuthAt(db, java.time.Instant.now())
@@ -272,6 +276,10 @@ private fun UnlockScreen(
             activity = activity,
             vaultId = vaultId,
             reason = biometricPromptReason,
+            promptTitle = biometricPromptTitle,
+            negativeButtonText = biometricUseMasterPasswordText,
+            keyNotFoundError = biometricKeyNotFoundError,
+            decryptionFailedError = biometricDecryptionFailedError,
             onSuccess = { dek -> isBioLoading = false; onUnlocked(dek) },
             onCancel = { isBioLoading = false },
             onError = { message -> isBioLoading = false; error = message },
@@ -1450,14 +1458,14 @@ private fun EntryTypeSegmentedControl(selected: EntryType, onSelect: (EntryType)
             onClick = { onSelect(EntryType.LOGIN) },
             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             border = SegmentedButtonDefaults.borderStroke(color = MaterialTheme.colorScheme.outlineVariant),
-            label = { Text("Login") },
+            label = { Text(stringResource(Res.string.tab_login)) },
         )
         SegmentedButton(
             selected = selected == EntryType.CARD,
             onClick = { onSelect(EntryType.CARD) },
             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             border = SegmentedButtonDefaults.borderStroke(color = MaterialTheme.colorScheme.outlineVariant),
-            label = { Text("Card") },
+            label = { Text(stringResource(Res.string.tab_card)) },
         )
     }
 }
@@ -2470,41 +2478,46 @@ private fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securi
     var error by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf(false) }
 
+    val vaultCorruptedError = stringResource(Res.string.unlock_vault_corrupted)
+    val newPasswordEmptyError = stringResource(Res.string.cmp_new_password_empty)
+    val passwordsMismatchError = stringResource(Res.string.unlock_passwords_dont_match)
+    val wrongCurrentPasswordError = stringResource(Res.string.cmp_wrong_current_password)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change master password") },
+        title = { Text(stringResource(Res.string.settings_change_master_password)) },
         text = {
             if (success) {
-                Text("Master password changed.", color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(Res.string.cmp_master_password_changed), color = MaterialTheme.colorScheme.primary)
             } else {
                 Column {
-                    OutlinedTextField(value = currentPassword, onValueChange = { currentPassword = it; error = null }, label = { Text("Current password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = currentPassword, onValueChange = { currentPassword = it; error = null }, label = { Text(stringResource(Res.string.field_current_password)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it; error = null }, label = { Text("New password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newPassword, onValueChange = { newPassword = it; error = null }, label = { Text(stringResource(Res.string.field_new_password)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it; error = null }, label = { Text("Confirm new password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = confirmPassword, onValueChange = { confirmPassword = it; error = null }, label = { Text(stringResource(Res.string.field_confirm_new_password)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
             if (success) {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) }
             } else {
                 TextButton(onClick = {
                     val params = db.getKDFParams()
                     val wrapped = db.getWrappedDEK()
                     val vaultId = db.vaultId
                     when {
-                        params == null || wrapped == null || vaultId == null -> error = "Vault is corrupted — missing keys"
-                        newPassword.isEmpty() -> error = "New password can't be empty"
-                        newPassword != confirmPassword -> error = "Passwords don't match"
+                        params == null || wrapped == null || vaultId == null -> error = vaultCorruptedError
+                        newPassword.isEmpty() -> error = newPasswordEmptyError
+                        newPassword != confirmPassword -> error = passwordsMismatchError
                         else -> {
                             try {
                                 val currentKek = CryptoManager.deriveKey(currentPassword, params.salt, params.iterations)
                                 val unwrapped = CryptoManager.unwrapDEK(wrapped, currentKek)
                                 if (!unwrapped.contentEquals(dek)) {
-                                    error = "Wrong current password"
+                                    error = wrongCurrentPasswordError
                                 } else {
                                     val newSalt = CryptoManager.generateSalt()
                                     val newKek = CryptoManager.deriveKey(newPassword, newSalt, params.iterations)
@@ -2523,15 +2536,15 @@ private fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securi
                                     success = true
                                 }
                             } catch (e: AEADBadTagException) {
-                                error = "Wrong current password"
+                                error = wrongCurrentPasswordError
                             } catch (e: Exception) {
-                                error = "Wrong current password"
+                                error = wrongCurrentPasswordError
                             }
                         }
                     }
-                }) { Text("Change") }
+                }) { Text(stringResource(Res.string.common_change)) }
             }
         },
-        dismissButton = { if (!success) TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { if (!success) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }

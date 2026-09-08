@@ -365,4 +365,28 @@
     <string name="terms_decline_confirm_title">Quitter sans accepter ?</string>
     <string name="terms_decline_confirm_body">MyPwdTool ne peut pas être utilisé sans accepter les Conditions générales. L’application va maintenant se fermer.</string>
     <string name="terms_confirm_quit">Quitter</string>
+
+    <string name="cmp_master_password_changed">Mot de passe maître modifié.</string>
+    <string name="field_current_password">Mot de passe actuel</string>
+    <string name="field_new_password">Nouveau mot de passe</string>
+    <string name="field_confirm_new_password">Confirmer le nouveau mot de passe</string>
+    <string name="common_change">Modifier</string>
+    <string name="cmp_new_password_empty">Le nouveau mot de passe ne peut pas être vide</string>
+    <string name="cmp_wrong_current_password">Mot de passe actuel incorrect</string>
+
+    <string name="entry_type_login">Connexion</string>
+    <string name="entry_type_card">Carte</string>
+    <string name="biometric_use_master_password">Utiliser le mot de passe maître</string>
+
+    <string name="chrome_pairing_title">Autoriser l’extension Chrome à se connecter ?</string>
+    <string name="chrome_pairing_body">Une extension Chrome sur cet ordinateur demande l’accès à MyPwdTool. N’approuvez que si vous venez d’installer ou d’utiliser vous-même l’extension Chrome My Pwd Tool.</string>
+    <string name="common_allow">Autoriser</string>
+    <string name="common_deny">Refuser</string>
+    <string name="update_download">Télécharger</string>
+    <string name="common_dismiss_cd">Fermer</string>
+    <string name="entry_select_placeholder">Sélectionnez une entrée</string>
+    <string name="biometric_prompt_title">Déverrouiller MyPwdTool</string>
+    <string name="biometric_key_not_found_error">Clé introuvable — ressaisissez votre mot de passe maître</string>
+    <string name="biometric_decryption_failed_error">Échec du déchiffrement — ressaisissez votre mot de passe maître</string>
+    <string name="update_banner_notice">MyPwdTool %1$s est disponible.</string>
 </resources>

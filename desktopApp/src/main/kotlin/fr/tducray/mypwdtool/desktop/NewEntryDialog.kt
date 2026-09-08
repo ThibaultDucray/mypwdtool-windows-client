@@ -51,10 +51,12 @@ import fr.tducray.mypwdtool.favicon.FaviconService
 import fr.tducray.mypwdtool.favicon.extractDomain
 import fr.tducray.mypwdtool.security.SecurityEventLogger
 import fr.tducray.mypwdtool.security.SecurityEventType
+import fr.tducray.mypwdtool.shared.resources.*
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.VaultDatabase
+import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.util.UUID
 
@@ -133,7 +135,7 @@ fun NewEntryDialog(
     // exactly this: an independent, resizable window, centered on the parent.
     DialogWindow(
         onCloseRequest = onDismiss,
-        title = "New entry",
+        title = stringResource(Res.string.entry_new_title),
         state = rememberDialogState(size = DpSize(560.dp, 720.dp), position = WindowPosition(Alignment.Center)),
     ) {
         Surface(color = androidx.compose.ui.graphics.Color.White) {
@@ -153,7 +155,7 @@ fun NewEntryDialog(
                             CompactTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                placeholder = "Name",
+                                placeholder = stringResource(Res.string.field_name),
                                 textStyle = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier
                                     .weight(1f)
@@ -166,15 +168,16 @@ fun NewEntryDialog(
                     Spacer(Modifier.height(12.dp))
 
                     if (entryType == EntryType.LOGIN) {
-                        SectionLabel("General")
+                        SectionLabel(stringResource(Res.string.section_general))
+                        val removeText = stringResource(Res.string.common_remove)
                         SectionCard {
-                            FieldBox("Username", username, { username = it }, trailing = { CopyIconButton(clipboard, username) })
+                            FieldBox(stringResource(Res.string.field_username), username, { username = it }, trailing = { CopyIconButton(clipboard, username) })
                             websites.forEachIndexed { idx, url ->
                                 Spacer(Modifier.height(6.dp))
-                                FieldBox("URL", url, { newVal -> websites = websites.toMutableList().also { it[idx] = newVal } }, trailing = {
+                                FieldBox(stringResource(Res.string.field_website), url, { newVal -> websites = websites.toMutableList().also { it[idx] = newVal } }, trailing = {
                                     if (websites.size > 1) {
                                         SmallIconButton(onClick = { websites = websites.toMutableList().also { it.removeAt(idx) } }) {
-                                            Icon(Icons.Filled.RemoveCircle, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Filled.RemoveCircle, contentDescription = removeText, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 })
@@ -183,23 +186,25 @@ fun NewEntryDialog(
                             TextButton(onClick = { websites = websites + "" }) {
                                 Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Add URL")
+                                Text(stringResource(Res.string.entry_add_url))
                             }
                         }
                         Spacer(Modifier.height(12.dp))
 
-                        SectionLabel("Password")
+                        SectionLabel(stringResource(Res.string.field_password))
+                        val toggleVisibilityText = stringResource(Res.string.common_toggle_visibility_cd)
+                        val generateText = stringResource(Res.string.entry_generate_password_cd)
                         SectionCard {
                             FieldBox(
-                                "Password", password, { password = it },
+                                stringResource(Res.string.field_password), password, { password = it },
                                 isPassword = !showPassword,
                                 trailing = {
                                     SmallIconButton(onClick = { showPassword = !showPassword }) {
-                                        Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
+                                        Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityText)
                                     }
                                     CopyIconButton(clipboard, password)
                                     SmallIconButton(onClick = { password = generatePassword() }) {
-                                        Icon(Icons.Filled.Casino, contentDescription = "Generate")
+                                        Icon(Icons.Filled.Casino, contentDescription = generateText)
                                     }
                                 },
                             )
@@ -220,34 +225,35 @@ fun NewEntryDialog(
                     }
 
                     if (entryType == EntryType.CARD) {
-                        SectionLabel("Credit Card")
+                        SectionLabel(stringResource(Res.string.section_credit_card))
+                        val toggleVisibilityCardText = stringResource(Res.string.common_toggle_visibility_cd)
                         SectionCard {
                             FieldBox(
-                                "Number",
+                                stringResource(Res.string.field_card_number),
                                 if (cardNumberFocused) cardNumber else formatCardNumber(cardNumber),
                                 { cardNumber = it.filter(Char::isDigit).take(19) },
                                 onFocusChanged = { cardNumberFocused = it.isFocused },
                                 trailing = { CopyIconButton(clipboard, cardNumber) },
                             )
                             Spacer(Modifier.height(6.dp))
-                            FieldBox("Expires", cardExpiry, { cardExpiry = it })
+                            FieldBox(stringResource(Res.string.field_card_expires), cardExpiry, { cardExpiry = it })
                             Spacer(Modifier.height(6.dp))
-                            FieldBox("CVV", cardCvv, { cardCvv = it }, isPassword = !showCvv, trailing = {
+                            FieldBox(stringResource(Res.string.field_card_cvv), cardCvv, { cardCvv = it }, isPassword = !showCvv, trailing = {
                                 SmallIconButton(onClick = { showCvv = !showCvv }) {
-                                    Icon(if (showCvv) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
+                                    Icon(if (showCvv) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityCardText)
                                 }
                             })
                             Spacer(Modifier.height(6.dp))
-                            FieldBox("PIN", cardPin, { cardPin = it }, isPassword = !showPin, trailing = {
+                            FieldBox(stringResource(Res.string.field_card_pin), cardPin, { cardPin = it }, isPassword = !showPin, trailing = {
                                 SmallIconButton(onClick = { showPin = !showPin }) {
-                                    Icon(if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = "Toggle visibility")
+                                    Icon(if (showPin) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityCardText)
                                 }
                             })
                         }
                         Spacer(Modifier.height(12.dp))
                     }
 
-                    SectionLabel("Note")
+                    SectionLabel(stringResource(Res.string.section_note))
                     SectionCard {
                         androidx.compose.foundation.text.BasicTextField(
                             value = note,
@@ -273,9 +279,9 @@ fun NewEntryDialog(
                     Modifier.fillMaxWidth().padding(16.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) }
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { save() }, enabled = name.isNotBlank()) { Text("Save") }
+                    Button(onClick = { save() }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.common_save)) }
                 }
             }
         }

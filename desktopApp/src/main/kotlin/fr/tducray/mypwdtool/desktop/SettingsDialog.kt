@@ -252,7 +252,7 @@ fun SettingsDialog(
                 SectionLabel(stringResource(Res.string.settings_about_section))
                 SettingsCard {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(appLogo, contentDescription = "MyPwdTool", modifier = Modifier.size(48.dp))
+                        Image(appLogo, contentDescription = stringResource(Res.string.app_name), modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(6.dp))
                         Text("MyPwdTool", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
@@ -276,7 +276,7 @@ fun SettingsDialog(
             )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },
     )
 
     if (showChangePassword) {

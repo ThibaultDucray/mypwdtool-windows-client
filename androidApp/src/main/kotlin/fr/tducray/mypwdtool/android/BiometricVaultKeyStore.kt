@@ -96,6 +96,10 @@ object BiometricVaultKeyStore {
         activity: FragmentActivity,
         vaultId: String,
         reason: String,
+        promptTitle: String,
+        negativeButtonText: String,
+        keyNotFoundError: String,
+        decryptionFailedError: String,
         onSuccess: (ByteArray) -> Unit,
         onCancel: () -> Unit,
         onError: (String) -> Unit,
@@ -105,7 +109,7 @@ object BiometricVaultKeyStore {
         val ivB64 = prefs(activity).getString(ivKey(vaultId), null)
         val dataB64 = prefs(activity).getString(dataKey(vaultId), null)
         if (key == null || ivB64 == null || dataB64 == null) {
-            onError("Key not found — re-enter your master password")
+            onError(keyNotFoundError)
             return
         }
 
@@ -120,7 +124,7 @@ object BiometricVaultKeyStore {
                     // Key unusable for some other reason (e.g. corrupted prefs entry) — clear it
                     // so hasKey() stops offering biometric unlock until the next password unlock.
                     clear(activity, vaultId)
-                    onError(e.message ?: "Decryption failed — re-enter your master password")
+                    onError(e.message ?: decryptionFailedError)
                 }
             }
 
@@ -142,9 +146,9 @@ object BiometricVaultKeyStore {
         })
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock My Pwd Tool")
+            .setTitle(promptTitle)
             .setSubtitle(reason)
-            .setNegativeButtonText("Use master password")
+            .setNegativeButtonText(negativeButtonText)
             .build()
 
         prompt.authenticate(promptInfo)

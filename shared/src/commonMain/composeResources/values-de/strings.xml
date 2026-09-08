@@ -365,4 +365,28 @@
     <string name="terms_decline_confirm_title">Ohne Zustimmung beenden?</string>
     <string name="terms_decline_confirm_body">MyPwdTool kann ohne Zustimmung zu den Allgemeinen Geschäftsbedingungen nicht verwendet werden. Die App wird jetzt geschlossen.</string>
     <string name="terms_confirm_quit">Beenden</string>
+
+    <string name="cmp_master_password_changed">Master-Passwort geändert.</string>
+    <string name="field_current_password">Aktuelles Passwort</string>
+    <string name="field_new_password">Neues Passwort</string>
+    <string name="field_confirm_new_password">Neues Passwort bestätigen</string>
+    <string name="common_change">Ändern</string>
+    <string name="cmp_new_password_empty">Das neue Passwort darf nicht leer sein</string>
+    <string name="cmp_wrong_current_password">Aktuelles Passwort falsch</string>
+
+    <string name="entry_type_login">Login</string>
+    <string name="entry_type_card">Karte</string>
+    <string name="biometric_use_master_password">Master-Passwort verwenden</string>
+
+    <string name="chrome_pairing_title">Verbindung der Chrome-Erweiterung zulassen?</string>
+    <string name="chrome_pairing_body">Eine Chrome-Erweiterung auf diesem Computer fordert Zugriff auf MyPwdTool an. Genehmigen Sie dies nur, wenn Sie gerade selbst die My Pwd Tool Chrome-Erweiterung installiert oder verwendet haben.</string>
+    <string name="common_allow">Zulassen</string>
+    <string name="common_deny">Ablehnen</string>
+    <string name="update_download">Herunterladen</string>
+    <string name="common_dismiss_cd">Schließen</string>
+    <string name="entry_select_placeholder">Eintrag auswählen</string>
+    <string name="biometric_prompt_title">MyPwdTool entsperren</string>
+    <string name="biometric_key_not_found_error">Schlüssel nicht gefunden — geben Sie Ihr Master-Passwort erneut ein</string>
+    <string name="biometric_decryption_failed_error">Entschlüsselung fehlgeschlagen — geben Sie Ihr Master-Passwort erneut ein</string>
+    <string name="update_banner_notice">MyPwdTool %1$s ist verfügbar.</string>
 </resources>

@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.dp
 import fr.tducray.mypwdtool.crypto.CryptoManager
 import fr.tducray.mypwdtool.security.SecurityEventLogger
 import fr.tducray.mypwdtool.security.SecurityEventType
+import fr.tducray.mypwdtool.shared.resources.*
 import fr.tducray.mypwdtool.vault.VaultDatabase
+import org.jetbrains.compose.resources.stringResource
 import javax.crypto.AEADBadTagException
 
 /** Change-master-password flow: verify the current password actually unwraps the existing DEK,
@@ -35,18 +37,23 @@ fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securityLogger
     var error by remember { mutableStateOf<String?>(null) }
     var success by remember { mutableStateOf(false) }
 
+    val vaultCorruptedError = stringResource(Res.string.unlock_vault_corrupted)
+    val newPasswordEmptyError = stringResource(Res.string.cmp_new_password_empty)
+    val passwordsMismatchError = stringResource(Res.string.unlock_passwords_dont_match)
+    val wrongCurrentPasswordError = stringResource(Res.string.cmp_wrong_current_password)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change master password") },
+        title = { Text(stringResource(Res.string.settings_change_master_password)) },
         text = {
             if (success) {
-                Text("Master password changed.", color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(Res.string.cmp_master_password_changed), color = MaterialTheme.colorScheme.primary)
             } else {
                 Column {
                     OutlinedTextField(
                         value = currentPassword,
                         onValueChange = { currentPassword = it; error = null },
-                        label = { Text("Current password") },
+                        label = { Text(stringResource(Res.string.field_current_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -55,7 +62,7 @@ fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securityLogger
                     OutlinedTextField(
                         value = newPassword,
                         onValueChange = { newPassword = it; error = null },
-                        label = { Text("New password") },
+                        label = { Text(stringResource(Res.string.field_new_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -64,7 +71,7 @@ fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securityLogger
                     OutlinedTextField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it; error = null },
-                        label = { Text("Confirm new password") },
+                        label = { Text(stringResource(Res.string.field_confirm_new_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -78,22 +85,22 @@ fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securityLogger
         },
         confirmButton = {
             if (success) {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) }
             } else {
                 TextButton(onClick = {
                     val params = db.getKDFParams()
                     val wrapped = db.getWrappedDEK()
                     val vaultId = db.vaultId
                     when {
-                        params == null || wrapped == null || vaultId == null -> error = "Vault is corrupted — missing keys"
-                        newPassword.isEmpty() -> error = "New password can't be empty"
-                        newPassword != confirmPassword -> error = "Passwords don't match"
+                        params == null || wrapped == null || vaultId == null -> error = vaultCorruptedError
+                        newPassword.isEmpty() -> error = newPasswordEmptyError
+                        newPassword != confirmPassword -> error = passwordsMismatchError
                         else -> {
                             try {
                                 val currentKek = CryptoManager.deriveKey(currentPassword, params.salt, params.iterations)
                                 val unwrapped = CryptoManager.unwrapDEK(wrapped, currentKek)
                                 if (!unwrapped.contentEquals(dek)) {
-                                    error = "Wrong current password"
+                                    error = wrongCurrentPasswordError
                                 } else {
                                     val newSalt = CryptoManager.generateSalt()
                                     val newKek = CryptoManager.deriveKey(newPassword, newSalt, params.iterations)
@@ -103,15 +110,15 @@ fun ChangeMasterPasswordDialog(db: VaultDatabase, dek: ByteArray, securityLogger
                                     success = true
                                 }
                             } catch (e: AEADBadTagException) {
-                                error = "Wrong current password"
+                                error = wrongCurrentPasswordError
                             } catch (e: Exception) {
-                                error = "Wrong current password"
+                                error = wrongCurrentPasswordError
                             }
                         }
                     }
-                }) { Text("Change") }
+                }) { Text(stringResource(Res.string.common_change)) }
             }
         },
-        dismissButton = { if (!success) TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { if (!success) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }

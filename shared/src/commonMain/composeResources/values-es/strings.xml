@@ -365,4 +365,28 @@
     <string name="terms_decline_confirm_title">¿Salir sin aceptar?</string>
     <string name="terms_decline_confirm_body">MyPwdTool no se puede usar sin aceptar los Términos y condiciones. La aplicación se cerrará ahora.</string>
     <string name="terms_confirm_quit">Salir</string>
+
+    <string name="cmp_master_password_changed">Contraseña maestra cambiada.</string>
+    <string name="field_current_password">Contraseña actual</string>
+    <string name="field_new_password">Nueva contraseña</string>
+    <string name="field_confirm_new_password">Confirmar nueva contraseña</string>
+    <string name="common_change">Cambiar</string>
+    <string name="cmp_new_password_empty">La nueva contraseña no puede estar vacía</string>
+    <string name="cmp_wrong_current_password">Contraseña actual incorrecta</string>
+
+    <string name="entry_type_login">Inicio de sesión</string>
+    <string name="entry_type_card">Tarjeta</string>
+    <string name="biometric_use_master_password">Usar contraseña maestra</string>
+
+    <string name="chrome_pairing_title">¿Permitir que la extensión de Chrome se conecte?</string>
+    <string name="chrome_pairing_body">Una extensión de Chrome en este ordenador está solicitando acceso a MyPwdTool. Apruébalo solo si tú mismo acabas de instalar o usar la extensión de Chrome My Pwd Tool.</string>
+    <string name="common_allow">Permitir</string>
+    <string name="common_deny">Denegar</string>
+    <string name="update_download">Descargar</string>
+    <string name="common_dismiss_cd">Cerrar</string>
+    <string name="entry_select_placeholder">Selecciona una entrada</string>
+    <string name="biometric_prompt_title">Desbloquear MyPwdTool</string>
+    <string name="biometric_key_not_found_error">Clave no encontrada — vuelve a introducir tu contraseña maestra</string>
+    <string name="biometric_decryption_failed_error">Error al descifrar — vuelve a introducir tu contraseña maestra</string>
+    <string name="update_banner_notice">MyPwdTool %1$s está disponible.</string>
 </resources>

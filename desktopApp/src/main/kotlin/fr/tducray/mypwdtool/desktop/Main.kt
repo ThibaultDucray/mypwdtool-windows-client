@@ -274,12 +274,12 @@ private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}, onLanguageChanged
     if (showPairingDialog) {
         AlertDialog(
             onDismissRequest = { showPairingDialog = false },
-            title = { Text("Allow Chrome extension to connect?") },
-            text = { Text("A Chrome extension on this computer is requesting access to MyPwdTool. Only approve this if you just installed or used the My Pwd Tool Chrome extension yourself.") },
+            title = { Text(stringResource(Res.string.chrome_pairing_title)) },
+            text = { Text(stringResource(Res.string.chrome_pairing_body)) },
             confirmButton = {
-                TextButton(onClick = { chromeHostServer.approvePairing(); showPairingDialog = false }) { Text("Allow") }
+                TextButton(onClick = { chromeHostServer.approvePairing(); showPairingDialog = false }) { Text(stringResource(Res.string.common_allow)) }
             },
-            dismissButton = { TextButton(onClick = { showPairingDialog = false }) { Text("Deny") } },
+            dismissButton = { TextButton(onClick = { showPairingDialog = false }) { Text(stringResource(Res.string.common_deny)) } },
         )
     }
 
@@ -340,7 +340,7 @@ private fun UpdateBanner(info: VersionInfo, onDismiss: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "MyPwdTool ${info.latest} is available.",
+            stringResource(Res.string.update_banner_notice, info.latest),
             color = MaterialTheme.colorScheme.onPrimary,
             fontSize = 13.sp,
             modifier = Modifier.weight(1f),
@@ -348,10 +348,10 @@ private fun UpdateBanner(info: VersionInfo, onDismiss: () -> Unit) {
         TextButton(onClick = {
             runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(info.url)) }
         }) {
-            Text("Download", color = MaterialTheme.colorScheme.onPrimary, fontSize = 13.sp)
+            Text(stringResource(Res.string.update_download), color = MaterialTheme.colorScheme.onPrimary, fontSize = 13.sp)
         }
         SmallIconButton(onClick = onDismiss) {
-            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.common_dismiss_cd), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -1034,7 +1034,7 @@ private fun VaultScreen(
             val currentEntry = selection?.let { id -> entries.firstOrNull { it.id == id } }
             if (currentEntry == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Select an entry", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.entry_select_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 EntryDetailPane(
@@ -2243,7 +2243,7 @@ internal fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardMan
     }) {
         Icon(
             if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-            contentDescription = "Copy",
+            contentDescription = stringResource(Res.string.common_copy_cd),
             tint = if (copied) Color(0xFF34A853) else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp),
         )

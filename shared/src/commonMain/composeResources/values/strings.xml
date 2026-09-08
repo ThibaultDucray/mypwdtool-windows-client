@@ -365,4 +365,28 @@
     <string name="terms_decline_confirm_title">Quit without accepting?</string>
     <string name="terms_decline_confirm_body">MyPwdTool cannot be used without accepting the Terms and Conditions. The app will now close.</string>
     <string name="terms_confirm_quit">Quit</string>
+
+    <string name="cmp_master_password_changed">Master password changed.</string>
+    <string name="field_current_password">Current password</string>
+    <string name="field_new_password">New password</string>
+    <string name="field_confirm_new_password">Confirm new password</string>
+    <string name="common_change">Change</string>
+    <string name="cmp_new_password_empty">New password can\'t be empty</string>
+    <string name="cmp_wrong_current_password">Wrong current password</string>
+
+    <string name="entry_type_login">Login</string>
+    <string name="entry_type_card">Card</string>
+    <string name="biometric_use_master_password">Use master password</string>
+
+    <string name="chrome_pairing_title">Allow Chrome extension to connect?</string>
+    <string name="chrome_pairing_body">A Chrome extension on this computer is requesting access to MyPwdTool. Only approve this if you just installed or used the My Pwd Tool Chrome extension yourself.</string>
+    <string name="common_allow">Allow</string>
+    <string name="common_deny">Deny</string>
+    <string name="update_download">Download</string>
+    <string name="common_dismiss_cd">Dismiss</string>
+    <string name="entry_select_placeholder">Select an entry</string>
+    <string name="biometric_prompt_title">Unlock MyPwdTool</string>
+    <string name="biometric_key_not_found_error">Key not found — re-enter your master password</string>
+    <string name="biometric_decryption_failed_error">Decryption failed — re-enter your master password</string>
+    <string name="update_banner_notice">MyPwdTool %1$s is available.</string>
 </resources>
