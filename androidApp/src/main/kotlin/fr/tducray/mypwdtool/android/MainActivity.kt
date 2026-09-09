@@ -2326,15 +2326,24 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: (
     val scope = rememberCoroutineScope()
     var joined by remember { mutableStateOf(syncStore.isConfigured) }
     var showCreate by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
+    var scannedCode by remember { mutableStateOf<String?>(null) }
 
     if (joined) {
         SyncStatusScreen(syncStore = syncStore, syncManager = syncManager, scope = scope, onDisabled = { joined = false }, onBack = onBack)
     } else if (showCreate) {
         CreateGroupScreen(syncManager = syncManager, scope = scope, onCreated = { joined = true }, onBack = { showCreate = false })
+    } else if (showScanner) {
+        QrScannerScreen(
+            onScanned = { code -> scannedCode = code; showScanner = false },
+            onBack = { showScanner = false },
+        )
     } else {
         JoinSyncScreen(
             syncManager = syncManager, scope = scope, onJoined = { joined = true }, onBack = onBack,
             onCreateGroup = { showCreate = true }.takeIf { canCreateGroup() },
+            onScanQr = { showScanner = true },
+            scannedCode = scannedCode, onScannedCodeConsumed = { scannedCode = null },
         )
     }
 }
@@ -2346,11 +2355,18 @@ private fun JoinSyncScreen(
     onJoined: () -> Unit,
     onBack: () -> Unit,
     onCreateGroup: (() -> Unit)? = null,
+    onScanQr: (() -> Unit)? = null,
+    scannedCode: String? = null,
+    onScannedCodeConsumed: () -> Unit = {},
 ) {
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
     var isJoining by remember { mutableStateOf(false) }
+
+    LaunchedEffect(scannedCode) {
+        scannedCode?.let { pairingCode = it; syncStatus = null; onScannedCodeConsumed() }
+    }
 
     Scaffold(
         topBar = {
@@ -2370,7 +2386,16 @@ private fun JoinSyncScreen(
         ) {
             FormSectionLabel(stringResource(Res.string.sync_join_a_group))
             FormSection {
-                FormField(pairingCode, { pairingCode = it; syncStatus = null }, stringResource(Res.string.field_pairing_code), minLines = 3)
+                FormField(
+                    pairingCode, { pairingCode = it; syncStatus = null }, stringResource(Res.string.field_pairing_code), minLines = 3,
+                    trailingIcon = onScanQr?.let { scan ->
+                        {
+                            IconButton(onClick = scan) {
+                                Icon(Icons.Filled.CameraAlt, contentDescription = stringResource(Res.string.sync_scan_qr_cd))
+                            }
+                        }
+                    },
+                )
                 FormField(deviceName, { deviceName = it }, stringResource(Res.string.field_device_name), showDivider = false)
             }
             Text(

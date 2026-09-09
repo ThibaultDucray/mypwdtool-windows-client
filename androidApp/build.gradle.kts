@@ -80,6 +80,15 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
 
     // Pure-Java QR code generation for the "Add a device" pairing-code display — matches
-    // desktopApp's own choice for the same feature (see its build.gradle.kts comment).
+    // desktopApp's own choice for the same feature (see its build.gradle.kts comment). Also
+    // reused for *decoding* (QrScanner.kt) — MultiFormatReader — so scanning needs no separate
+    // barcode library (e.g. ML Kit) or its Google Play Services dependency.
     implementation("com.google.zxing:core:3.5.3")
+
+    // Camera preview + frame analysis for QrScanner.kt's scan-to-join feature.
+    val cameraxVersion = "1.3.4"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
 }

@@ -168,6 +168,8 @@
     <string name="field_pairing_code">Pairing code</string>
     <string name="field_device_name">This device\'s name</string>
     <string name="sync_join_hint_android">Paste the pairing code shown on another device (Settings › Sync › Add a device).</string>
+    <string name="sync_scan_qr_cd">Scan a QR code</string>
+    <string name="sync_scan_qr_title">Scan QR code</string>
     <string name="sync_join_hint_desktop">Paste the pairing code shown on another device (Settings → Sync → Add device).</string>
     <string name="sync_join_failed">Failed: %1$s</string>
     <string name="sync_couldnt_join">Couldn\'t join: %1$s</string>

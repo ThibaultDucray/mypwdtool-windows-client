@@ -168,6 +168,8 @@
     <string name="field_pairing_code">Kopplungscode</string>
     <string name="field_device_name">Name dieses Geräts</string>
     <string name="sync_join_hint_android">Fügen Sie den auf einem anderen Gerät angezeigten Kopplungscode ein (Einstellungen › Synchronisierung › Gerät hinzufügen).</string>
+    <string name="sync_scan_qr_cd">QR-Code scannen</string>
+    <string name="sync_scan_qr_title">QR-Code scannen</string>
     <string name="sync_join_hint_desktop">Fügen Sie den auf einem anderen Gerät angezeigten Kopplungscode ein (Einstellungen → Synchronisierung → Gerät hinzufügen).</string>
     <string name="sync_join_failed">Fehlgeschlagen: %1$s</string>
     <string name="sync_couldnt_join">Beitritt fehlgeschlagen: %1$s</string>

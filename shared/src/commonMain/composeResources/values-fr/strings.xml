@@ -168,6 +168,8 @@
     <string name="field_pairing_code">Code d’appairage</string>
     <string name="field_device_name">Nom de cet appareil</string>
     <string name="sync_join_hint_android">Collez le code d’appairage affiché sur un autre appareil (Paramètres › Synchronisation › Ajouter un appareil).</string>
+    <string name="sync_scan_qr_cd">Scanner un code QR</string>
+    <string name="sync_scan_qr_title">Scanner le code QR</string>
     <string name="sync_join_hint_desktop">Collez le code d’appairage affiché sur un autre appareil (Paramètres → Synchronisation → Ajouter un appareil).</string>
     <string name="sync_join_failed">Échec : %1$s</string>
     <string name="sync_couldnt_join">Impossible de rejoindre : %1$s</string>
