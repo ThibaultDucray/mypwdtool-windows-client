@@ -265,6 +265,16 @@
     <string name="activity_backup_exported">Sicherung exportiert</string>
     <string name="activity_backup_imported">Sicherung importiert</string>
     <string name="activity_csv_imported">CSV importiert</string>
+    <string name="activity_entry_imported_from_vault">Eintrag aus einem anderen Tresor kopiert</string>
+    <string name="activity_entry_exported_to_vault">Eintrag in einen anderen Tresor kopiert</string>
+    <string name="vault_transfer_cd">In einen anderen Tresor kopieren oder verschieben</string>
+    <string name="vault_transfer_copy_title">In Tresor kopieren</string>
+    <string name="vault_transfer_move_title">In Tresor verschieben</string>
+    <string name="vault_transfer_password_hint">Master-Passwort von %1$s</string>
+    <string name="vault_transfer_password_footer">Erforderlich, um den Eintrag für den Zieltresor neu zu verschlüsseln.</string>
+    <string name="vault_transfer_move_checkbox">Verschieben (nach dem Kopieren aus diesem Tresor löschen)</string>
+    <string name="vault_transfer_copy_button">Kopieren</string>
+    <string name="vault_transfer_move_button">Verschieben</string>
 
     <string name="vault_new_title">Neuer Tresor</string>
     <string name="vault_switch_title">Tresor wechseln</string>
@@ -399,4 +409,12 @@
     <string name="time_day_singular_ago">vor 1 Tag</string>
     <string name="time_days_ago">vor %1$d Tagen</string>
     <string name="settings_enable_autofill">Autofill aktivieren</string>
+    <string name="activity_sync_group_created">Synchronisierungsgruppe erstellt</string>
+    <string name="activity_sync_group_creation_expired">Tester-Synchronisierungsgruppe abgelaufen — getrennt</string>
+    <string name="sync_create_group_tab">Gruppe erstellen (Tester)</string>
+    <string name="sync_join_group_tab">Gruppe beitreten</string>
+    <string name="sync_create_group_title">Synchronisierungsgruppe erstellen</string>
+    <string name="sync_create_group_hint">Dies erstellt eine völlig neue Synchronisierungsgruppe mit diesem Gerät als erstem Mitglied — eine reine Testerfunktion, die in der öffentlichen Version nicht verfügbar ist.</string>
+    <string name="sync_create">Erstellen</string>
+    <string name="sync_creating">Wird erstellt…</string>
 </resources>

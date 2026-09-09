@@ -265,6 +265,16 @@
     <string name="activity_backup_exported">Backup exported</string>
     <string name="activity_backup_imported">Backup imported</string>
     <string name="activity_csv_imported">CSV imported</string>
+    <string name="activity_entry_imported_from_vault">Entry copied from another vault</string>
+    <string name="activity_entry_exported_to_vault">Entry copied to another vault</string>
+    <string name="vault_transfer_cd">Copy or move to another vault</string>
+    <string name="vault_transfer_copy_title">Copy to vault</string>
+    <string name="vault_transfer_move_title">Move to vault</string>
+    <string name="vault_transfer_password_hint">Master password of %1$s</string>
+    <string name="vault_transfer_password_footer">Required to re-encrypt the entry for the destination vault.</string>
+    <string name="vault_transfer_move_checkbox">Move (delete from this vault after copying)</string>
+    <string name="vault_transfer_copy_button">Copy</string>
+    <string name="vault_transfer_move_button">Move</string>
 
     <string name="vault_new_title">New Vault</string>
     <string name="vault_switch_title">Switch Vault</string>
@@ -399,4 +409,12 @@
     <string name="time_day_singular_ago">1 day ago</string>
     <string name="time_days_ago">%1$d days ago</string>
     <string name="settings_enable_autofill">Enable Autofill</string>
+    <string name="activity_sync_group_created">Sync group created</string>
+    <string name="activity_sync_group_creation_expired">Tester sync group expired — disconnected</string>
+    <string name="sync_create_group_tab">Create a group (tester)</string>
+    <string name="sync_join_group_tab">Join a group</string>
+    <string name="sync_create_group_title">Create a sync group</string>
+    <string name="sync_create_group_hint">This creates a brand-new sync group with this device as the first member — a tester-only capability, not available in the public release.</string>
+    <string name="sync_create">Create</string>
+    <string name="sync_creating">Creating…</string>
 </resources>

@@ -12,6 +12,7 @@ import fr.tducray.mypwdtool.vault.VaultStorage
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.util.UUID
 
 /**
  * Port of `Sync/SyncStore.swift`, minus vault-scoping (v1 scope is single-vault only, see
@@ -40,6 +41,8 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         const val SEND_TOKEN = "sync_send_token"
         const val RECV_TOKEN = "sync_recv_token"
         const val SGK = "sync_sgk"
+        const val CREATED_BY_THIS_DEVICE = "sync_created_by_this_device"
+        const val PENDING_TRANSFER_IDS = "sync_pending_transfer_ids"
 
         const val MAX_APPLIED_EVENTS = 10_000
         // Pseudo entry id for AAD scoping of sync secrets — these aren't vault entries, but
@@ -151,6 +154,42 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         db.setSetting(APPLIED_EVENTS, json.encodeToString(ListSerializer(String.serializer()), updated))
     }
 
+    /** Distinguishes "this device started the group" from "this device joined a group someone
+     * else started" — both `createGroup()` and `joinGroup()` otherwise leave [isConfigured] in an
+     * identical state. Only ever set `true` by `createGroup()` (gated at the call site by
+     * `canCreateGroup()` in MainActivity.kt); used by `VaultScreen`'s expiry check to decide
+     * whether it, specifically, should self-revoke once `canCreateGroup()` stops returning true. */
+    var createdByThisDevice: Boolean
+        get() = db.getSetting(CREATED_BY_THIS_DEVICE) == "true"
+        set(value) = db.setSetting(CREATED_BY_THIS_DEVICE, value.toString())
+
+    /** Entries written by [fr.tducray.mypwdtool.vault.VaultTransferService] into this vault while
+     * it was inactive (i.e. not the currently unlocked one) — drained by [SyncManager.startEngine]
+     * on the next unlock so a copied/moved entry actually reaches the sync group instead of
+     * silently staying local until some unrelated edit touches it. Persisted inside this vault's
+     * own settings table (via [db]), not a separate keyed-by-vault-id store — so, unlike Swift's
+     * equivalent (`SyncStore.addPendingTransferEntryID`/`drainPendingTransferEntryIDs`, scoped by
+     * `UserDefaults` and vulnerable to a registry-id/file-internal-id mix-up, see the 2026-09
+     * Swift bugfix), there is no second id to keep in sync with this one: whichever [VaultStorage]
+     * this class is constructed with is unambiguously the vault this list belongs to. */
+    fun addPendingTransferEntryID(id: UUID) {
+        val ids = pendingTransferEntryIds
+        if (id !in ids) {
+            db.setSetting(PENDING_TRANSFER_IDS, json.encodeToString(ListSerializer(String.serializer()), (ids + id).map { it.toString() }))
+        }
+    }
+
+    private val pendingTransferEntryIds: List<UUID>
+        get() = db.getSetting(PENDING_TRANSFER_IDS)?.let {
+            try { json.decodeFromString(ListSerializer(String.serializer()), it).mapNotNull { s -> runCatching { UUID.fromString(s) }.getOrNull() } } catch (e: Exception) { emptyList() }
+        } ?: emptyList()
+
+    fun drainPendingTransferEntryIDs(): List<UUID> {
+        val ids = pendingTransferEntryIds
+        if (ids.isNotEmpty()) db.setSetting(PENDING_TRANSFER_IDS, json.encodeToString(ListSerializer(String.serializer()), emptyList()))
+        return ids
+    }
+
     /** True once every field required to run the sync engine is present. */
     val isConfigured: Boolean
         get() = isEnabled &&
@@ -174,6 +213,7 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         db.setSetting(SEND_TOKEN, "")
         db.setSetting(RECV_TOKEN, "")
         db.setSetting(SGK, "")
+        createdByThisDevice = false
         // revokedInboxIds intentionally NOT cleared — matches Swift's clearAll(), so tombstones
         // survive a leave/rejoin cycle.
     }

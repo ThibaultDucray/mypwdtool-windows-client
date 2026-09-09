@@ -265,6 +265,16 @@
     <string name="activity_backup_exported">Copia de seguridad exportada</string>
     <string name="activity_backup_imported">Copia de seguridad importada</string>
     <string name="activity_csv_imported">CSV importado</string>
+    <string name="activity_entry_imported_from_vault">Entrada copiada desde otra bóveda</string>
+    <string name="activity_entry_exported_to_vault">Entrada copiada a otra bóveda</string>
+    <string name="vault_transfer_cd">Copiar o mover a otra bóveda</string>
+    <string name="vault_transfer_copy_title">Copiar a la bóveda</string>
+    <string name="vault_transfer_move_title">Mover a la bóveda</string>
+    <string name="vault_transfer_password_hint">Contraseña maestra de %1$s</string>
+    <string name="vault_transfer_password_footer">Necesaria para volver a cifrar la entrada para la bóveda de destino.</string>
+    <string name="vault_transfer_move_checkbox">Mover (eliminar de esta bóveda tras copiar)</string>
+    <string name="vault_transfer_copy_button">Copiar</string>
+    <string name="vault_transfer_move_button">Mover</string>
 
     <string name="vault_new_title">Nueva bóveda</string>
     <string name="vault_switch_title">Cambiar de bóveda</string>
@@ -399,4 +409,12 @@
     <string name="time_day_singular_ago">hace 1 día</string>
     <string name="time_days_ago">hace %1$d días</string>
     <string name="settings_enable_autofill">Activar el autocompletado</string>
+    <string name="activity_sync_group_created">Grupo de sincronización creado</string>
+    <string name="activity_sync_group_creation_expired">Grupo de sincronización de prueba caducado — desconectado</string>
+    <string name="sync_create_group_tab">Crear un grupo (probador)</string>
+    <string name="sync_join_group_tab">Unirse a un grupo</string>
+    <string name="sync_create_group_title">Crear un grupo de sincronización</string>
+    <string name="sync_create_group_hint">Esto crea un grupo de sincronización completamente nuevo con este dispositivo como primer miembro — una capacidad exclusiva para probadores, no disponible en la versión pública.</string>
+    <string name="sync_create">Crear</string>
+    <string name="sync_creating">Creando…</string>
 </resources>

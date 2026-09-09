@@ -21,6 +21,12 @@ import fr.tducray.mypwdtool.vault.VaultDatabase
  * mapping that doesn't exist anywhere in this codebase — mirrors Swift's own no-host fallback in
  * `AutoFillCredentialListView`. */
 internal object AutofillDatasetBuilder {
+    /** Android's autofill dropdown is a plain system-rendered list with no search box we can add
+     * to it — so for the no-domain-match fallback (a native app, or a site with no saved website
+     * match), the only lever available is capping how many datasets we hand back. Domain-matched
+     * results are never capped: those are already a small, relevant set by construction. */
+    private const val MAX_FALLBACK_CANDIDATES = 6
+
     fun build(context: Context, db: VaultDatabase, dek: ByteArray, form: AutofillFormInfo): FillResponse? {
         val vaultId = db.vaultId?.toString() ?: return null
         val allLogins = db.fetchActiveEntries().filter { it.entryType == EntryType.LOGIN && it.encryptedPassword != null }
@@ -29,7 +35,9 @@ internal object AutofillDatasetBuilder {
             val target = extractDomain(host)
             allLogins.filter { entry -> entry.websites.any { extractDomain(it) == target } }
         } ?: emptyList()
-        val candidates = matched.ifEmpty { allLogins }
+        val candidates = matched.ifEmpty {
+            allLogins.sortedByDescending { it.updatedAt }.take(MAX_FALLBACK_CANDIDATES)
+        }
         if (candidates.isEmpty()) return null
 
         val responseBuilder = FillResponse.Builder()

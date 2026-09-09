@@ -20,6 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1042,6 +1044,7 @@ private fun VaultScreen(
                     entry = currentEntry,
                     db = db,
                     dek = dek,
+                    activeVault = activeVault,
                     syncManager = syncManager,
                     faviconService = faviconService,
                     securityLogger = securityLogger,
@@ -1638,6 +1641,7 @@ private fun EntryDetailPane(
     entry: Entry,
     db: VaultDatabase,
     dek: ByteArray,
+    activeVault: VaultRecord,
     syncManager: SyncManager,
     faviconService: FaviconService,
     securityLogger: SecurityEventLogger,
@@ -1645,6 +1649,8 @@ private fun EntryDetailPane(
     onDeleted: () -> Unit,
     onDirtyChanged: (Boolean) -> Unit = {},
 ) {
+    var showVaultTransfer by remember { mutableStateOf(false) }
+    val otherVaults = remember { VaultRegistry.loadVaults().filter { it.id != activeVault.id } }
     val clipboard = LocalClipboardManager.current
     val vaultId = db.vaultId?.toString() ?: "unknown-vault"
 
@@ -1854,6 +1860,11 @@ private fun EntryDetailPane(
                 enabled = name.isNotBlank() && isDirty,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             ) { Text(stringResource(Res.string.common_save), fontSize = 13.sp) }
+            if (entry.deletedAt == null && otherVaults.isNotEmpty()) {
+                SmallIconButton(onClick = { showVaultTransfer = true }) {
+                    Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = stringResource(Res.string.vault_transfer_cd), modifier = Modifier.size(18.dp))
+                }
+            }
             SmallIconButton(onClick = { toggleFavorite() }) {
                 Icon(
                     if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -2111,6 +2122,91 @@ private fun EntryDetailPane(
             confirmButton = { TextButton(onClick = { showHistory = false }) { Text(stringResource(Res.string.common_close)) } },
         )
     }
+
+    if (showVaultTransfer) {
+        VaultTransferDialog(
+            otherVaults = otherVaults,
+            onDismiss = { showVaultTransfer = false },
+            onTransfer = { targetVault, targetPassword, isMove ->
+                VaultTransferService.transfer(
+                    entryId = entry.id, sourceDb = db, sourceDek = dek,
+                    sourceVaultName = activeVault.name, sourceSecurityLogger = securityLogger, sourceSyncManager = syncManager,
+                    targetVault = targetVault, targetPassword = targetPassword, deleteFromSource = isMove,
+                )
+                showVaultTransfer = false
+                if (isMove) onDeleted() else onSaved(entry)
+            },
+        )
+    }
+}
+
+@Composable
+private fun VaultTransferDialog(otherVaults: List<VaultRecord>, onDismiss: () -> Unit, onTransfer: (VaultRecord, String, Boolean) -> Unit) {
+    var selectedVault by remember { mutableStateOf<VaultRecord?>(otherVaults.firstOrNull()) }
+    var targetPassword by remember { mutableStateOf("") }
+    var isMove by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var isTransferring by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    AlertDialog(
+        onDismissRequest = { if (!isTransferring) onDismiss() },
+        title = { Text(stringResource(if (isMove) Res.string.vault_transfer_move_title else Res.string.vault_transfer_copy_title)) },
+        text = {
+            Column {
+                otherVaults.forEach { vault ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { selectedVault = vault }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selectedVault?.id == vault.id, onClick = { selectedVault = vault })
+                        Spacer(Modifier.width(8.dp))
+                        Text(vault.name)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = targetPassword, onValueChange = { targetPassword = it; error = null },
+                    label = { Text(stringResource(Res.string.vault_transfer_password_hint, selectedVault?.name.orEmpty())) },
+                    visualTransformation = PasswordVisualTransformation(), singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(Res.string.vault_transfer_password_footer), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().clickable { isMove = !isMove }.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isMove, onCheckedChange = { isMove = it })
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(Res.string.vault_transfer_move_checkbox), fontSize = 12.sp)
+                }
+                error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            if (isTransferring) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp))
+            } else {
+                TextButton(
+                    enabled = selectedVault != null && targetPassword.isNotEmpty(),
+                    onClick = {
+                        val vault = selectedVault ?: return@TextButton
+                        isTransferring = true
+                        scope.launch {
+                            try {
+                                onTransfer(vault, targetPassword, isMove)
+                            } catch (e: Exception) {
+                                error = e.message ?: e.javaClass.simpleName
+                                isTransferring = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(if (isMove) Res.string.vault_transfer_move_button else Res.string.vault_transfer_copy_button)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !isTransferring) { Text(stringResource(Res.string.common_cancel)) } },
+    )
 }
 
 @Composable
@@ -2351,6 +2447,10 @@ private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compo
     SecurityEventType.PASSWORD_HISTORY_REVEALED -> Icons.Filled.History to Color(0xFF9C27B0)
     SecurityEventType.PASSWORD_COPIED -> Icons.Filled.ContentCopy to Color(0xFF9C27B0)
     SecurityEventType.SYNC_GROUP_JOINED -> Icons.Filled.CloudDone to Color(0xFF009688)
+    // Android tester-flavor-only events — never actually logged on desktop, but SecurityEventType
+    // is a shared enum with an exhaustive `when` here, so both branches must exist regardless.
+    SecurityEventType.SYNC_GROUP_CREATED -> Icons.Filled.CloudDone to Color(0xFF009688)
+    SecurityEventType.SYNC_GROUP_CREATION_EXPIRED -> Icons.Filled.CloudOff to Color(0xFFFF9800)
     SecurityEventType.DEVICE_REVOKED -> Icons.Filled.GppBad to Color(0xFFEA4335)
     SecurityEventType.SELF_REVOKED -> Icons.Filled.Warning to Color(0xFFEA4335)
     SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to Color(0xFF009688)
@@ -2359,6 +2459,8 @@ private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compo
     SecurityEventType.BACKUP_EXPORTED -> Icons.Filled.Upload to Color(0xFF009688)
     SecurityEventType.BACKUP_IMPORTED -> Icons.Filled.Download to Color(0xFF009688)
     SecurityEventType.CSV_IMPORTED -> Icons.Filled.Download to Color(0xFF009688)
+    SecurityEventType.ENTRY_IMPORTED_FROM_VAULT -> Icons.Filled.Inbox to Color(0xFF009688)
+    SecurityEventType.ENTRY_EXPORTED_TO_VAULT -> Icons.AutoMirrored.Filled.Send to Color(0xFF009688)
     null -> Icons.Filled.History to Color(0xFF9E9E9E)
 }
 

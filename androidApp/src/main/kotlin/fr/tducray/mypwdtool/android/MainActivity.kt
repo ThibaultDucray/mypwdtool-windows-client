@@ -21,6 +21,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -599,6 +602,7 @@ private fun VaultScreen(
                 db.vaultId?.let { BiometricVaultKeyStore.clear(context, it.toString()) }
                 onLock()
             },
+            unlimitedInvites = canCreateGroup(),
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
     val passwordHealthController = remember { PasswordHealthController(db, dek) }
@@ -609,6 +613,16 @@ private fun VaultScreen(
         refresh()
     }
     LaunchedEffect(Unit) { purgeBin() }
+    // Mirrors the real-world case this same canCreateGroup() check will handle once Play Billing
+    // exists: a device that created a group loses its entitlement (subscription lapses, or here,
+    // the beta build's hardcoded window closes) → leave the group, non-destructively (leaveGroup,
+    // not performSelfRevocation — no vault wipe, just disconnect).
+    LaunchedEffect(Unit) {
+        if (syncStore.createdByThisDevice && !canCreateGroup()) {
+            syncManager.leaveGroup()
+            securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATION_EXPIRED)
+        }
+    }
 
     // Battery/network discipline matching the iOS client's explicit choice (2026-09-04, confirmed
     // by reading mypwdtoolApp.swift's scenePhase handler): iOS stops the engine on `.background`
@@ -669,7 +683,7 @@ private fun VaultScreen(
                 route = VaultRoute.List
             } else {
                 EntryFormScreen(
-                    db = db, dek = dek, existing = entry, securityLogger = securityLogger, syncManager = syncManager,
+                    db = db, dek = dek, existing = entry, activeVault = activeVault, securityLogger = securityLogger, syncManager = syncManager,
                     faviconService = faviconService,
                     onBack = { route = VaultRoute.List },
                     onSaved = { refresh(); route = VaultRoute.List },
@@ -678,7 +692,7 @@ private fun VaultScreen(
             }
         }
         is VaultRoute.New -> EntryFormScreen(
-            db = db, dek = dek, existing = null, securityLogger = securityLogger, syncManager = syncManager,
+            db = db, dek = dek, existing = null, activeVault = activeVault, securityLogger = securityLogger, syncManager = syncManager,
             faviconService = faviconService,
             onBack = { route = VaultRoute.List },
             onSaved = { refresh(); route = VaultRoute.List },
@@ -1159,7 +1173,7 @@ private fun SearchScopeChipsRow(current: SearchScope, onChange: (SearchScope) ->
  * and edit into separate screens, so this doesn't either.
  */
 @Composable
-private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, syncManager: SyncManager, faviconService: fr.tducray.mypwdtool.favicon.FaviconService, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
+private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?, activeVault: VaultRecord, securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger, syncManager: SyncManager, faviconService: fr.tducray.mypwdtool.favicon.FaviconService, onBack: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit) {
     val vaultId = db.vaultId?.toString() ?: "unknown-vault"
     val entryId = existing?.id ?: UUID.randomUUID()
     val clipboard = LocalClipboardManager.current
@@ -1295,6 +1309,10 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     fun requestBack() { if (isDirty) showDiscardConfirm = true else onBack() }
     androidx.activity.compose.BackHandler(enabled = isDirty) { showDiscardConfirm = true }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showVaultTransfer by remember { mutableStateOf(false) }
+    val otherVaults = remember { VaultRegistry.loadVaults(context).filter { it.id != activeVault.id } }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1317,6 +1335,11 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                     if (existing != null && isInBin) {
                         IconButton(onClick = ::restoreEntry) {
                             Icon(Icons.Filled.RestoreFromTrash, contentDescription = stringResource(Res.string.entry_restore_cd))
+                        }
+                    }
+                    if (existing != null && !isInBin && otherVaults.isNotEmpty()) {
+                        IconButton(onClick = { showVaultTransfer = true }) {
+                            Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = stringResource(Res.string.vault_transfer_cd))
                         }
                     }
                     if (existing != null) {
@@ -1380,15 +1403,20 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                         password, { password = it }, stringResource(Res.string.field_password),
                         visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
-                            RevealCopyIcons(
-                                passwordRevealed,
-                                {
-                                    if (!passwordRevealed) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_REVEALED, detail = name)
-                                    passwordRevealed = !passwordRevealed
-                                },
-                                password, clipboard,
-                                onCopy = { securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED, detail = name) },
-                            )
+                            Row {
+                                IconButton(onClick = { password = generatePassword(); passwordRevealed = true }) {
+                                    Icon(Icons.Filled.Casino, contentDescription = stringResource(Res.string.entry_generate_password_cd))
+                                }
+                                RevealCopyIcons(
+                                    passwordRevealed,
+                                    {
+                                        if (!passwordRevealed) securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_REVEALED, detail = name)
+                                        passwordRevealed = !passwordRevealed
+                                    },
+                                    password, clipboard,
+                                    onCopy = { securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED, detail = name) },
+                                )
+                            }
                         },
                     )
                 }
@@ -1454,6 +1482,92 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             dismissButton = { TextButton(onClick = { showDiscardConfirm = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
+
+    if (showVaultTransfer && existing != null) {
+        VaultTransferDialog(
+            entry = existing,
+            otherVaults = otherVaults,
+            onDismiss = { showVaultTransfer = false },
+            onTransfer = { targetVault, targetPassword, isMove ->
+                VaultTransferService.transfer(
+                    context = context, entryId = existing.id, sourceDb = db, sourceDek = dek,
+                    sourceVaultName = activeVault.name, sourceSecurityLogger = securityLogger, sourceSyncManager = syncManager,
+                    targetVault = targetVault, targetPassword = targetPassword, deleteFromSource = isMove,
+                )
+                showVaultTransfer = false
+                if (isMove) onDeleted() else onBack()
+            },
+        )
+    }
+}
+
+@Composable
+private fun VaultTransferDialog(entry: Entry, otherVaults: List<VaultRecord>, onDismiss: () -> Unit, onTransfer: (VaultRecord, String, Boolean) -> Unit) {
+    var selectedVault by remember { mutableStateOf<VaultRecord?>(otherVaults.firstOrNull()) }
+    var targetPassword by remember { mutableStateOf("") }
+    var isMove by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var isTransferring by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    AlertDialog(
+        onDismissRequest = { if (!isTransferring) onDismiss() },
+        title = { Text(stringResource(if (isMove) Res.string.vault_transfer_move_title else Res.string.vault_transfer_copy_title)) },
+        text = {
+            Column {
+                otherVaults.forEach { vault ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { selectedVault = vault }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = selectedVault?.id == vault.id, onClick = { selectedVault = vault })
+                        Spacer(Modifier.width(8.dp))
+                        Text(vault.name)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = targetPassword, onValueChange = { targetPassword = it; error = null },
+                    label = { Text(stringResource(Res.string.vault_transfer_password_hint, selectedVault?.name.orEmpty())) },
+                    visualTransformation = PasswordVisualTransformation(), singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(Res.string.vault_transfer_password_footer), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth().clickable { isMove = !isMove }.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = isMove, onCheckedChange = { isMove = it })
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(Res.string.vault_transfer_move_checkbox), style = MaterialTheme.typography.bodySmall)
+                }
+                error?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            if (isTransferring) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp))
+            } else {
+                TextButton(
+                    enabled = selectedVault != null && targetPassword.isNotEmpty(),
+                    onClick = {
+                        val vault = selectedVault ?: return@TextButton
+                        isTransferring = true
+                        scope.launch {
+                            try {
+                                onTransfer(vault, targetPassword, isMove)
+                            } catch (e: Exception) {
+                                error = e.message ?: e.javaClass.simpleName
+                                isTransferring = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(if (isMove) Res.string.vault_transfer_move_button else Res.string.vault_transfer_copy_button)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !isTransferring) { Text(stringResource(Res.string.common_cancel)) } },
+    )
 }
 
 @Composable
@@ -1893,10 +2007,37 @@ private fun SettingsScreen(
             FormSectionLabel(stringResource(Res.string.settings_about_section))
             FormSection {
                 Column(Modifier.padding(12.dp)) {
-                    AboutRow(stringResource(Res.string.about_version), APP_VERSION)
+                    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_launcher),
+                            contentDescription = null,
+                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text("MyPwdTool", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    }
+                    HorizontalDivider()
+                    Spacer(Modifier.height(3.dp))
+                    AboutRow(stringResource(Res.string.about_version), if (BuildConfig.FLAVOR == "beta") "$APP_VERSION - testers" else APP_VERSION)
                     AboutRow(stringResource(Res.string.about_encryption), stringResource(Res.string.about_encryption_value))
                     AboutRow(stringResource(Res.string.about_key_derivation), stringResource(Res.string.about_key_derivation_value))
                     AboutRow(stringResource(Res.string.about_storage), stringResource(Res.string.about_storage_value))
+                    HorizontalDivider(Modifier.padding(top = 3.dp))
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tducray.fr/mypwdtool/")),
+                                )
+                            }
+                        },
+                        modifier = Modifier.padding(top = 6.dp),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.common_help))
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -1994,6 +2135,8 @@ private fun activityLogAppearance(type: fr.tducray.mypwdtool.security.SecurityEv
         fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_HISTORY_REVEALED -> Icons.Filled.History to c(0xFF9C27B0)
         fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED -> Icons.Filled.ContentCopy to c(0xFF9C27B0)
         fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_JOINED -> Icons.Filled.CloudDone to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATED -> Icons.Filled.CloudDone to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATION_EXPIRED -> Icons.Filled.CloudOff to c(0xFFFF9800)
         fr.tducray.mypwdtool.security.SecurityEventType.DEVICE_REVOKED -> Icons.Filled.GppBad to c(0xFFEA4335)
         fr.tducray.mypwdtool.security.SecurityEventType.SELF_REVOKED -> Icons.Filled.Warning to c(0xFFEA4335)
         fr.tducray.mypwdtool.security.SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to c(0xFF009688)
@@ -2002,6 +2145,8 @@ private fun activityLogAppearance(type: fr.tducray.mypwdtool.security.SecurityEv
         fr.tducray.mypwdtool.security.SecurityEventType.BACKUP_EXPORTED -> Icons.Filled.Upload to c(0xFF009688)
         fr.tducray.mypwdtool.security.SecurityEventType.BACKUP_IMPORTED -> Icons.Filled.Download to c(0xFF009688)
         fr.tducray.mypwdtool.security.SecurityEventType.CSV_IMPORTED -> Icons.Filled.Download to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_IMPORTED_FROM_VAULT -> Icons.Filled.Inbox to c(0xFF009688)
+        fr.tducray.mypwdtool.security.SecurityEventType.ENTRY_EXPORTED_TO_VAULT -> Icons.AutoMirrored.Filled.Send to c(0xFF009688)
         null -> Icons.Filled.History to c(0xFF9E9E9E)
     }
 }
@@ -2144,20 +2289,56 @@ private fun DataProtectionBlock(
     }
 }
 
+/** Same charset/length/SecureRandom as desktopApp's own `generatePassword()` (Main.kt) — kept as
+ * a small platform-local duplicate rather than moved to :shared, matching this repo's existing
+ * pattern for tiny UI-adjacent helpers (see activityLogAppearance on both platforms). */
+internal fun generatePassword(length: Int = 20): String {
+    val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*-_=+"
+    val random = java.security.SecureRandom()
+    return (1..length).map { chars[random.nextInt(chars.length)] }.joinToString("")
+}
+
+/** Single source of truth for "can this device create a brand-new sync group" — the direct
+ * equivalent of Swift's `StoreManager.shared.isSyncPurchased`. Today this only ever returns true
+ * for the beta distribution flavor, before a hardcoded cutoff; once Play Billing exists, this is
+ * where the real purchase-entitlement check for the production flavor gets added — every call
+ * site (the Create-group entry point below, and VaultScreen's expiry self-revoke) already reads
+ * through this one function, so nothing else needs to change when that happens. */
+internal fun canCreateGroup(): Boolean = when (BuildConfig.FLAVOR) {
+    "beta" -> java.time.Instant.now().isBefore(TESTER_GROUP_CREATION_EXPIRES_AT)
+    else -> false // TODO(Play Billing): real subscription check, once it exists
+}
+
+/** Hardcoded, not install-date-based, so it's trivially auditable by reading one line — see
+ * project_windows_client_gaps.md / the 2026-09-08 tester-build decision. */
+private val TESTER_GROUP_CREATION_EXPIRES_AT: java.time.Instant = java.time.Instant.parse("2027-03-08T00:00:00Z")
+
 @Composable
 private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var joined by remember { mutableStateOf(syncStore.isConfigured) }
+    var showCreate by remember { mutableStateOf(false) }
 
     if (joined) {
         SyncStatusScreen(syncStore = syncStore, syncManager = syncManager, scope = scope, onDisabled = { joined = false }, onBack = onBack)
+    } else if (showCreate) {
+        CreateGroupScreen(syncManager = syncManager, scope = scope, onCreated = { joined = true }, onBack = { showCreate = false })
     } else {
-        JoinSyncScreen(syncManager = syncManager, scope = scope, onJoined = { joined = true }, onBack = onBack)
+        JoinSyncScreen(
+            syncManager = syncManager, scope = scope, onJoined = { joined = true }, onBack = onBack,
+            onCreateGroup = { showCreate = true }.takeIf { canCreateGroup() },
+        )
     }
 }
 
 @Composable
-private fun JoinSyncScreen(syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onJoined: () -> Unit, onBack: () -> Unit) {
+private fun JoinSyncScreen(
+    syncManager: SyncManager,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onJoined: () -> Unit,
+    onBack: () -> Unit,
+    onCreateGroup: (() -> Unit)? = null,
+) {
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
@@ -2212,6 +2393,99 @@ private fun JoinSyncScreen(syncManager: SyncManager, scope: kotlinx.coroutines.C
                     }
                 },
             ) { Text(if (isJoining) stringResource(Res.string.sync_joining) else stringResource(Res.string.sync_join)) }
+            onCreateGroup?.let { create ->
+                Spacer(Modifier.height(24.dp))
+                TextButton(onClick = create, enabled = !isJoining) { Text(stringResource(Res.string.sync_create_group_tab)) }
+            }
+        }
+    }
+}
+
+/** Tester-only counterpart to [JoinSyncScreen]: starts a brand-new sync group with this device as
+ * the first member, instead of joining an existing one — see [canCreateGroup]. */
+@Composable
+private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onCreated: () -> Unit, onBack: () -> Unit) {
+    var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
+    var isCreating by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var pairingCode by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack, enabled = !isCreating) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.common_back)) } },
+                title = { Text(stringResource(Res.string.sync_create_group_title), fontWeight = FontWeight.Bold) },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(padding)
+                .padding(16.dp),
+        ) {
+            val code = pairingCode
+            if (code != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(Res.string.sync_add_device_instructions),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    androidx.compose.foundation.Image(generateQrCodeImage(code), contentDescription = stringResource(Res.string.sync_pairing_qr_cd), modifier = Modifier.size(220.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        code,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState()),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.common_copy_code))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = onCreated) { Text(stringResource(Res.string.common_close)) }
+                }
+            } else {
+                FormSectionLabel(stringResource(Res.string.sync_create_group_title))
+                FormSection {
+                    FormField(deviceName, { deviceName = it }, stringResource(Res.string.field_device_name), showDivider = false)
+                }
+                Text(
+                    stringResource(Res.string.sync_create_group_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                )
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    enabled = !isCreating && deviceName.isNotBlank(),
+                    onClick = {
+                        isCreating = true
+                        scope.launch {
+                            try {
+                                pairingCode = syncManager.createGroup(deviceName.trim())
+                                error = null
+                            } catch (e: Exception) {
+                                error = e.message ?: e.javaClass.simpleName
+                            } finally {
+                                isCreating = false
+                            }
+                        }
+                    },
+                ) { Text(if (isCreating) stringResource(Res.string.sync_creating) else stringResource(Res.string.sync_create)) }
+            }
         }
     }
 }

@@ -34,7 +34,11 @@ import java.util.UUID
  * `project_windows_client_progress.md`/README — sync group *creation*, device revocation
  * *initiation*, and vault-transfer are Apple-only per the agreed v1 scope; this client only
  * ever joins an existing group, but must correctly receive+apply device_hello/device_leave/
- * device_revoke/key_rotate sent by any device in the group).
+ * device_revoke/key_rotate sent by any device in the group). **Exception, added 2026-09-08**:
+ * [createGroup] exists for a tester-only Android build flavor (`BuildConfig.
+ * ENABLE_TESTER_GROUP_CREATION`) that needs to exercise the create/invite/revoke side of sync
+ * during Play Console closed testing, ahead of Play Billing existing — see that function's own
+ * doc comment.
  *
  * Requires the vault to be unlocked — [dek] is the vault's data-encryption key, needed both to
  * decrypt entry fields before packing them into outbound sync payloads and to encrypt fields
@@ -69,6 +73,12 @@ class SyncManager(
      * local activity log, mirroring `SecurityEventLogger` calls scattered through
      * `Sync/SyncManager.swift`. Nullable so existing tests don't need to construct one. */
     private val securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger? = null,
+    /** Lifts the one-shot invite-per-vault limit (see [canShowPairingCode]) — true only for
+     * Android's tester build flavor (`canCreateGroup()` in MainActivity.kt), which needs testers
+     * without an Apple device to invite more than one additional device while exercising sync.
+     * Always false on every other build/platform, matching the real limit everywhere sync has no
+     * purchase flow to check instead. */
+    private val unlimitedInvites: Boolean = false,
 ) {
     companion object {
         // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
@@ -209,23 +219,63 @@ class SyncManager(
      * doc comment on SyncError.OneShotInviteAlreadyUsed and Swift's identical
      * SyncManager.canShowPairingCode. */
     val canShowPairingCode: Boolean
-        get() = db.getSetting("sync_one_shot_invite_used") != "1"
+        get() = unlimitedInvites || db.getSetting("sync_one_shot_invite_used") != "1"
 
     fun currentPairingCode(): String {
         if (!canShowPairingCode) throw SyncError.OneShotInviteAlreadyUsed
         val sgk = store.sgk ?: throw SyncError.InvalidPairingCode
         val streamId = store.streamId ?: throw SyncError.InvalidPairingCode
         val inboxId = store.inboxId ?: throw SyncError.InvalidPairingCode
+        val code = encodePairingCode(streamId, sgk, inboxId, store.deviceName ?: "")
+        if (!unlimitedInvites) db.setSetting("sync_one_shot_invite_used", "1")
+        return code
+    }
+
+    /** Shared by [currentPairingCode] (one-shot-gated, for inviting an *additional* device into
+     * an already-configured group) and [createGroup] (ungated — a brand-new group's very first
+     * code must not burn the one-shot-invite flag, which is scoped to invites sent *after*
+     * creating/joining, not the creation act itself). */
+    private fun encodePairingCode(streamId: String, sgk: ByteArray, inboxId: String, deviceName: String): String {
         val pairing = PairingCode(
             url = SERVER_URL,
             streamId = streamId,
             sgk = Base64Url.encode(sgk),
             inboxId = inboxId,
-            deviceName = store.deviceName ?: "",
+            deviceName = deviceName,
         )
-        val code = Base64Url.encode(json.encodeToString(PairingCode.serializer(), pairing).encodeToByteArray())
-        db.setSetting("sync_one_shot_invite_used", "1")
-        return code
+        return Base64Url.encode(json.encodeToString(PairingCode.serializer(), pairing).encodeToByteArray())
+    }
+
+    // MARK: - Creating a group (tester-flavor-only on Android; see BuildConfig.ENABLE_TESTER_GROUP_CREATION)
+
+    /** Starts a brand-new sync group with this device as its first member, and returns a pairing
+     * code another device can join with. Port of Swift's `SyncManager.createGroup(serverURL:
+     * deviceName:)`, minus the `serverURL` parameter — unlike Swift, this client always talks to
+     * the one fixed [SERVER_URL], so there's no arbitrary relay to plumb through. There is no
+     * receipt/entitlement check anywhere in this function or in the relay's `registerDevice`
+     * call — the same is true of Swift's own implementation; the real gate is purely the caller
+     * deciding whether to expose this function's UI entry point at all (see
+     * `BuildConfig.ENABLE_TESTER_GROUP_CREATION` and the hardcoded-expiry self-revoke in
+     * `VaultScreen`, both Android-only). */
+    suspend fun createGroup(deviceName: String): String {
+        val registration = client.registerDevice(deviceName)
+        val sgk = SyncCrypto.generateSGK()
+        val streamId = UUID.randomUUID().toString()
+
+        store.isEnabled = true
+        store.streamId = streamId
+        store.deviceId = registration.deviceId
+        store.inboxId = registration.inboxId
+        store.deviceName = deviceName
+        store.sendToken = registration.sendToken
+        store.recvToken = registration.recvToken
+        store.sgk = sgk
+        store.createdByThisDevice = true
+
+        startEngine()
+        securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATED)
+
+        return encodePairingCode(streamId, sgk, registration.inboxId, deviceName)
     }
 
     /** Removes `peer` from the local group immediately and unconditionally — the local removal
@@ -279,6 +329,13 @@ class SyncManager(
     fun startEngine() {
         if (!store.isConfigured) return
         stopEngine()
+        // Pick up any entries VaultTransferService wrote into this vault while it was inactive —
+        // see SyncStore.addPendingTransferEntryID's doc comment.
+        val pendingIds = store.drainPendingTransferEntryIDs()
+        if (pendingIds.isNotEmpty()) {
+            val entries = db.fetchAllEntries().associateBy { it.id }
+            pendingIds.forEach { id -> entries[id]?.let { enqueueUpsert(it) } }
+        }
         pollJob = scope.launch { pollLoop() }
         drainJob = scope.launch { sendOutboxItems() }
     }
