@@ -2598,7 +2598,7 @@ private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, sco
                     onClick = {
                         isSyncing = true
                         syncManager.forceSyncNow()
-                        scope.launch { kotlinx.coroutines.delay(600); isSyncing = false }
+                        scope.launch { kotlinx.coroutines.delay(1500); isSyncing = false; refreshPeers() }
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                 ) {

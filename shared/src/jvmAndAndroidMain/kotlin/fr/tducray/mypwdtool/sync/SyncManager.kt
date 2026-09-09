@@ -606,11 +606,14 @@ class SyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RelayError.TokenExpired) {
+                println("[Sync] poll stopped: token expired")
                 break
             } catch (e: RelayError.Unauthorized) {
                 // Needs re-registration (re-join) — stop polling until that happens.
+                println("[Sync] poll stopped: unauthorized (needs re-join)")
                 break
             } catch (e: Exception) {
+                println("[Sync] poll failed, retrying in 30s: $e")
                 delay(30_000)
                 continue
             }
