@@ -187,6 +187,7 @@
     <string name="sync_add_a_device">Gerät hinzufügen…</string>
     <string name="sync_pairing_left_one">1 übrig</string>
     <string name="sync_pairing_left_zero">0 übrig</string>
+    <string name="sync_pairing_left_unlimited">Unbegrenzt (Testversion)</string>
     <string name="sync_add_device_hint">Zeigt den Kopplungscode zum Scannen auf dem neuen Gerät an.</string>
     <string name="sync_suspended_badge">Pausiert</string>
     <string name="sync_last_seen">Zuletzt gesehen %1$s</string>

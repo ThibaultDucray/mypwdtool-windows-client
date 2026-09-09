@@ -1337,11 +1337,6 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                             Icon(Icons.Filled.RestoreFromTrash, contentDescription = stringResource(Res.string.entry_restore_cd))
                         }
                     }
-                    if (existing != null && !isInBin && otherVaults.isNotEmpty()) {
-                        IconButton(onClick = { showVaultTransfer = true }) {
-                            Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = stringResource(Res.string.vault_transfer_cd))
-                        }
-                    }
                     if (existing != null) {
                         // Moving to Bin is reversible, so it acts immediately (no confirm) —
                         // matches desktopApp/Swift; only the irreversible permanent delete confirms.
@@ -1454,6 +1449,19 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             FormSectionLabel(stringResource(Res.string.section_note))
             FormSection {
                 FormField(note, { note = it }, placeholder = stringResource(Res.string.section_note), minLines = 3, showDivider = false)
+            }
+
+            if (existing != null && !isInBin) {
+                Spacer(Modifier.height(20.dp))
+                OutlinedButton(
+                    onClick = { showVaultTransfer = true },
+                    enabled = otherVaults.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.vault_transfer_cd))
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -2606,7 +2614,11 @@ private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, sco
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.sync_add_a_device), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
                 Text(
-                    if (syncManager.canShowPairingCode) stringResource(Res.string.sync_pairing_left_one) else stringResource(Res.string.sync_pairing_left_zero),
+                    when {
+                        syncManager.hasUnlimitedInvites -> stringResource(Res.string.sync_pairing_left_unlimited)
+                        syncManager.canShowPairingCode -> stringResource(Res.string.sync_pairing_left_one)
+                        else -> stringResource(Res.string.sync_pairing_left_zero)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

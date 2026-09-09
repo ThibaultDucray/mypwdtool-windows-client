@@ -187,6 +187,7 @@
     <string name="sync_add_a_device">Añadir un dispositivo…</string>
     <string name="sync_pairing_left_one">1 restante</string>
     <string name="sync_pairing_left_zero">0 restantes</string>
+    <string name="sync_pairing_left_unlimited">Ilimitado (versión de prueba)</string>
     <string name="sync_add_device_hint">Muestra el código de emparejamiento para escanear en el nuevo dispositivo.</string>
     <string name="sync_suspended_badge">Suspendido</string>
     <string name="sync_last_seen">Visto por última vez %1$s</string>

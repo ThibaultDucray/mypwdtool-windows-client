@@ -1860,11 +1860,6 @@ private fun EntryDetailPane(
                 enabled = name.isNotBlank() && isDirty,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             ) { Text(stringResource(Res.string.common_save), fontSize = 13.sp) }
-            if (entry.deletedAt == null && otherVaults.isNotEmpty()) {
-                SmallIconButton(onClick = { showVaultTransfer = true }) {
-                    Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = stringResource(Res.string.vault_transfer_cd), modifier = Modifier.size(18.dp))
-                }
-            }
             SmallIconButton(onClick = { toggleFavorite() }) {
                 Icon(
                     if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -2073,6 +2068,17 @@ private fun EntryDetailPane(
                 }
             }
         } else {
+            OutlinedButton(
+                onClick = { showVaultTransfer = true },
+                enabled = otherVaults.isNotEmpty(),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(Res.string.vault_transfer_cd), fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(8.dp))
             // Reversible now (the Bin), so no confirmation needed here — the irreversible
             // action is "Delete Permanently" above, from within the Bin.
             OutlinedButton(

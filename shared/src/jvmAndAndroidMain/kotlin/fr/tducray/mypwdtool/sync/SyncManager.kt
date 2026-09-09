@@ -221,6 +221,10 @@ class SyncManager(
     val canShowPairingCode: Boolean
         get() = unlimitedInvites || db.getSetting("sync_one_shot_invite_used") != "1"
 
+    /** Exposed so UI can show "Unlimited" instead of counting down a "1 left"/"0 left" label that
+     * would never actually decrease on a tester build — see [unlimitedInvites]. */
+    val hasUnlimitedInvites: Boolean get() = unlimitedInvites
+
     fun currentPairingCode(): String {
         if (!canShowPairingCode) throw SyncError.OneShotInviteAlreadyUsed
         val sgk = store.sgk ?: throw SyncError.InvalidPairingCode
