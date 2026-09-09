@@ -63,6 +63,13 @@ import javax.crypto.AEADBadTagException
 // FragmentActivity (not plain ComponentActivity) because androidx.biometric.BiometricPrompt
 // requires one — see BiometricVaultKeyStore.kt.
 class MainActivity : FragmentActivity() {
+    // See CameraPermissionBridge's doc comment in QrScanner.kt for why this bypasses the
+    // standard rememberLauncherForActivityResult path.
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        fr.tducray.mypwdtool.android.CameraPermissionBridge.onResult(requestCode, grantResults)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Registers the pre-existing single-vault-era "vault.db" as this device's first vault —

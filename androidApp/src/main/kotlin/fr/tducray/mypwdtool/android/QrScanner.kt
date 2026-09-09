@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
@@ -44,6 +45,25 @@ import fr.tducray.mypwdtool.shared.resources.Res
 import fr.tducray.mypwdtool.shared.resources.*
 import org.jetbrains.compose.resources.stringResource
 import java.util.concurrent.Executors
+
+/** Bypasses `rememberLauncherForActivityResult`/`ActivityResultRegistry` for the camera
+ * permission request — that path generates its own internal request code via `ComponentActivity`,
+ * and on at least one Samsung One UI build this throws `IllegalArgumentException: Can only use
+ * lower 16 bits for requestCode` on the very first call (reproduced live, 2026-09-09, on a fresh
+ * install — so not a stale-counter issue, an OEM-specific bug in that androidx code path).
+ * Requesting the permission directly with our own fixed, small request code sidesteps it
+ * entirely. [MainActivity.onRequestPermissionsResult] forwards the result here. */
+internal object CameraPermissionBridge {
+    const val REQUEST_CODE = 4210
+    var pendingCallback: ((Boolean) -> Unit)? = null
+
+    fun onResult(requestCode: Int, grantResults: IntArray) {
+        if (requestCode != REQUEST_CODE) return
+        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        pendingCallback?.invoke(granted)
+        pendingCallback = null
+    }
+}
 
 /** Full-screen camera scanner for the "Add a device" pairing-code join flow — the Android
  * equivalent of Swift's iOS-only `QRScannerSheet` (VisionKit `DataScannerViewController`); macOS
@@ -57,10 +77,13 @@ fun QrScannerScreen(onScanned: (String) -> Unit, onBack: () -> Unit) {
     var hasPermission by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
-    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-    ) { granted -> hasPermission = granted }
-    LaunchedEffect(Unit) { if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) {
+        if (!hasPermission) {
+            val activity = context as? android.app.Activity ?: return@LaunchedEffect
+            CameraPermissionBridge.pendingCallback = { granted -> hasPermission = granted }
+            ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.CAMERA), CameraPermissionBridge.REQUEST_CODE)
+        }
+    }
 
     Scaffold(
         topBar = {
