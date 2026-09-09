@@ -2538,8 +2538,8 @@ private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutine
  */
 @Composable
 private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDisabled: () -> Unit, onBack: () -> Unit) {
-    var isRenaming by remember { mutableStateOf(false) }
     var renameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
+    val isRenameDirty = renameDraft.isNotBlank() && renameDraft != syncStore.deviceName
     var peers by remember { mutableStateOf(syncStore.peers) }
     fun refreshPeers() { peers = syncStore.peers }
     var showAddDevice by remember { mutableStateOf(false) }
@@ -2567,20 +2567,11 @@ private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, sco
             FormSectionLabel(stringResource(Res.string.sync_this_device))
             val nameLabel = stringResource(Res.string.field_name)
             FormSection {
-                if (isRenaming) {
-                    FormField(renameDraft, { renameDraft = it }, nameLabel, showDivider = false)
-                } else {
-                    FormField(syncStore.deviceName ?: "", {}, nameLabel, showDivider = false)
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                    if (isRenaming) {
-                        TextButton(onClick = { isRenaming = false }) { Text(stringResource(Res.string.common_cancel)) }
-                        TextButton(
-                            enabled = renameDraft.isNotBlank(),
-                            onClick = { syncManager.renameDevice(renameDraft); isRenaming = false },
-                        ) { Text(stringResource(Res.string.common_save)) }
-                    } else {
-                        TextButton(onClick = { renameDraft = syncStore.deviceName ?: ""; isRenaming = true }) { Text(stringResource(Res.string.sync_rename)) }
+                FormField(renameDraft, { renameDraft = it }, nameLabel, showDivider = false)
+                if (isRenameDirty) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { renameDraft = syncStore.deviceName ?: "" }) { Text(stringResource(Res.string.common_cancel)) }
+                        TextButton(onClick = { syncManager.renameDevice(renameDraft) }) { Text(stringResource(Res.string.common_save)) }
                     }
                 }
                 Text(
