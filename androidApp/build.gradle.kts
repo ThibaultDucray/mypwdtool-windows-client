@@ -85,8 +85,10 @@ dependencies {
     // barcode library (e.g. ML Kit) or its Google Play Services dependency.
     implementation("com.google.zxing:core:3.5.3")
 
-    // Camera preview + frame analysis for QrScanner.kt's scan-to-join feature.
-    val cameraxVersion = "1.3.4"
+    // Camera preview + frame analysis for QrScanner.kt's scan-to-join feature. 1.4.0+ required:
+    // 1.3.x's libimage_processing_util_jni.so isn't 16 KB page-size aligned, which Google Play
+    // will reject after 2025-11-01 — fixed in CameraX 1.4.0.
+    val cameraxVersion = "1.4.1"
     implementation("androidx.camera:camera-core:$cameraxVersion")
     implementation("androidx.camera:camera-camera2:$cameraxVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
