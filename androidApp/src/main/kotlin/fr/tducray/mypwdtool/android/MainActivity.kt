@@ -2326,7 +2326,7 @@ internal fun canCreateGroup(): Boolean = when (BuildConfig.FLAVOR) {
 
 /** Hardcoded, not install-date-based, so it's trivially auditable by reading one line — see
  * project_windows_client_gaps.md / the 2026-09-08 tester-build decision. */
-private val TESTER_GROUP_CREATION_EXPIRES_AT: java.time.Instant = java.time.Instant.parse("2027-03-08T00:00:00Z")
+private val TESTER_GROUP_CREATION_EXPIRES_AT: java.time.Instant = java.time.Instant.parse("2027-03-15T00:00:00Z")
 
 @Composable
 private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: () -> Unit) {
