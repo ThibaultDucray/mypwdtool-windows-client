@@ -13,12 +13,12 @@ plugins {
 // source set (see shared/build.gradle.kts).
 android {
     namespace = "fr.tducray.mypwdtool.android"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "fr.tducray.mypwdtool.android"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         // versionCode/versionName are Gradle's own build-config fields (separate from the
         // hand-kept APP_VERSION constant in AppVersion.kt — see that file's doc comment on why
         // it isn't read from BuildConfig instead); bump both together with every other platform's
@@ -48,6 +48,18 @@ android {
         // with its androidTest source-set naming convention; confirmed live, "tester" fails the
         // build with "ProductFlavor names cannot start with 'test'").
         create("beta") { dimension = "distribution" }
+    }
+
+    buildTypes {
+        release {
+            // Play Console otherwise warns that this bundle's native code (CameraX's .so files)
+            // has no debug symbols attached, making native crash/ANR stack traces unsymbolicated
+            // in the Play Console crash reporter. No proguard/R8 mapping file equivalent is
+            // needed here — minification isn't enabled, so there's no obfuscation to map back.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
+        }
     }
 
     compileOptions {
