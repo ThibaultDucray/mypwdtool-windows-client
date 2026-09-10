@@ -2441,8 +2441,29 @@ private fun JoinSyncScreen(
                 },
             ) { Text(if (isJoining) stringResource(Res.string.sync_joining) else stringResource(Res.string.sync_join)) }
             onCreateGroup?.let { create ->
-                Spacer(Modifier.height(24.dp))
-                TextButton(onClick = create, enabled = !isJoining) { Text(stringResource(Res.string.sync_create_group_tab)) }
+                Spacer(Modifier.height(28.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    stringResource(Res.string.sync_create_group_explanation),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val context = androidx.compose.ui.platform.LocalContext.current
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tducray.fr/mypwdtool/synchronization/")),
+                            )
+                        }
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text(stringResource(Res.string.common_learn_more), style = MaterialTheme.typography.labelSmall) }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = create, enabled = !isJoining, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.sync_create_group_tab))
+                }
             }
         }
     }
