@@ -419,7 +419,6 @@
     <string name="sync_create_group_tab">Gruppe erstellen (nur Beta-Tester)</string>
     <string name="sync_join_group_tab">Gruppe beitreten</string>
     <string name="sync_create_group_title">Synchronisierungsgruppe erstellen</string>
-    <string name="sync_create_group_hint">Dies erstellt eine völlig neue Synchronisierungsgruppe mit diesem Gerät als erstem Mitglied — nur für Beta-Tester, in der öffentlichen Version nicht verfügbar.</string>
     <string name="sync_create_group_explanation">Damit können Sie andere Geräte — Android, iOS, macOS, Windows — verbinden, um die Daten dieses Tresors zwischen ihnen zu teilen.</string>
     <string name="common_learn_more">Mehr erfahren</string>
     <string name="sync_create">Erstellen</string>

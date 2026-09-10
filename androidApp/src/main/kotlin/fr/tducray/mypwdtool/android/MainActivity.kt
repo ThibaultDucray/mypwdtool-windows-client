@@ -2450,6 +2450,10 @@ private fun JoinSyncScreen(
                 Spacer(Modifier.height(28.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = create, enabled = !isJoining, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.sync_create_group_tab))
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(
                     stringResource(Res.string.sync_create_group_explanation),
                     style = MaterialTheme.typography.labelSmall,
@@ -2466,10 +2470,6 @@ private fun JoinSyncScreen(
                     },
                     contentPadding = PaddingValues(0.dp),
                 ) { Text(stringResource(Res.string.common_learn_more), style = MaterialTheme.typography.labelSmall) }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = create, enabled = !isJoining, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.sync_create_group_tab))
-                }
             }
         }
     }
@@ -2528,60 +2528,45 @@ private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutine
                     Button(onClick = onCreated) { Text(stringResource(Res.string.common_close)) }
                 }
             } else {
-                FormSectionLabel(stringResource(Res.string.sync_create_group_title))
-                FormSection {
+                Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(Res.string.field_device_name_label),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
                     )
-                    FormField(deviceName, { deviceName = it }, stringResource(Res.string.field_device_name), showDivider = false)
+                    FormSection {
+                        FormField(deviceName, { deviceName = it }, stringResource(Res.string.field_device_name), showDivider = false)
+                    }
+                    error?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
-                Text(
-                    stringResource(Res.string.sync_create_group_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-                )
-                Text(
-                    stringResource(Res.string.sync_create_group_explanation),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-                )
-                val context = androidx.compose.ui.platform.LocalContext.current
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tducray.fr/mypwdtool/synchronization/")),
-                            )
-                        }
-                    },
-                    modifier = Modifier.padding(start = 0.dp),
-                ) { Text(stringResource(Res.string.common_learn_more), style = MaterialTheme.typography.labelSmall) }
-                error?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    enabled = !isCreating && deviceName.isNotBlank(),
-                    onClick = {
-                        isCreating = true
-                        scope.launch {
-                            try {
-                                pairingCode = syncManager.createGroup(deviceName.trim())
-                                error = null
-                            } catch (e: Exception) {
-                                error = e.message ?: e.javaClass.simpleName
-                            } finally {
-                                isCreating = false
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onBack, enabled = !isCreating) { Text(stringResource(Res.string.common_cancel)) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        enabled = !isCreating && deviceName.isNotBlank(),
+                        onClick = {
+                            isCreating = true
+                            scope.launch {
+                                try {
+                                    pairingCode = syncManager.createGroup(deviceName.trim())
+                                    error = null
+                                } catch (e: Exception) {
+                                    error = e.message ?: e.javaClass.simpleName
+                                } finally {
+                                    isCreating = false
+                                }
                             }
-                        }
-                    },
-                ) { Text(if (isCreating) stringResource(Res.string.sync_creating) else stringResource(Res.string.sync_create)) }
+                        },
+                    ) { Text(if (isCreating) stringResource(Res.string.sync_creating) else stringResource(Res.string.sync_create)) }
+                }
             }
         }
     }
