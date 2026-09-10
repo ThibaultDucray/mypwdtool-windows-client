@@ -168,6 +168,7 @@
     <string name="sync_join_a_group">Einer Synchronisierungsgruppe beitreten</string>
     <string name="field_pairing_code">Kopplungscode</string>
     <string name="field_device_name">Name dieses Geräts</string>
+    <string name="field_device_name_label">Gerätename</string>
     <string name="sync_join_hint_android">Fügen Sie den auf einem anderen Gerät angezeigten Kopplungscode ein (Einstellungen › Synchronisierung › Gerät hinzufügen).</string>
     <string name="sync_scan_qr_cd">QR-Code scannen</string>
     <string name="sync_scan_qr_title">QR-Code scannen</string>

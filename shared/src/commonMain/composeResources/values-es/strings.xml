@@ -168,6 +168,7 @@
     <string name="sync_join_a_group">Unirse a un grupo de sincronización</string>
     <string name="field_pairing_code">Código de emparejamiento</string>
     <string name="field_device_name">Nombre de este dispositivo</string>
+    <string name="field_device_name_label">Nombre del dispositivo</string>
     <string name="sync_join_hint_android">Pega el código de emparejamiento mostrado en otro dispositivo (Ajustes › Sincronización › Añadir un dispositivo).</string>
     <string name="sync_scan_qr_cd">Escanear un código QR</string>
     <string name="sync_scan_qr_title">Escanear código QR</string>

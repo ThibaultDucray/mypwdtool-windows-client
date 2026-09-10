@@ -2410,6 +2410,12 @@ private fun JoinSyncScreen(
                         }
                     },
                 )
+                Text(
+                    stringResource(Res.string.field_device_name_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                )
                 FormField(deviceName, onDeviceNameChange, stringResource(Res.string.field_device_name), showDivider = false)
             }
             Text(
@@ -2524,6 +2530,12 @@ private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutine
             } else {
                 FormSectionLabel(stringResource(Res.string.sync_create_group_title))
                 FormSection {
+                    Text(
+                        stringResource(Res.string.field_device_name_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                    )
                     FormField(deviceName, { deviceName = it }, stringResource(Res.string.field_device_name), showDivider = false)
                 }
                 Text(
