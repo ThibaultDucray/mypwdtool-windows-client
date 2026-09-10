@@ -2335,6 +2335,11 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: (
     var showCreate by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     var scannedCode by remember { mutableStateOf<String?>(null) }
+    // Lifted up from JoinSyncScreen (rather than that screen's own remember state): switching to
+    // QrScannerScreen and back tears down and recreates JoinSyncScreen's composition entirely, so
+    // a device name the user had already typed in was silently lost the moment a scan completed —
+    // reproduced live, 2026-09-10. Living here instead survives that round trip.
+    var joinDeviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
 
     if (joined) {
         SyncStatusScreen(syncStore = syncStore, syncManager = syncManager, scope = scope, onDisabled = { joined = false }, onBack = onBack)
@@ -2351,6 +2356,7 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: (
             onCreateGroup = { showCreate = true }.takeIf { canCreateGroup() },
             onScanQr = { showScanner = true },
             scannedCode = scannedCode, onScannedCodeConsumed = { scannedCode = null },
+            deviceName = joinDeviceName, onDeviceNameChange = { joinDeviceName = it },
         )
     }
 }
@@ -2365,10 +2371,11 @@ private fun JoinSyncScreen(
     onScanQr: (() -> Unit)? = null,
     scannedCode: String? = null,
     onScannedCodeConsumed: () -> Unit = {},
+    deviceName: String,
+    onDeviceNameChange: (String) -> Unit,
 ) {
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var pairingCode by remember { mutableStateOf("") }
-    var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
     var isJoining by remember { mutableStateOf(false) }
 
     LaunchedEffect(scannedCode) {
@@ -2403,7 +2410,7 @@ private fun JoinSyncScreen(
                         }
                     },
                 )
-                FormField(deviceName, { deviceName = it }, stringResource(Res.string.field_device_name), showDivider = false)
+                FormField(deviceName, onDeviceNameChange, stringResource(Res.string.field_device_name), showDivider = false)
             }
             Text(
                 stringResource(Res.string.sync_join_hint_android),
