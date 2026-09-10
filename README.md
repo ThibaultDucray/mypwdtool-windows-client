@@ -254,3 +254,44 @@ relaying simplification vs. Swift's exact behavior is unverified on edge cases; 
   Gradle's `packageDmg`. Confirmed working end-to-end (verified the resulting `.app`'s binary is
   genuinely `x86_64`, and it previously installed and ran correctly on a real Intel MacBook
   running Monterey).
+
+## Status (2026-09-10) — Android closed testing submitted, free tester-only group creation
+
+- **Android closed testing is live**: `androidApp` was submitted to Google Play Console's Closed
+  Testing track (package `fr.tducray.mypwdtool.android`); testers are being onboarded toward the
+  mandatory 12-tester/14-continuous-day tenure before production access unlocks. `compileSdk`/
+  `targetSdk` bumped to 36, AGP bumped to 8.13.0, Gradle wrapper pinned to 8.13 (AGP 8.13 is
+  incompatible with Gradle ≥9.6 — see `scripts/clean-rebuild.sh` for the recurring stale-dex
+  workaround this cascade of bumps exposed). `androidApp/build.gradle.kts` has extensive comments
+  on which dependency bumps are safe vs. which require a `compose-bom` bump in lockstep
+  (`activity-compose` 1.13.0 caused a real `NoSuchMethodError` crash post-unlock — reverted to
+  1.9.3, documented so it isn't repeated).
+- **Free tester-only sync-group creation, gated by a hardcoded expiry** — Android's v1 scope was
+  join-only (group *creation* stays Apple-IAP-only, see `project_sync_model.md`), which left
+  closed testers with no Apple device unable to exercise the create/invite/revoke side of sync at
+  all. Rather than block testing on Play Billing first, `SyncManager.createGroup()` was ported to
+  Kotlin (assembly only — the relay has zero server-side entitlement enforcement for group
+  creation) and wired into a new "Create a group" flow on the Sync screen, gated by
+  `canCreateGroup()` (`BuildConfig.FLAVOR == "beta"` AND before a hardcoded 2027-03-15 cutoff).
+  This is **explicitly temporary testing scaffolding, not the production entitlement model** — see
+  the "Next: Play Billing" note below.
+- **Sync-screen fast-poll gap fixed**: the inviting/creator device never fast-polled after
+  generating a pairing code (only the joiner did) — `currentPairingCode()`/`createGroup()` now
+  call `startEngine()` + `enableFastPoll()` like `joinGroup()` already did. Ported the identical
+  fix into Swift's `SyncManager.swift` too (that repo isn't committed by this tool, edit-only).
+  Also fixed: the device-name field on the Sync screen reverted to the system name after scanning
+  a QR code (state was scoped to the wrong composable, destroyed on screen swap — lifted to the
+  parent `SyncScreen`), and the "Create a group" explanation/help-link initially landed one screen
+  too late (on `CreateGroupScreen` instead of next to the link on `JoinSyncScreen` itself) before
+  being corrected.
+- **Cosmetic fixes found via Play Console prep and live device testing**: reordered Android's
+  password-field trailing icons to eye-copy-dice (matching every other platform, was
+  dice-eye-copy); removed 8 unnecessary `\'` escapes from `strings.xml` (Compose Multiplatform
+  doesn't honor Android XML's apostrophe-escaping convention — renders as a literal backslash);
+  added a persistent "Device name" label above the always-empty-looking device-name field (its
+  placeholder text disappears once filled in).
+- **Next: Google Play Billing (the sync paywall)** — the hard prerequisite for a public Android
+  release (see `project_roadmap.md`'s "Android publish blocker" note — most Android users have no
+  Apple device, so join-only-via-Apple-IAP leaves them with no way to ever create a group). Planned
+  while testers exercise the free tester-only path above: implement real Play Billing group
+  creation, replacing/superseding the hardcoded-expiry tester flavor once it ships.
