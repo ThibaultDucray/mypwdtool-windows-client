@@ -1406,9 +1406,6 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                         visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             Row {
-                                IconButton(onClick = { password = generatePassword(); passwordRevealed = true }) {
-                                    Icon(Icons.Filled.Casino, contentDescription = stringResource(Res.string.entry_generate_password_cd))
-                                }
                                 RevealCopyIcons(
                                     passwordRevealed,
                                     {
@@ -1418,6 +1415,9 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                                     password, clipboard,
                                     onCopy = { securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED, detail = name) },
                                 )
+                                IconButton(onClick = { password = generatePassword(); passwordRevealed = true }) {
+                                    Icon(Icons.Filled.Casino, contentDescription = stringResource(Res.string.entry_generate_password_cd))
+                                }
                             }
                         },
                     )

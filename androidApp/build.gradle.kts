@@ -77,12 +77,23 @@ android {
 dependencies {
     implementation(project(":shared"))
 
+    // Pinned deliberately — bumping it is its own separate, fully-regression-tested pass, not a
+    // drive-by lint-warning fix: every androidx.compose.* dependency's version is implied by
+    // this BOM, and bumping any *one* of them independently (e.g. activity-compose alone) without
+    // bumping this in lockstep causes runtime NoSuchMethodError crashes — reproduced live,
+    // 2026-09-10 (see activity-compose's own pinned-version comment below).
     implementation(platform("androidx.compose:compose-bom:2024.10.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    // Pinned to 1.9.3, NOT bumped further despite the lint hint: 1.13.0 is compiled against a
+    // much newer compose-runtime than this project's compose-bom (2024.10.00) provides, and its
+    // classes call a rememberSaveable overload that doesn't exist in that older runtime —
+    // NoSuchMethodError crash on launch, reproduced live (2026-09-10) right after the 1.13.0 bump.
+    // Bumping this safely requires bumping compose-bom in lockstep, which is its own separate,
+    // larger, fully-regression-tested pass (see compose-bom's own pinned-version comment).
+    implementation("androidx.activity:activity-compose:1.9.3")
     // lifecycle-runtime-ktx 2.9+ and core-ktx 1.16+ require compileSdk 37/AGP 9.1+ — stays here
     // pinned just below that line until compileSdk is bumped separately (see the AGP/Gradle
     // downgrade comment on compileSdk above for why that isn't happening in this same pass).
