@@ -2511,6 +2511,23 @@ private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutine
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp, start = 4.dp),
                 )
+                Text(
+                    stringResource(Res.string.sync_create_group_explanation),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                )
+                val context = androidx.compose.ui.platform.LocalContext.current
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tducray.fr/mypwdtool/synchronization/")),
+                            )
+                        }
+                    },
+                    modifier = Modifier.padding(start = 0.dp),
+                ) { Text(stringResource(Res.string.common_learn_more), style = MaterialTheme.typography.labelSmall) }
                 error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

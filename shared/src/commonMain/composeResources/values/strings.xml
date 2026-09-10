@@ -415,10 +415,12 @@
     <string name="settings_enable_autofill">Enable Autofill</string>
     <string name="activity_sync_group_created">Sync group created</string>
     <string name="activity_sync_group_creation_expired">Tester sync group expired — disconnected</string>
-    <string name="sync_create_group_tab">Create a group (tester)</string>
+    <string name="sync_create_group_tab">Create a group (beta testers only)</string>
     <string name="sync_join_group_tab">Join a group</string>
     <string name="sync_create_group_title">Create a sync group</string>
-    <string name="sync_create_group_hint">This creates a brand-new sync group with this device as the first member — a tester-only capability, not available in the public release.</string>
+    <string name="sync_create_group_hint">This creates a brand-new sync group with this device as the first member — a beta testers only capability, not available in the public release.</string>
+    <string name="sync_create_group_explanation">This lets you connect other devices — Android, iOS, macOS, Windows — to share this vault's data between them.</string>
+    <string name="common_learn_more">Learn more</string>
     <string name="sync_create">Create</string>
     <string name="sync_creating">Creating…</string>
 </resources>

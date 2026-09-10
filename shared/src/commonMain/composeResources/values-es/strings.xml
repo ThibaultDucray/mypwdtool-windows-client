@@ -415,10 +415,12 @@
     <string name="settings_enable_autofill">Activar el autocompletado</string>
     <string name="activity_sync_group_created">Grupo de sincronización creado</string>
     <string name="activity_sync_group_creation_expired">Grupo de sincronización de prueba caducado — desconectado</string>
-    <string name="sync_create_group_tab">Crear un grupo (probador)</string>
+    <string name="sync_create_group_tab">Crear un grupo (solo testers beta)</string>
     <string name="sync_join_group_tab">Unirse a un grupo</string>
     <string name="sync_create_group_title">Crear un grupo de sincronización</string>
-    <string name="sync_create_group_hint">Esto crea un grupo de sincronización completamente nuevo con este dispositivo como primer miembro — una capacidad exclusiva para probadores, no disponible en la versión pública.</string>
+    <string name="sync_create_group_hint">Esto crea un grupo de sincronización completamente nuevo con este dispositivo como primer miembro — solo para testers beta, no disponible en la versión pública.</string>
+    <string name="sync_create_group_explanation">Esto te permite conectar otros dispositivos — Android, iOS, macOS, Windows — para compartir los datos de esta bóveda entre ellos.</string>
+    <string name="common_learn_more">Más información</string>
     <string name="sync_create">Crear</string>
     <string name="sync_creating">Creando…</string>
 </resources>
