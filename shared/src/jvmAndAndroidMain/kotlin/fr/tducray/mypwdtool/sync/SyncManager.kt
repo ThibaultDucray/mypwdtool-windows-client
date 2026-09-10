@@ -232,6 +232,20 @@ class SyncManager(
         val inboxId = store.inboxId ?: throw SyncError.InvalidPairingCode
         val code = encodePairingCode(streamId, sgk, inboxId, store.deviceName ?: "")
         if (!unlimitedInvites) db.setSetting("sync_one_shot_invite_used", "1")
+        // The inviting device otherwise only discovers the new joiner on its next *normal*-interval
+        // poll (60s desktop / 120s Android) — the joiner itself gets a fast 10s poll immediately
+        // via joinGroup()'s own enableFastPoll(), but until now the inviter side had no equivalent,
+        // so it looked like the joiner "wasn't seen" for up to two minutes after actually joining.
+        // Starts the moment the code is shown, not whenever the dialog happens to be dismissed —
+        // the join can complete well before that. Added 2026-09-10.
+        //
+        // startEngine() first is required, not just enableFastPoll() alone: the poll loop only
+        // re-checks its fastPollUntil deadline once its *current* delay() finishes (see pollLoop),
+        // so calling enableFastPoll() while a normal-interval sleep is already in flight would
+        // otherwise not take effect for up to that same 60s/120s — same restart-to-take-effect-now
+        // pattern joinGroup() already relies on.
+        startEngine()
+        enableFastPoll()
         return code
     }
 
@@ -277,6 +291,10 @@ class SyncManager(
         store.createdByThisDevice = true
 
         startEngine()
+        // Same reasoning as currentPairingCode(): the pairing code returned below is about to be
+        // displayed to invite the group's first joiner, so this device should fast-poll for it
+        // immediately rather than waiting up to a full normal-interval poll away.
+        enableFastPoll()
         securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATED)
 
         return encodePairingCode(streamId, sgk, registration.inboxId, deviceName)
