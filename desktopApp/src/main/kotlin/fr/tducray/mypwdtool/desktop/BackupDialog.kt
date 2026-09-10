@@ -1,9 +1,11 @@
 package fr.tducray.mypwdtool.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -135,7 +137,9 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
         title = { Text(stringResource(Res.string.settings_backup_export)) },
         text = {
             val scrollState = rememberScrollState()
-            Column(Modifier.heightIn(max = 480.dp).width(460.dp).verticalScroll(scrollState).padding(end = 8.dp)) {
+            Column(Modifier.width(460.dp)) {
+            Box(Modifier.heightIn(max = 480.dp)) {
+            Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
                 SectionLabel(stringResource(Res.string.backup_encrypted_section))
                 SettingsCard {
                     OutlinedTextField(
@@ -238,6 +242,13 @@ fun BackupDialog(db: VaultDatabase, dek: ByteArray, syncManager: SyncManager, se
                 SettingsCard {
                     SettingsRow(icon = Icons.AutoMirrored.Filled.InsertDriveFile, label = stringResource(Res.string.backup_about_format), onClick = { showFormatInfo = true })
                 }
+            }
+            androidx.compose.foundation.VerticalScrollbar(
+                adapter = androidx.compose.foundation.rememberScrollbarAdapter(scrollState),
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            )
+            }
+            androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 8.dp))
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },

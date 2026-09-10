@@ -112,6 +112,7 @@
 
     <string name="section_general">Général</string>
     <string name="field_name">Nom</string>
+    <string name="entry_name_label">Nom de l'entrée</string>
     <string name="field_username">Identifiant</string>
     <string name="field_website">Site web</string>
     <string name="field_password">Mot de passe</string>

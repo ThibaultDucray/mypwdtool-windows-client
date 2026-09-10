@@ -169,13 +169,18 @@ internal val appLogo: Painter by lazy {
 }
 
 // lightColorScheme() only overriding primary/surfaceVariant/background/surface leaves every other
-// role — notably surfaceContainer/surfaceContainerHigh (what AlertDialog's default containerColor
-// actually reads) and surfaceTint (blended into any Surface/Card's tonal-elevation background) —
-// at Compose Material3's own baseline purple palette, not derived from our indigo primary. That's
-// what gave every dialog (Settings, Sync) a pink/lavender cast the rest of the app, which
-// explicitly sets background/surface to white, never showed. Reported live (2026-07-30) from
-// screenshots. Pin every surface role to a neutral gray scale instead, matching the plain
-// white/gray look of the macOS/iOS SwiftUI app's own sheets.
+// role — notably surfaceContainerHigh (what AlertDialog's default containerColor actually reads)
+// and surfaceTint (blended into any Surface/Card's tonal-elevation background) — at Compose
+// Material3's own baseline purple palette, not derived from our indigo primary. That originally
+// gave every dialog (Settings, Sync) a pink/lavender cast the rest of the app, which explicitly
+// sets background/surface to white, never showed (2026-07-30). surfaceContainerHigh was then
+// pinned to a gray as the fix — but that gave every AlertDialog-based screen a *gray page*
+// background, inconsistent with the Swift app's actual model (white page, gray SectionCard
+// frames on top of it) and with this app's own non-AlertDialog screens (NewEntryDialog's
+// DialogWindow, the main vault window), which are white pages with the same gray SectionCards.
+// Pinned to white instead (2026-09-10) so every dialog matches that model exactly — the gray
+// still shows up, just from SectionCard/SettingsCard's own surfaceVariant background, not the
+// page underneath it.
 private val appColorScheme = lightColorScheme(
     primary = Color(0xFF5457E6),
     surfaceVariant = Color(0xFFF3F3F6),
@@ -185,7 +190,7 @@ private val appColorScheme = lightColorScheme(
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFF7F7F8),
     surfaceContainer = Color(0xFFF3F3F5),
-    surfaceContainerHigh = Color(0xFFEEEEF0),
+    surfaceContainerHigh = Color.White,
     surfaceContainerHighest = Color(0xFFE8E8EB),
     onSurface = Color(0xFF1C1C1E),
     onSurfaceVariant = Color(0xFF5C5C63),
@@ -1236,7 +1241,10 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
         onDismissRequest = { if (!isLeaving) onDismiss() },
         title = { Text(stringResource(Res.string.settings_sync)) },
         text = {
-            Column(Modifier.width(420.dp).heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+            val syncScrollState = rememberScrollState()
+            Column(Modifier.width(420.dp)) {
+            Box(Modifier.heightIn(max = 480.dp)) {
+            Column(Modifier.verticalScroll(syncScrollState).padding(end = 8.dp)) {
                 SectionLabel(stringResource(Res.string.sync_this_device))
                 SectionCard {
                     FieldBox(
@@ -1326,6 +1334,13 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            VerticalScrollbar(
+                adapter = rememberScrollbarAdapter(syncScrollState),
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            )
+            }
+            HorizontalDivider(Modifier.padding(top = 8.dp))
             }
         },
         confirmButton = {
@@ -1893,10 +1908,10 @@ private fun EntryDetailPane(
             Spacer(Modifier.height(10.dp))
         }
 
-        SegmentedTypePicker(entryType, onChange = dirty { entryType = it })
-        Spacer(Modifier.height(10.dp))
-
         SectionCard {
+            SegmentedTypePicker(entryType, onChange = dirty { entryType = it })
+            Spacer(Modifier.height(12.dp))
+            SectionLabel(stringResource(Res.string.entry_name_label))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 EntryIcon(entryType, size = 28.dp, domain = websites.firstOrNull()?.let(::extractDomain), faviconService = faviconService)
                 Spacer(Modifier.width(10.dp))
@@ -2220,7 +2235,12 @@ internal fun SegmentedTypePicker(selected: EntryType, onChange: (EntryType) -> U
     Row(
         Modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            // Deliberately darker than SectionCard's own surfaceVariant background: this picker
+            // is now nested inside a SectionCard (see NewEntryDialog/EntryDetailPane's header),
+            // and using the same tone as its parent made the toggle's own track invisible —
+            // reproduced live, 2026-09-10. `outline` gives it a real frame, matching the native
+            // segmented-control look on macOS/iOS this app otherwise mirrors.
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
             .padding(3.dp),
     ) {
         listOf(EntryType.LOGIN to stringResource(Res.string.tab_login), EntryType.CARD to stringResource(Res.string.tab_card)).forEach { (type, label) ->
@@ -2398,6 +2418,7 @@ private fun ActivityLogDialog(db: VaultDatabase, dek: ByteArray, onDismiss: () -
                 )
             } else {
                 val scrollState = rememberScrollState()
+                Column {
                 Box(Modifier.heightIn(max = 420.dp)) {
                     Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
                         events.forEach { (row, detail) -> ActivityLogRow(row, detail) }
@@ -2406,6 +2427,8 @@ private fun ActivityLogDialog(db: VaultDatabase, dek: ByteArray, onDismiss: () -
                         adapter = rememberScrollbarAdapter(scrollState),
                         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                     )
+                }
+                HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
             }
         },
@@ -2479,7 +2502,8 @@ private fun DataProtectionDialog(isSyncConfigured: Boolean, deviceCount: Int, on
         title = { Text(stringResource(Res.string.settings_data_protection)) },
         text = {
             val scrollState = rememberScrollState()
-            Box(Modifier.heightIn(max = 520.dp).width(480.dp)) {
+            Column(Modifier.width(480.dp)) {
+            Box(Modifier.heightIn(max = 520.dp)) {
                 Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
                     SettingsCard {
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2559,6 +2583,12 @@ private fun DataProtectionDialog(isSyncConfigured: Boolean, deviceCount: Int, on
                         iconColor = Color(0xFFFF9800),
                     )
                 }
+                VerticalScrollbar(
+                    adapter = rememberScrollbarAdapter(scrollState),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                )
+            }
+            HorizontalDivider(Modifier.padding(top = 8.dp))
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },

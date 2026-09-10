@@ -145,10 +145,10 @@ fun NewEntryDialog(
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scrollState).padding(20.dp).padding(end = 8.dp),
                 ) {
-                    SegmentedTypePicker(entryType, onChange = { entryType = it })
-                    Spacer(Modifier.height(12.dp))
-
                     SectionCard {
+                        SegmentedTypePicker(entryType, onChange = { entryType = it })
+                        Spacer(Modifier.height(12.dp))
+                        SectionLabel(stringResource(Res.string.entry_name_label))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             EntryIcon(entryType, size = 28.dp, domain = websites.firstOrNull()?.let(::extractDomain), faviconService = faviconService)
                             Spacer(Modifier.width(10.dp))

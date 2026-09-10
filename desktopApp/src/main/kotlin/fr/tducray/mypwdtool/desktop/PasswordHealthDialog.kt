@@ -168,7 +168,8 @@ fun PasswordHealthDialog(db: VaultDatabase, dek: ByteArray, controller: Password
                 }
             } else {
                 val scrollState = rememberScrollState()
-                Box(Modifier.heightIn(max = 480.dp).width(520.dp)) {
+                Column(Modifier.width(520.dp)) {
+                Box(Modifier.heightIn(max = 480.dp)) {
                     Column(Modifier.verticalScroll(scrollState).padding(end = 8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { refresh() }, enabled = !isLoading, modifier = Modifier.weight(1f)) {
@@ -241,6 +242,8 @@ fun PasswordHealthDialog(db: VaultDatabase, dek: ByteArray, controller: Password
                         }
                     }
                     VerticalScrollbar(adapter = rememberScrollbarAdapter(scrollState), modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+                }
+                androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 8.dp))
                 }
             }
         },
