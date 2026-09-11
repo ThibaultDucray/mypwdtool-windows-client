@@ -42,6 +42,7 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         const val RECV_TOKEN = "sync_recv_token"
         const val SGK = "sync_sgk"
         const val CREATED_BY_THIS_DEVICE = "sync_created_by_this_device"
+        const val SYNC_PURCHASED = "sync_purchased"
         const val PENDING_TRANSFER_IDS = "sync_pending_transfer_ids"
 
         const val MAX_APPLIED_EVENTS = 10_000
@@ -162,6 +163,16 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
     var createdByThisDevice: Boolean
         get() = db.getSetting(CREATED_BY_THIS_DEVICE) == "true"
         set(value) = db.setSetting(CREATED_BY_THIS_DEVICE, value.toString())
+
+    /** Android's counterpart to Swift's `StoreManager.isSyncPurchased` — cached locally so
+     * `canCreateGroup()` (MainActivity.kt) can be a plain synchronous check, refreshed whenever
+     * `BillingManager` confirms or revokes the Play Billing sync subscription entitlement.
+     * Deliberately NOT cleared by [clearAll]: leaving a group doesn't cancel the subscription,
+     * and the next `queryPurchasesAsync` call will just confirm it's still active anyway — same
+     * reasoning as `revokedInboxIds` staying put across a leave/rejoin cycle. */
+    var isSyncPurchased: Boolean
+        get() = db.getSetting(SYNC_PURCHASED) == "true"
+        set(value) = db.setSetting(SYNC_PURCHASED, value.toString())
 
     /** Entries written by [fr.tducray.mypwdtool.vault.VaultTransferService] into this vault while
      * it was inactive (i.e. not the currently unlocked one) — drained by [SyncManager.startEngine]

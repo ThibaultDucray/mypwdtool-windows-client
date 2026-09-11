@@ -591,6 +591,21 @@ private fun VaultScreen(
     // deletes never appearing to take effect.
     val faviconService = remember { fr.tducray.mypwdtool.favicon.FaviconService(db) }
     val syncStore = remember { SyncStore(db, dek) }
+    // Only the production flavor ever needs a real purchase flow — the beta flavor's free
+    // tester-only group creation (canCreateGroup()) never reads billingManager at all, so it's
+    // left null there rather than spinning up a Play Billing connection for nothing.
+    // Mirrors syncStore.isSyncPurchased into real Compose State (same reasoning as
+    // isSyncConfigured just below) so CreateGroupScreen's paywall transitions to the create-group
+    // form the moment a purchase is confirmed, instead of only on the next unrelated recomposition.
+    var isSyncPurchased by remember { mutableStateOf(syncStore.isSyncPurchased) }
+    val billingManager = remember {
+        if (BuildConfig.FLAVOR == "beta") null
+        else BillingManager(context, onEntitlementChanged = { purchased -> syncStore.isSyncPurchased = purchased; isSyncPurchased = purchased })
+    }
+    DisposableEffect(Unit) {
+        billingManager?.startConnection()
+        onDispose { billingManager?.endConnection() }
+    }
     // Mirrored into actual Compose state (not just read once) so the toolbar's cloud icon
     // updates immediately when a background sync event changes it (e.g. being revoked by another
     // device), instead of only on the next unrelated recomposition — matches desktopApp's own
@@ -609,7 +624,7 @@ private fun VaultScreen(
                 db.vaultId?.let { BiometricVaultKeyStore.clear(context, it.toString()) }
                 onLock()
             },
-            unlimitedInvites = canCreateGroup(),
+            unlimitedInvites = canCreateGroup(syncStore),
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
     val passwordHealthController = remember { PasswordHealthController(db, dek) }
@@ -625,7 +640,7 @@ private fun VaultScreen(
     // the beta build's hardcoded window closes) → leave the group, non-destructively (leaveGroup,
     // not performSelfRevocation — no vault wipe, just disconnect).
     LaunchedEffect(Unit) {
-        if (syncStore.createdByThisDevice && !canCreateGroup()) {
+        if (syncStore.createdByThisDevice && !canCreateGroup(syncStore)) {
             syncManager.leaveGroup()
             securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATION_EXPIRED)
         }
@@ -724,7 +739,7 @@ private fun VaultScreen(
             onBack = { route = VaultRoute.Settings },
         )
         is VaultRoute.Sync -> SyncScreen(
-            syncStore = syncStore, syncManager = syncManager,
+            syncStore = syncStore, syncManager = syncManager, billingManager = billingManager, isSyncPurchased = isSyncPurchased,
             onBack = { refreshSyncConfigured(); route = VaultRoute.List },
         )
         is VaultRoute.PasswordHealth -> PasswordHealthScreen(
@@ -2314,14 +2329,27 @@ internal fun generatePassword(length: Int = 20): String {
 }
 
 /** Single source of truth for "can this device create a brand-new sync group" — the direct
- * equivalent of Swift's `StoreManager.shared.isSyncPurchased`. Today this only ever returns true
- * for the beta distribution flavor, before a hardcoded cutoff; once Play Billing exists, this is
- * where the real purchase-entitlement check for the production flavor gets added — every call
- * site (the Create-group entry point below, and VaultScreen's expiry self-revoke) already reads
- * through this one function, so nothing else needs to change when that happens. */
-internal fun canCreateGroup(): Boolean = when (BuildConfig.FLAVOR) {
+ * equivalent of Swift's `StoreManager.shared.isSyncPurchased`. On the beta flavor this is the
+ * free tester path (before a hardcoded cutoff); on production it's the real Play Billing
+ * subscription entitlement, mirrored locally into [SyncStore.isSyncPurchased] by
+ * [BillingManager] so this stays a plain synchronous check. Every call site that decides whether
+ * group creation is actually *allowed* (CreateGroupScreen's Create button, VaultScreen's expiry
+ * self-revoke) reads through this one function. See [canShowCreateGroupEntryPoint] for whether
+ * the entry point should even be *visible* — on production it always is, so a non-subscribed
+ * user can discover and buy the subscription; only the beta flavor hides it once expired. */
+internal fun canCreateGroup(syncStore: SyncStore): Boolean = when (BuildConfig.FLAVOR) {
     "beta" -> java.time.Instant.now().isBefore(TESTER_GROUP_CREATION_EXPIRES_AT)
-    else -> false // TODO(Play Billing): real subscription check, once it exists
+    else -> syncStore.isSyncPurchased
+}
+
+/** Whether the "Create a group" entry point should be shown at all — distinct from
+ * [canCreateGroup] because on production it must stay visible even when not yet entitled, so a
+ * user can tap it, see the paywall, and subscribe. Only the beta flavor hides it outright once
+ * its free tester window has expired (that build is never publicly distributed, so there's no
+ * discovery value in still showing it). */
+internal fun canShowCreateGroupEntryPoint(): Boolean = when (BuildConfig.FLAVOR) {
+    "beta" -> java.time.Instant.now().isBefore(TESTER_GROUP_CREATION_EXPIRES_AT)
+    else -> true
 }
 
 /** Hardcoded, not install-date-based, so it's trivially auditable by reading one line — see
@@ -2329,7 +2357,7 @@ internal fun canCreateGroup(): Boolean = when (BuildConfig.FLAVOR) {
 private val TESTER_GROUP_CREATION_EXPIRES_AT: java.time.Instant = java.time.Instant.parse("2027-03-15T00:00:00Z")
 
 @Composable
-private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: () -> Unit) {
+private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, billingManager: BillingManager?, isSyncPurchased: Boolean, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var joined by remember { mutableStateOf(syncStore.isConfigured) }
     var showCreate by remember { mutableStateOf(false) }
@@ -2344,7 +2372,10 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: (
     if (joined) {
         SyncStatusScreen(syncStore = syncStore, syncManager = syncManager, scope = scope, onDisabled = { joined = false }, onBack = onBack)
     } else if (showCreate) {
-        CreateGroupScreen(syncManager = syncManager, scope = scope, onCreated = { joined = true }, onBack = { showCreate = false })
+        CreateGroupScreen(
+            syncManager = syncManager, syncStore = syncStore, billingManager = billingManager, isSyncPurchased = isSyncPurchased,
+            scope = scope, onCreated = { joined = true }, onBack = { showCreate = false },
+        )
     } else if (showScanner) {
         QrScannerScreen(
             onScanned = { code -> scannedCode = code; showScanner = false },
@@ -2353,7 +2384,7 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, onBack: (
     } else {
         JoinSyncScreen(
             syncManager = syncManager, scope = scope, onJoined = { joined = true }, onBack = onBack,
-            onCreateGroup = { showCreate = true }.takeIf { canCreateGroup() },
+            onCreateGroup = { showCreate = true }.takeIf { canShowCreateGroupEntryPoint() },
             onScanQr = { showScanner = true },
             scannedCode = scannedCode, onScannedCodeConsumed = { scannedCode = null },
             deviceName = joinDeviceName, onDeviceNameChange = { joinDeviceName = it },
@@ -2451,7 +2482,7 @@ private fun JoinSyncScreen(
                 HorizontalDivider()
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(onClick = create, enabled = !isJoining, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.sync_create_group_tab))
+                    Text(stringResource(if (BuildConfig.FLAVOR == "beta") Res.string.sync_create_group_tab else Res.string.sync_create_group_tab_production))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -2475,10 +2506,21 @@ private fun JoinSyncScreen(
     }
 }
 
-/** Tester-only counterpart to [JoinSyncScreen]: starts a brand-new sync group with this device as
- * the first member, instead of joining an existing one — see [canCreateGroup]. */
+/** Counterpart to [JoinSyncScreen]: starts a brand-new sync group with this device as the first
+ * member, instead of joining an existing one — see [canCreateGroup]. On production, a
+ * non-subscribed device sees [SyncPaywallSection] first (this screen's counterpart to Swift's
+ * `SyncPaywallView`); the beta flavor (always entitled while [canShowCreateGroupEntryPoint] is
+ * true, since that's the only way this screen gets reached there) skips straight to the form. */
 @Composable
-private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onCreated: () -> Unit, onBack: () -> Unit) {
+private fun CreateGroupScreen(
+    syncManager: SyncManager,
+    syncStore: SyncStore,
+    billingManager: BillingManager?,
+    isSyncPurchased: Boolean,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onCreated: () -> Unit,
+    onBack: () -> Unit,
+) {
     var deviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
     var isCreating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -2501,7 +2543,9 @@ private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutine
                 .padding(16.dp),
         ) {
             val code = pairingCode
-            if (code != null) {
+            if (billingManager != null && !isSyncPurchased) {
+                SyncPaywallSection(billingManager = billingManager, modifier = Modifier.weight(1f))
+            } else if (code != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(Res.string.sync_add_device_instructions),
@@ -2569,6 +2613,63 @@ private fun CreateGroupScreen(syncManager: SyncManager, scope: kotlinx.coroutine
                 }
             }
         }
+    }
+}
+
+/** Production-flavor paywall shown inside [CreateGroupScreen] before a non-subscribed device is
+ * allowed to create a group — Android's counterpart to Swift's `SyncPaywallView.swift`, trimmed
+ * to fit inside the same screen (rather than its own sheet) and without a separate feature list,
+ * since [Res.string.sync_create_group_explanation] already covers that one line above the link
+ * on the Sync screen the user came from. */
+@Composable
+private fun SyncPaywallSection(billingManager: BillingManager, modifier: Modifier = Modifier) {
+    val productDetails by billingManager.productDetails.collectAsState()
+    val isPurchasing by billingManager.isPurchasing.collectAsState()
+    val errorMessage by billingManager.errorMessage.collectAsState()
+    val activity = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
+
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(8.dp))
+        Icon(
+            Icons.Filled.Sync,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(Res.string.sync_paywall_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(Res.string.sync_paywall_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        val price = productDetails?.subscriptionOfferDetails?.firstOrNull()
+            ?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice
+        Button(
+            onClick = { billingManager.launchPurchaseFlow(activity) },
+            enabled = !isPurchasing && productDetails != null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (price != null) stringResource(Res.string.sync_paywall_subscribe_price, price) else stringResource(Res.string.sync_paywall_subscribe_generic))
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = { billingManager.queryExistingPurchases() }, enabled = !isPurchasing) {
+            Text(stringResource(Res.string.sync_paywall_restore), style = MaterialTheme.typography.labelSmall)
+        }
+        errorMessage?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        Spacer(Modifier.height(24.dp))
+        Text(
+            stringResource(Res.string.sync_paywall_legal),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }
 

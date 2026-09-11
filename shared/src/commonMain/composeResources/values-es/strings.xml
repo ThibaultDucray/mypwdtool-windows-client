@@ -417,10 +417,17 @@
     <string name="activity_sync_group_created">Grupo de sincronización creado</string>
     <string name="activity_sync_group_creation_expired">Grupo de sincronización de prueba caducado — desconectado</string>
     <string name="sync_create_group_tab">Crear un grupo (solo testers beta)</string>
+    <string name="sync_create_group_tab_production">Crear un grupo</string>
     <string name="sync_join_group_tab">Unirse a un grupo</string>
     <string name="sync_create_group_title">Crear un grupo de sincronización</string>
     <string name="sync_create_group_explanation">Esto te permite conectar otros dispositivos — Android, iOS, macOS, Windows — para compartir los datos de esta bóveda entre ellos.</string>
     <string name="common_learn_more">Más información</string>
     <string name="sync_create">Crear</string>
     <string name="sync_creating">Creando…</string>
+    <string name="sync_paywall_title">MyPwdTool Sync</string>
+    <string name="sync_paywall_description">Sincroniza tus contraseñas en todos tus dispositivos — automáticamente, con cifrado de extremo a extremo.</string>
+    <string name="sync_paywall_subscribe_price">Suscribirse — %1$s / año</string>
+    <string name="sync_paywall_subscribe_generic">Suscribirse</string>
+    <string name="sync_paywall_restore">Restaurar compra</string>
+    <string name="sync_paywall_legal">La suscripción se renueva automáticamente cada año. Cancélala cuando quieras en los ajustes de suscripciones de Google Play. El pago se cobrará a tu cuenta de Google Play al confirmar la compra.</string>
 </resources>

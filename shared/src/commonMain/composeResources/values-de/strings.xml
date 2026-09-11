@@ -417,10 +417,17 @@
     <string name="activity_sync_group_created">Synchronisierungsgruppe erstellt</string>
     <string name="activity_sync_group_creation_expired">Tester-Synchronisierungsgruppe abgelaufen — getrennt</string>
     <string name="sync_create_group_tab">Gruppe erstellen (nur Beta-Tester)</string>
+    <string name="sync_create_group_tab_production">Gruppe erstellen</string>
     <string name="sync_join_group_tab">Gruppe beitreten</string>
     <string name="sync_create_group_title">Synchronisierungsgruppe erstellen</string>
     <string name="sync_create_group_explanation">Damit können Sie andere Geräte — Android, iOS, macOS, Windows — verbinden, um die Daten dieses Tresors zwischen ihnen zu teilen.</string>
     <string name="common_learn_more">Mehr erfahren</string>
     <string name="sync_create">Erstellen</string>
     <string name="sync_creating">Wird erstellt…</string>
+    <string name="sync_paywall_title">MyPwdTool Sync</string>
+    <string name="sync_paywall_description">Synchronisieren Sie Ihre Passwörter automatisch und Ende-zu-Ende-verschlüsselt auf allen Ihren Geräten.</string>
+    <string name="sync_paywall_subscribe_price">Abonnieren — %1$s / Jahr</string>
+    <string name="sync_paywall_subscribe_generic">Abonnieren</string>
+    <string name="sync_paywall_restore">Kauf wiederherstellen</string>
+    <string name="sync_paywall_legal">Das Abo verlängert sich automatisch jährlich. Jederzeit in den Abo-Einstellungen von Google Play kündbar. Die Zahlung wird bei Kaufbestätigung Ihrem Google Play-Konto belastet.</string>
 </resources>

@@ -119,4 +119,10 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$cameraxVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
+
+    // Play Billing for the sync-group-creation subscription — the production-flavor counterpart
+    // to Swift's StoreKit-based StoreManager (see BillingManager.kt). Not used by the "beta"
+    // flavor at all, which uses the free hardcoded-expiry path instead (see canCreateGroup() in
+    // MainActivity.kt).
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
 }

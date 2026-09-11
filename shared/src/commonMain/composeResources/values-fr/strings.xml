@@ -417,10 +417,17 @@
     <string name="activity_sync_group_created">Groupe de synchronisation créé</string>
     <string name="activity_sync_group_creation_expired">Groupe de synchronisation testeur expiré — déconnecté</string>
     <string name="sync_create_group_tab">Créer un groupe (testeurs bêta uniquement)</string>
+    <string name="sync_create_group_tab_production">Créer un groupe</string>
     <string name="sync_join_group_tab">Rejoindre un groupe</string>
     <string name="sync_create_group_title">Créer un groupe de synchronisation</string>
     <string name="sync_create_group_explanation">Cela vous permet de connecter d'autres appareils — Android, iOS, macOS, Windows — pour partager les données de ce coffre entre eux.</string>
     <string name="common_learn_more">En savoir plus</string>
     <string name="sync_create">Créer</string>
     <string name="sync_creating">Création…</string>
+    <string name="sync_paywall_title">MyPwdTool Sync</string>
+    <string name="sync_paywall_description">Synchronisez vos mots de passe sur tous vos appareils — automatiquement, en chiffrement de bout en bout.</string>
+    <string name="sync_paywall_subscribe_price">S'abonner — %1$s / an</string>
+    <string name="sync_paywall_subscribe_generic">S'abonner</string>
+    <string name="sync_paywall_restore">Restaurer l'achat</string>
+    <string name="sync_paywall_legal">L'abonnement se renouvelle automatiquement chaque année. Annulez à tout moment dans les paramètres d'abonnement de Google Play. Le paiement est débité de votre compte Google Play à la confirmation de l'achat.</string>
 </resources>

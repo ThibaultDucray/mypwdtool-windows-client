@@ -417,10 +417,17 @@
     <string name="activity_sync_group_created">Sync group created</string>
     <string name="activity_sync_group_creation_expired">Tester sync group expired — disconnected</string>
     <string name="sync_create_group_tab">Create a group (beta testers only)</string>
+    <string name="sync_create_group_tab_production">Create a group</string>
     <string name="sync_join_group_tab">Join a group</string>
     <string name="sync_create_group_title">Create a sync group</string>
     <string name="sync_create_group_explanation">This lets you connect other devices — Android, iOS, macOS, Windows — to share this vault's data between them.</string>
     <string name="common_learn_more">Learn more</string>
     <string name="sync_create">Create</string>
     <string name="sync_creating">Creating…</string>
+    <string name="sync_paywall_title">MyPwdTool Sync</string>
+    <string name="sync_paywall_description">Keep your passwords in sync across all your devices — automatically, end-to-end encrypted.</string>
+    <string name="sync_paywall_subscribe_price">Subscribe — %1$s / year</string>
+    <string name="sync_paywall_subscribe_generic">Subscribe</string>
+    <string name="sync_paywall_restore">Restore purchase</string>
+    <string name="sync_paywall_legal">Subscription auto-renews annually. Cancel any time in Google Play's subscription settings. Payment is charged to your Google Play account at confirmation of purchase.</string>
 </resources>
