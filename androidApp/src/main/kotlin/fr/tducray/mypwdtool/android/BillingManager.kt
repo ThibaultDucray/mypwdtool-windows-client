@@ -52,7 +52,12 @@ class BillingManager(
 
     private val client = BillingClient.newBuilder(context)
         .setListener(this)
-        .enablePendingPurchases(PendingPurchasesParams.newBuilder().build())
+        // v8.0.0 requires explicitly declaring pending-purchase support for one-time products
+        // even though this app only ever sells the sync subscription — omitting this throws
+        // IllegalArgumentException("Pending purchases for one-time products must be supported.")
+        // at PendingPurchasesParams.Builder.build(), crashing on every launch. No real one-time
+        // products exist, so this is a no-op declaration, not an actual feature being added.
+        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
         .build()
 
     fun startConnection() {
