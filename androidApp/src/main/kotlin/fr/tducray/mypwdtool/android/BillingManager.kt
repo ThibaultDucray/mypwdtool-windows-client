@@ -80,9 +80,13 @@ class BillingManager(
             .setProductType(BillingClient.ProductType.SUBS)
             .build()
         val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
-        client.queryProductDetailsAsync(params) { result, productDetailsList ->
+        // v8 changed the second callback param from a plain List<ProductDetails> (v7) to a
+        // QueryProductDetailsResult wrapper (also exposing unfetchedProductList for diagnosing
+        // a not-yet-created/misspelled product id) — confirmed by the v7->v8 bump breaking the
+        // direct .firstOrNull() call this used to be.
+        client.queryProductDetailsAsync(params) { result, productDetailsResult ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                _productDetails.value = productDetailsList.firstOrNull()
+                _productDetails.value = productDetailsResult.productDetailsList.firstOrNull()
             } else {
                 println("[Billing] queryProductDetails failed: ${result.debugMessage}")
             }
