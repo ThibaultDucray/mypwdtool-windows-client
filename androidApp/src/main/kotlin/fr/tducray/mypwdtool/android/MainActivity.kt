@@ -658,7 +658,13 @@ private fun VaultScreen(
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> syncManager.stopEngine()
-                androidx.lifecycle.Lifecycle.Event.ON_START -> { syncManager.resumeIfNeeded(); purgeBin() }
+                // Also re-verifies the Play Billing entitlement on every resume, not just once at
+                // BillingManager's construction — otherwise a subscription cancelled/lapsed while
+                // the app was already running (or between one launch and the next, if the
+                // one-time startConnection() query raced app backgrounding) leaves
+                // syncStore.isSyncPurchased stuck at its last cached value indefinitely, letting
+                // canCreateGroup() keep returning true for a device that's no longer entitled.
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { syncManager.resumeIfNeeded(); purgeBin(); billingManager?.queryExistingPurchases() }
                 else -> {}
             }
         }
@@ -2526,6 +2532,11 @@ private fun CreateGroupScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var pairingCode by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
+    // Re-verifies entitlement every time this screen is opened, not just relying on the
+    // ON_START-triggered query in VaultScreen — catches the case where a subscription is
+    // cancelled from elsewhere (Play Store app, another device) while this screen's own session
+    // never leaves the foreground, so no ON_START ever fires to re-check it.
+    LaunchedEffect(Unit) { billingManager?.queryExistingPurchases() }
 
     Scaffold(
         topBar = {
