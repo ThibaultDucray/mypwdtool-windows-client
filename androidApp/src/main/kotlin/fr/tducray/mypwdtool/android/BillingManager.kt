@@ -146,6 +146,15 @@ class BillingManager(
                 println("[Billing] queryPurchasesAsync failed: ${result.debugMessage}")
                 return@queryPurchasesAsync
             }
+            // Logged unconditionally (not just on failure) so a live "why is the paywall not
+            // showing after unsubscribing" report can be root-caused from actual Play data
+            // instead of guessed at — e.g. distinguishing "Play still reports this PURCHASED
+            // because auto-renew-off hasn't reached period end yet" (expected, same as any real
+            // subscription) from "Play already dropped it but the app isn't reacting" (a bug).
+            println(
+                "[Billing] queryPurchasesAsync: ${purchases.size} purchase(s): " +
+                    purchases.joinToString { "products=${it.products} state=${it.purchaseState} acknowledged=${it.isAcknowledged} autoRenewing=${it.isAutoRenewing}" },
+            )
             val active = purchases.any {
                 it.products.contains(SYNC_YEARLY_SUBSCRIPTION_ID) && it.purchaseState == Purchase.PurchaseState.PURCHASED
             }
