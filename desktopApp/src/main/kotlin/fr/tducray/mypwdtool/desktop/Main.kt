@@ -353,7 +353,7 @@ private fun UpdateBanner(info: VersionInfo, onDismiss: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         TextButton(onClick = {
-            runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(info.url)) }
+            runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(downloadUrlFor(info))) }
         }) {
             Text(stringResource(Res.string.update_download), color = MaterialTheme.colorScheme.onPrimary, fontSize = 13.sp)
         }

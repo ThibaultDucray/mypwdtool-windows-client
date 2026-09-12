@@ -32,7 +32,25 @@ data class VersionInfo(
     val latest: String,
     val url: String,
     @SerialName("notes_url") val notesUrl: String? = null,
+    // Separate download for the Intel-Mac DMG (scripts/package-macos-intel-dmg.sh) — the plain
+    // Homebrew-built x86_64 JVM inside it can't run the Windows .msi that [url] otherwise points
+    // to, and there's no single URL that's correct for both. Falls back to [url] via
+    // [downloadUrlFor] when absent, so an old cached version.json with no such key yet still
+    // works (just points Intel-Mac users at the .msi, same as before this field existed).
+    @SerialName("mac_intel_url") val macIntelUrl: String? = null,
 )
+
+/** Picks [VersionInfo.macIntelUrl] only when actually running as an x86_64 JVM on macOS —
+ * checked via the JVM's own os.name/os.arch system properties (set correctly regardless of
+ * Rosetta, since Rosetta translates code but doesn't lie to a running JVM about its own
+ * architecture) rather than a build-time flavor/flag, since this app has no separate Intel-Mac
+ * build target — createDistributable + package-macos-intel-dmg.sh just packages the exact same
+ * compiled classes with a different bundled JVM. */
+internal fun downloadUrlFor(info: VersionInfo): String {
+    val isIntelMac = System.getProperty("os.name", "").contains("Mac", ignoreCase = true) &&
+        System.getProperty("os.arch", "").let { it == "x86_64" || it == "amd64" }
+    return if (isIntelMac) info.macIntelUrl ?: info.url else info.url
+}
 
 sealed class UpdateCheckResult {
     data object UpToDate : UpdateCheckResult()
