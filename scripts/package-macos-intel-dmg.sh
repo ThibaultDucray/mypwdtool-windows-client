@@ -40,6 +40,19 @@ if [ ! -x "$JAVA_HOME_X86/bin/java" ]; then
   exit 1
 fi
 
+# The packaged JVM's libfontmanager.dylib (needed the moment any AWT/Compose window is shown —
+# confirmed live 2026-09-12) dlopens harfbuzz via a hardcoded absolute Homebrew path baked in at
+# the JDK's own build time, not something this script controls. Missing on the *building* machine
+# only fails silently until the DMG is actually run on a target Mac lacking the same Intel
+# Homebrew package — check for it here instead, so packaging fails loudly and immediately.
+if [ ! -f "/usr/local/opt/harfbuzz/lib/libharfbuzz.0.dylib" ]; then
+  echo "error: harfbuzz not found at /usr/local/opt/harfbuzz/lib/libharfbuzz.0.dylib" >&2
+  echo "install it with: arch -x86_64 /usr/local/bin/brew install harfbuzz" >&2
+  echo "(needed on every target Mac too, not just this build machine — it's a runtime dependency" >&2
+  echo " of the bundled JVM's font manager, not baked into the .app/DMG itself)" >&2
+  exit 1
+fi
+
 cleanup() { rm -rf "$STAGE_DIR"; }
 trap cleanup EXIT
 

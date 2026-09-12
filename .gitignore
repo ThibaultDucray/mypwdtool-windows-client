@@ -24,8 +24,3 @@ local.properties
 *.apk
 androidApp/beta/
 androidApp/production/
-
-# Root-level image scratch files (e.g. scripts/package-macos-intel-dmg.sh's
-# generated .iconset/.png intermediates), which can land in the repo root
-# and get accidentally swept in by a broad `git add -A`.
-/*.png
