@@ -23,13 +23,17 @@ class LicenseManager(private val syncStore: SyncStore) {
         // keep making them. MUST be regenerated (same API call, live-mode key) before shipping to
         // real customers — this one only charges Lemon Squeezy's test-mode fake cards.
         //
-        // 2026-09-15 revision: also sets confirmation_title/confirmation_message/
-        // confirmation_button_text, since the browser tab is left sitting on Lemon Squeezy's own
-        // hosted success page after the mypwdtool:// redirect fires (expected — browsers
-        // deliberately never let a page auto-close or navigate itself after a custom-scheme link
-        // click, for security, the same as every other "Open in App?" handoff) — this at least
-        // tells the customer explicitly that it worked and the tab can be closed.
-        const val CHECKOUT_URL = "https://mypwdtool.lemonsqueezy.com/checkout/custom/b377ead7-21ae-46af-9cba-ffaf249e939c?signature=ffaa4dab555999f3ec6fd58b180d506e092022959fc835735b4346b4dc8511db"
+        // Deliberately does NOT set confirmation_title/confirmation_message/
+        // confirmation_button_text at the checkout level (tried 2026-09-15, reverted) — those are
+        // left blank so the product's own dashboard-configured "Confirmation modal" (Products ->
+        // this product -> Confirmation modal) shows through instead. Preferred over the API-set
+        // per-checkout text: it's editable without minting a new checkout resource each time, and
+        // critically, the "you can close this tab" instruction needs to be visible in the SAME
+        // message shown alongside the Continue button, readable BEFORE clicking it — not
+        // something that appears only after, which browsers don't allow a page to react to
+        // anyway (see the redirect_url comment above — no page-side signal exists for "the app
+        // opened successfully").
+        const val CHECKOUT_URL = "https://mypwdtool.lemonsqueezy.com/checkout/custom/d198e529-7594-44b2-9d32-e8673271a248?signature=f696e6c1ef96e708eb6e2078bc860dcfa6f0d0391bf8c4db897720058bf20042"
     }
 
     private val client = LemonSqueezyLicenseClient()
