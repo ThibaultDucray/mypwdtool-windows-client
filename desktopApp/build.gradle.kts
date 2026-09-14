@@ -104,10 +104,6 @@ compose.desktop {
             macOS { iconFile.set(project.file("icons/mypwdtool.icns")) }
             windows {
                 iconFile.set(project.file("icons/mypwdtool.ico"))
-                // TEMPORARY, for debugging the real-checkout mypwdtool:// handoff not activating
-                // (2026-09-15) — revert once diagnosed. See UriProtocolInstaller's own doc
-                // comment for why this is needed to see println() output at all.
-                console = true
                 // Without these, jpackage's --win-shortcut/--win-menu flags never get passed —
                 // confirmed live 2026-08-21: MSI installed files into Program Files correctly but
                 // created no desktop shortcut or Start Menu entry at all.
