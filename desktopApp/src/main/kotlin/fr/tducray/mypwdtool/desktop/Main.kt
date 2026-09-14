@@ -1863,10 +1863,32 @@ private fun LicensePaywallDialog(licenseManager: LicenseManager, scope: kotlinx.
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(16.dp))
+                // Primary path: opens the Lemon Squeezy checkout in the system browser. Its
+                // redirect_url (mypwdtool://license?key=[license_key], set via a one-off
+                // POST /v1/checkouts call — not settable from the dashboard UI at all) hands the
+                // key straight back via the OS URI handoff (SingleInstanceGuard), auto-activating
+                // via the LaunchedEffect above — no manual paste needed in the common case.
+                Button(
+                    enabled = !isBusy,
+                    onClick = {
+                        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(LicenseManager.CHECKOUT_URL)) }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(Res.string.sync_paywall_subscribe_generic)) }
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
+                // Fallback path: paste a key obtained elsewhere (e.g. purchased on another
+                // device, or the checkout redirect didn't make it back for some reason).
+                Text(
+                    stringResource(Res.string.field_license_key),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedTextField(
                     value = licenseKeyInput,
                     onValueChange = { licenseKeyInput = it },
-                    label = { Text(stringResource(Res.string.field_license_key)) },
+                    placeholder = { Text(stringResource(Res.string.field_license_key)) },
                     singleLine = true,
                     enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth(),

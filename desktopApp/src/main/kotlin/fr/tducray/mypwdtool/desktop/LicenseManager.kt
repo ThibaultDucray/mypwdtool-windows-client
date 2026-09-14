@@ -12,6 +12,17 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class LicenseManager(private val syncStore: SyncStore) {
 
+    companion object {
+        // TEST MODE — created 2026-09-14 via a one-off POST /v1/checkouts call (redirect_url
+        // can't be set from the dashboard UI at all, confirmed via Lemon Squeezy's own docs and
+        // an open feature request for exactly this — it's an API-only field on the Checkout
+        // resource). This URL has no expires_at and is freely reusable by any number of
+        // customers, so a single one-time API call was enough — no server component needed to
+        // keep making them. MUST be regenerated (same API call, live-mode key) before shipping
+        // to real customers — this one only charges Lemon Squeezy's test-mode fake cards.
+        const val CHECKOUT_URL = "https://mypwdtool.lemonsqueezy.com/checkout/custom/d198e529-7594-44b2-9d32-e8673271a248?signature=f696e6c1ef96e708eb6e2078bc860dcfa6f0d0391bf8c4db897720058bf20042"
+    }
+
     private val client = LemonSqueezyLicenseClient()
 
     private val _isPurchased = MutableStateFlow(syncStore.isSyncPurchased)
