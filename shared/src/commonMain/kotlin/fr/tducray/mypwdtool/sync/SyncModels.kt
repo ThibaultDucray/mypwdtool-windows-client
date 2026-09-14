@@ -136,10 +136,4 @@ data class SyncPeer(
 sealed class SyncError(message: String) : Exception(message) {
     object InvalidPairingCode : SyncError("Invalid pairing code")
     object NotConfigured : SyncError("Sync is not configured")
-    // Windows/Linux has no purchase flow at all, so every Kotlin device always falls into the
-    // one-shot branch below — see SyncManager.canShowPairingCode (matches Swift's identical
-    // check, gated there by StoreManager.isSyncPurchased instead). Designed live 2026-07-30.
-    object OneShotInviteAlreadyUsed : SyncError(
-        "You've already used this device's one-time invite — subscribe to MyPwdTool sync on iOS/macOS, or use the device with which you subscribed to add more devices."
-    )
 }

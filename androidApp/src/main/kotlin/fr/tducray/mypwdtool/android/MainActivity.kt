@@ -624,7 +624,6 @@ private fun VaultScreen(
                 db.vaultId?.let { BiometricVaultKeyStore.clear(context, it.toString()) }
                 onLock()
             },
-            unlimitedInvites = canCreateGroup(syncStore),
         ).also { if (syncStore.isConfigured) it.startEngine() }
     }
     val passwordHealthController = remember { PasswordHealthController(db, dek) }
@@ -2376,7 +2375,10 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, billingMa
     var joinDeviceName by remember { mutableStateOf(android.os.Build.MODEL ?: "Android") }
 
     if (joined) {
-        SyncStatusScreen(syncStore = syncStore, syncManager = syncManager, scope = scope, onDisabled = { joined = false }, onBack = onBack)
+        SyncStatusScreen(
+            syncStore = syncStore, syncManager = syncManager, billingManager = billingManager,
+            scope = scope, onDisabled = { joined = false }, onBack = onBack,
+        )
     } else if (showCreate) {
         CreateGroupScreen(
             syncManager = syncManager, syncStore = syncStore, billingManager = billingManager, isSyncPurchased = isSyncPurchased,
@@ -2691,7 +2693,14 @@ private fun SyncPaywallSection(billingManager: BillingManager, modifier: Modifie
  * AddDeviceDialog one-to-one, restyled as a full-screen destination instead of a dialog.
  */
 @Composable
-private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDisabled: () -> Unit, onBack: () -> Unit) {
+private fun SyncStatusScreen(
+    syncStore: SyncStore,
+    syncManager: SyncManager,
+    billingManager: BillingManager?,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onDisabled: () -> Unit,
+    onBack: () -> Unit,
+) {
     var renameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
     val isRenameDirty = renameDraft.isNotBlank() && renameDraft != syncStore.deviceName
     var peers by remember { mutableStateOf(syncStore.peers) }
@@ -2786,19 +2795,14 @@ private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, sco
             )
 
             Spacer(Modifier.height(20.dp))
+            // Always visible/clickable regardless of entitlement (option (c), decided
+            // 2026-09-14) — AddDeviceDialog itself shows the paywall when not entitled, same
+            // pattern as CreateGroupScreen, rather than a disabled control or a numeric "X left"
+            // label (the old one-shot-per-vault free invite no longer exists on any platform).
             OutlinedButton(onClick = { showAddDevice = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.sync_add_a_device), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
-                Text(
-                    when {
-                        syncManager.hasUnlimitedInvites -> stringResource(Res.string.sync_pairing_left_unlimited)
-                        syncManager.canShowPairingCode -> stringResource(Res.string.sync_pairing_left_one)
-                        else -> stringResource(Res.string.sync_pairing_left_zero)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(stringResource(Res.string.sync_add_a_device))
             }
             Text(
                 stringResource(Res.string.sync_add_device_hint),
@@ -2823,7 +2827,7 @@ private fun SyncStatusScreen(syncStore: SyncStore, syncManager: SyncManager, sco
     }
 
     if (showAddDevice) {
-        AddDeviceDialog(syncManager = syncManager, onDismiss = { showAddDevice = false })
+        AddDeviceDialog(syncStore = syncStore, syncManager = syncManager, billingManager = billingManager, onDismiss = { showAddDevice = false })
     }
 
     peerToRevoke?.let { peer ->
@@ -2910,13 +2914,18 @@ private fun SyncPeerRow(peer: fr.tducray.mypwdtool.sync.SyncPeer, onToggleSuspen
 }
 
 /** Port of Swift's SyncShowPairingCodeView / desktopApp's AddDeviceDialog — this device's own
- * pairing code as a QR + copyable text. */
+ * pairing code as a QR + copyable text. Gated on [canCreateGroup] exactly like
+ * [CreateGroupScreen] (option (c), decided 2026-09-14: this dialog is always reachable, but shows
+ * the same paywall as group creation instead of a pairing code when not entitled — "Add a
+ * device" pays for itself the same way "Create a group" does, no separate free allowance). */
 @Composable
-private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
+private fun AddDeviceDialog(syncStore: SyncStore, syncManager: SyncManager, billingManager: BillingManager?, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var pairingCode by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
+    val isEntitled = canCreateGroup(syncStore)
+    LaunchedEffect(isEntitled) {
+        if (!isEntitled) return@LaunchedEffect
         try {
             pairingCode = syncManager.currentPairingCode()
         } catch (e: Exception) {
@@ -2928,34 +2937,46 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.sync_add_device_title)) },
         text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    stringResource(Res.string.sync_add_device_instructions),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(16.dp))
-                val code = pairingCode
-                when {
-                    code != null -> {
-                        androidx.compose.foundation.Image(generateQrCodeImage(code), contentDescription = stringResource(Res.string.sync_pairing_qr_cd), modifier = Modifier.size(220.dp))
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            code,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState()),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(Res.string.common_copy_code))
+            if (!isEntitled) {
+                if (billingManager != null) {
+                    Column { SyncPaywallSection(billingManager = billingManager) }
+                } else {
+                    // Beta flavor past its free tester window with no billingManager to show a
+                    // purchase flow at all — VaultScreen's own expiry check already leaves the
+                    // group automatically in this case, so this branch should be unreachable in
+                    // practice; kept as a safe fallback rather than a crash if it somehow isn't.
+                    Text("Sync is no longer available on this device.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(Res.string.sync_add_device_instructions),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    val code = pairingCode
+                    when {
+                        code != null -> {
+                            androidx.compose.foundation.Image(generateQrCodeImage(code), contentDescription = stringResource(Res.string.sync_pairing_qr_cd), modifier = Modifier.size(220.dp))
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                code,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState()),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
+                                Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(Res.string.common_copy_code))
+                            }
                         }
+                        error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        else -> CircularProgressIndicator(modifier = Modifier.size(32.dp))
                     }
-                    error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    else -> CircularProgressIndicator(modifier = Modifier.size(32.dp))
                 }
             }
         },

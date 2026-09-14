@@ -189,9 +189,6 @@
     <string name="sync_new_device_delay_note">A newly added device can take up to a minute to appear here.</string>
     <string name="sync_new_device_delay_note_android">A newly added device can take up to 2 minutes to appear here.</string>
     <string name="sync_add_a_device">Add a device…</string>
-    <string name="sync_pairing_left_one">1 left</string>
-    <string name="sync_pairing_left_zero">0 left</string>
-    <string name="sync_pairing_left_unlimited">Unlimited (tester build)</string>
     <string name="sync_add_device_hint">Shows the pairing code to scan on the new device.</string>
     <string name="sync_suspended_badge">Suspended</string>
     <string name="sync_last_seen">Last seen %1$s</string>

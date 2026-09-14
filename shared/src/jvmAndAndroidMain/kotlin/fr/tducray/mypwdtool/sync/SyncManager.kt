@@ -73,12 +73,6 @@ class SyncManager(
      * local activity log, mirroring `SecurityEventLogger` calls scattered through
      * `Sync/SyncManager.swift`. Nullable so existing tests don't need to construct one. */
     private val securityLogger: fr.tducray.mypwdtool.security.SecurityEventLogger? = null,
-    /** Lifts the one-shot invite-per-vault limit (see [canShowPairingCode]) — true only for
-     * Android's tester build flavor (`canCreateGroup()` in MainActivity.kt), which needs testers
-     * without an Apple device to invite more than one additional device while exercising sync.
-     * Always false on every other build/platform, matching the real limit everywhere sync has no
-     * purchase flow to check instead. */
-    private val unlimitedInvites: Boolean = false,
 ) {
     companion object {
         // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
@@ -213,25 +207,24 @@ class SyncManager(
     /** The current device's own pairing code — lets an already-joined device invite another one,
      * without needing a fresh relay round-trip (unlike joining, generating an invite is purely
      * local: it's just this device's own streamId/sgk/inboxId/deviceName, re-encoded). Port of
-     * Swift's `SyncManager.currentPairingCode()`. */
-    /** Whether this device may currently mint a pairing code to invite another device. Windows/
-     * Linux has no purchase flow at all, so this is always the one-shot-per-vault check — see the
-     * doc comment on SyncError.OneShotInviteAlreadyUsed and Swift's identical
-     * SyncManager.canShowPairingCode. */
-    val canShowPairingCode: Boolean
-        get() = unlimitedInvites || db.getSetting("sync_one_shot_invite_used") != "1"
-
-    /** Exposed so UI can show "Unlimited" instead of counting down a "1 left"/"0 left" label that
-     * would never actually decrease on a tester build — see [unlimitedInvites]. */
-    val hasUnlimitedInvites: Boolean get() = unlimitedInvites
-
+     * Swift's `SyncManager.currentPairingCode()`.
+     *
+     * Deliberately no entitlement check in here (mirrors [createGroup], which never had one
+     * either) — as of 2026-09-14 every platform has a real purchase flow, so the old "one free
+     * invite per vault without paying" compromise (`sync_one_shot_invite_used`, designed
+     * 2026-07-30 specifically for Kotlin having no purchase flow at all — see git history) no
+     * longer has a reason to exist. Policy now lives entirely at the UI layer, same as group
+     * creation: the caller checks its own local entitlement (`canCreateGroup()`/
+     * `LicenseManager.isPurchased`/`StoreManager.isSyncPurchased`) before ever calling this, and
+     * shows the paywall instead of calling it at all when not entitled — consistent with how
+     * [createGroup] has always worked, and with option (c) chosen 2026-09-14: "Add a device"
+     * stays visible and clickable regardless of entitlement, leading to the same paywall
+     * "Create a group" already uses rather than a disabled control or a numeric "X left" label. */
     fun currentPairingCode(): String {
-        if (!canShowPairingCode) throw SyncError.OneShotInviteAlreadyUsed
         val sgk = store.sgk ?: throw SyncError.InvalidPairingCode
         val streamId = store.streamId ?: throw SyncError.InvalidPairingCode
         val inboxId = store.inboxId ?: throw SyncError.InvalidPairingCode
         val code = encodePairingCode(streamId, sgk, inboxId, store.deviceName ?: "")
-        if (!unlimitedInvites) db.setSetting("sync_one_shot_invite_used", "1")
         // The inviting device otherwise only discovers the new joiner on its next *normal*-interval
         // poll (60s desktop / 120s Android) — the joiner itself gets a fast 10s poll immediately
         // via joinGroup()'s own enableFastPoll(), but until now the inviter side had no equivalent,

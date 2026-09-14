@@ -1132,6 +1132,7 @@ private fun VaultScreen(
             SyncStatusDialog(
                 syncStore = syncStore,
                 syncManager = syncManager,
+                licenseManager = licenseManager,
                 scope = syncScope,
                 onDismiss = { showJoinGroupDialog = false; refreshSyncConfigured() },
             )
@@ -1268,7 +1269,7 @@ private fun formatRelativeTime(iso: String): String {
 }
 
 @Composable
-private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
+private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, licenseManager: LicenseManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
     var isLeaving by remember { mutableStateOf(false) }
     var showConfirmLeave by remember { mutableStateOf(false) }
     var showAddDevice by remember { mutableStateOf(false) }
@@ -1356,21 +1357,19 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
                 )
 
                 Spacer(Modifier.height(16.dp))
+                // Always visible/clickable regardless of entitlement (option (c), decided
+                // 2026-09-14) — AddDeviceDialog itself shows the license paywall when not
+                // entitled, same pattern as CreateGroupDialog, rather than a disabled control or
+                // a numeric "X left" label (the old one-shot-per-vault free invite no longer
+                // exists on any platform now that Lemon Squeezy gives Windows/Linux a real
+                // purchase flow too).
                 OutlinedButton(
                     onClick = { showAddDevice = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(Res.string.sync_add_a_device), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Start)
-                    // Windows/Linux has no purchase flow at all, so this is always the one-shot
-                    // limit — see SyncManager.canShowPairingCode. Surfaces it before the user
-                    // taps through and hits the error. Reported live (2026-07-30).
-                    Text(
-                        if (syncManager.canShowPairingCode) stringResource(Res.string.sync_pairing_left_one) else stringResource(Res.string.sync_pairing_left_zero),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(stringResource(Res.string.sync_add_a_device))
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -1400,7 +1399,7 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, sco
     )
 
     if (showAddDevice) {
-        AddDeviceDialog(syncManager = syncManager, onDismiss = { showAddDevice = false })
+        AddDeviceDialog(syncManager = syncManager, licenseManager = licenseManager, scope = scope, onDismiss = { showAddDevice = false })
     }
 
     peerToRevoke?.let { peer ->
@@ -1515,16 +1514,27 @@ private fun SyncPeerRow(peer: SyncPeer, onToggleSuspend: () -> Unit, onRevoke: (
 /** Port of Swift's SyncShowPairingCodeView — shows this device's own pairing code (QR + text +
  * copy) so another device can join without this one needing a network round-trip. */
 @Composable
-private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
+private fun AddDeviceDialog(syncManager: SyncManager, licenseManager: LicenseManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var pairingCode by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
+    val isPurchased by licenseManager.isPurchased.collectAsState()
+    // Re-verifies every time this dialog opens (option (c), decided 2026-09-14: "Add a device"
+    // pays for itself the same way "Create a group" does, no separate free allowance) — same
+    // "don't cache forever" discipline as CreateGroupDialog/the Play Billing fix.
+    LaunchedEffect(Unit) { licenseManager.revalidate() }
+    LaunchedEffect(isPurchased) {
+        if (!isPurchased) return@LaunchedEffect
         try {
             pairingCode = syncManager.currentPairingCode()
         } catch (e: Exception) {
             error = e.message ?: e.javaClass.simpleName
         }
+    }
+
+    if (!isPurchased) {
+        LicensePaywallDialog(licenseManager = licenseManager, scope = scope, onDismiss = onDismiss)
+        return
     }
 
     AlertDialog(
