@@ -24,3 +24,14 @@ local.properties
 *.apk
 androidApp/beta/
 androidApp/production/
+
+# Secrets that must never be committed — API keys, tokens, credentials of any kind.
+# Deliberately NOT a broad "*secret*"/"*credentials*" glob: that would also match the legitimate
+# shared/src/jvmAndAndroidMain/kotlin/fr/tducray/mypwdtool/appsecrets/ source directory, silently
+# gitignoring any new file added there later.
+*API key*
+*api-key*
+*.pem
+*.p12
+.env
+.env.*
