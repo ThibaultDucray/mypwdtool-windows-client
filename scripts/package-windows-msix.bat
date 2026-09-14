@@ -44,7 +44,7 @@ REM by hand for now (no cross-file read from a .bat script); MSIX also requires 
 set MSIX_VERSION=1.2.0.0
 
 set MAKEAPPX_DIR=%~1
-if "%MAKEAPPX_DIR%"=="" set MAKEAPPX_DIR=C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64
+if "%MAKEAPPX_DIR%"=="" set MAKEAPPX_DIR=C:\Program Files (x86)\Windows Kits\10\bin\10.0.17763.0\x64
 set MAKEAPPX="%MAKEAPPX_DIR%\makeappx.exe"
 if not exist %MAKEAPPX% (
     echo ERROR: makeappx.exe not found at %MAKEAPPX%.
