@@ -59,10 +59,18 @@ object SingleInstanceGuard {
      * and the caller must exit immediately without building any UI or opening the vault database.
      */
     fun acquireOrNotifyExisting(args: Array<String>): Boolean {
+        // TEMPORARY diagnostic logging (2026-09-15) — a real checkout via Edge showed its own
+        // "open mypwdtool?" confirmation (proving Windows resolved the registry entry and
+        // launched something) but the primary instance never reacted. Logging the raw args here
+        // rules in/out a shape mismatch (extra args, different casing, etc.) that a manual
+        // `start mypwdtool://...` test wouldn't have caught.
+        println("[UriProtocol] acquireOrNotifyExisting args=${args.toList()}")
         val incomingUri = args.firstOrNull { it.startsWith("${UriProtocolInstaller.URI_SCHEME}://") }
+        println("[UriProtocol] incomingUri=${incomingUri != null}")
         try {
             val socket = ServerSocket(PORT, 0, InetAddress.getLoopbackAddress())
             serverSocket = socket
+            println("[UriProtocol] acquired port $PORT — this is the primary instance")
             // This process itself won the port (it's the primary instance) — if it was launched
             // directly via a mypwdtool:// link (no other instance was running to intercept it),
             // there's no second process to forward it here from, so handle its own args too.
@@ -71,8 +79,10 @@ object SingleInstanceGuard {
                 while (true) {
                     try {
                         socket.accept().use { client ->
+                            println("[UriProtocol] listener: connection accepted")
                             showRequested.set(true)
                             val forwardedUri = client.getInputStream().bufferedReader().readLine()
+                            println("[UriProtocol] listener: forwardedUri received=${!forwardedUri.isNullOrBlank()}")
                             if (!forwardedUri.isNullOrBlank()) pendingActivationUri.set(forwardedUri)
                         }
                     } catch (e: IOException) {
@@ -85,11 +95,15 @@ object SingleInstanceGuard {
             // Port already bound — almost certainly another instance's guard already holds it.
             // Fall through to notify it below rather than returning here, so a genuinely stale
             // bind (see the fail-open comment below) doesn't lock the user out permanently.
+            println("[UriProtocol] port $PORT already bound (${e.message}) — this is a secondary launch, notifying primary")
         }
         return try {
             Socket(InetAddress.getLoopbackAddress(), PORT).use { socket ->
                 if (incomingUri != null) {
                     socket.getOutputStream().bufferedWriter().apply { write(incomingUri); newLine(); flush() }
+                    println("[UriProtocol] forwarded URI to primary instance and flushed")
+                } else {
+                    println("[UriProtocol] no incomingUri to forward — plain second-launch notify only")
                 }
             }
             false   // existing instance notified (and handed the URI, if any) — this process must exit
@@ -98,6 +112,7 @@ object SingleInstanceGuard {
             // squatting on it, or a very unlucky timing race. Can't confirm a live MyPwdTool
             // instance either way; fail open rather than leave the user with no way to launch
             // the app at all. Worst case this matches the pre-fix behavior (two instances).
+            println("[UriProtocol] connect-to-notify failed (${e.message}) — failing open as a fresh primary instance")
             true
         }
     }
