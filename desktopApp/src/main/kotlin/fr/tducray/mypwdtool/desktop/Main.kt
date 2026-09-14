@@ -131,27 +131,17 @@ private fun ApplicationScope.mainWindow() {
         }
     }
 
-    // Same polling pattern as showRequested above, for the Lemon Squeezy checkout handoff (see
-    // UriProtocolInstaller/SingleInstanceGuard's 2026-09-14 doc comments). Bringing the window to
-    // front here too, since the browser redirect switching focus back to this app is the whole
-    // point of avoiding the copy-paste flow. TODO(license UI): once the actual license-activation
-    // screen exists, this is where pendingLicenseKey should feed it (call the License API's
-    // `activate` endpoint) instead of just logging — no such screen exists yet, this only proves
-    // the OS handoff/plumbing works end-to-end.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(300)
-            val uri = SingleInstanceGuard.pendingActivationUri.getAndSet(null)
-            if (uri != null) {
-                isWindowVisible = true
-                val key = SingleInstanceGuard.parseLicenseKey(uri)
-                // Never log the key itself (or the raw URI, which contains it) — same discipline
-                // as every other secret in this app (sync tokens, the vault password, etc.).
-                if (key != null) println("[License] received activation key via OS URI handoff")
-                else println("[License] received unparseable activation URI (scheme/host/query didn't match)")
-            }
-        }
-    }
+    // NOTE: the Lemon Squeezy checkout handoff's actual pendingActivationUri consumer lives in
+    // LicensePaywallDialog (Main.kt), not here — this used to be a standalone diagnostic-only
+    // loop (a TODO stub predating that dialog's existence), but leaving it in place created a
+    // real bug once the real consumer was built: both loops called getAndSet(null) on the same
+    // AtomicReference every 300ms, so they raced for the value — whichever loop's timer happened
+    // to fire first "won" it and the other silently saw null. Reproduced live 2026-09-15: this
+    // loop kept winning the race, logging "received activation key" and discarding it, so
+    // LicensePaywallDialog's own loop never got a chance to call licenseManager.activate() at
+    // all — the license appeared to just do nothing after a real checkout. Removed entirely
+    // rather than fixed in place: window-focus-on-handoff is already covered by showRequested
+    // above (the listener thread sets it on every forwarded connection, this URI case included).
 
     Tray(
         icon = appLogo,
