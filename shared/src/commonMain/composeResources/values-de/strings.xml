@@ -433,4 +433,5 @@
     <string name="field_license_key">Lizenzschlüssel</string>
     <string name="sync_paywall_activate">Aktivieren</string>
     <string name="sync_paywall_activating">Wird aktiviert…</string>
+    <string name="sync_paywall_legal_desktop">Das Abo verlängert sich automatisch jährlich. Verwalten oder kündigen Sie es jederzeit über den Link in Ihrer Kaufbestätigungs-E-Mail.</string>
 </resources>

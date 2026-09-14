@@ -1816,7 +1816,7 @@ private fun LicensePaywallDialog(licenseManager: LicenseManager, scope: kotlinx.
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    stringResource(Res.string.sync_paywall_legal),
+                    stringResource(Res.string.sync_paywall_legal_desktop),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

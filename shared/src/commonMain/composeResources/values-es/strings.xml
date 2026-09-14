@@ -433,4 +433,5 @@
     <string name="field_license_key">Clave de licencia</string>
     <string name="sync_paywall_activate">Activar</string>
     <string name="sync_paywall_activating">Activando…</string>
+    <string name="sync_paywall_legal_desktop">La suscripción se renueva automáticamente cada año. Gestiónala o cancélala cuando quieras desde el enlace de tu correo de confirmación de compra.</string>
 </resources>

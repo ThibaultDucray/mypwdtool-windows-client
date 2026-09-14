@@ -433,4 +433,5 @@
     <string name="field_license_key">License key</string>
     <string name="sync_paywall_activate">Activate</string>
     <string name="sync_paywall_activating">Activating…</string>
+    <string name="sync_paywall_legal_desktop">Subscription auto-renews annually. Manage or cancel it any time from the link in your purchase confirmation email.</string>
 </resources>
