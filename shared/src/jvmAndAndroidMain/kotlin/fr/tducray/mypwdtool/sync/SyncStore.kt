@@ -43,6 +43,8 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         const val SGK = "sync_sgk"
         const val CREATED_BY_THIS_DEVICE = "sync_created_by_this_device"
         const val SYNC_PURCHASED = "sync_purchased"
+        const val LICENSE_KEY = "sync_license_key"
+        const val LICENSE_INSTANCE_ID = "sync_license_instance_id"
         const val PENDING_TRANSFER_IDS = "sync_pending_transfer_ids"
 
         const val MAX_APPLIED_EVENTS = 10_000
@@ -173,6 +175,22 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
     var isSyncPurchased: Boolean
         get() = db.getSetting(SYNC_PURCHASED) == "true"
         set(value) = db.setSetting(SYNC_PURCHASED, value.toString())
+
+    /** Windows/Linux's counterpart to [isSyncPurchased] — the Lemon Squeezy license key and the
+     * per-device activation id it returned, persisted so `LicenseManager` (desktopApp) can
+     * re-validate against Lemon Squeezy's `/v1/licenses/validate` on every launch without asking
+     * the user to paste the key again. `licenseInstanceId` scopes that validate call to this
+     * specific device's activation (out of the product's activation-limit pool), matching what
+     * `/v1/licenses/activate` returned when this device first activated. Neither is cleared by
+     * [clearAll] — same reasoning as [isSyncPurchased]: leaving a sync group doesn't cancel the
+     * underlying subscription. */
+    var licenseKey: String?
+        get() = db.getSetting(LICENSE_KEY)?.takeIf { it.isNotEmpty() }
+        set(value) = db.setSetting(LICENSE_KEY, value ?: "")
+
+    var licenseInstanceId: String?
+        get() = db.getSetting(LICENSE_INSTANCE_ID)?.takeIf { it.isNotEmpty() }
+        set(value) = db.setSetting(LICENSE_INSTANCE_ID, value ?: "")
 
     /** Entries written by [fr.tducray.mypwdtool.vault.VaultTransferService] into this vault while
      * it was inactive (i.e. not the currently unlocked one) — drained by [SyncManager.startEngine]

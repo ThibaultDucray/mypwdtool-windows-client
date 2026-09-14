@@ -430,4 +430,7 @@
     <string name="sync_paywall_subscribe_generic">S'abonner</string>
     <string name="sync_paywall_restore">Restaurer l'achat</string>
     <string name="sync_paywall_legal">L'abonnement se renouvelle automatiquement chaque année. Annulez à tout moment dans les paramètres d'abonnement de Google Play. Le paiement est débité de votre compte Google Play à la confirmation de l'achat.</string>
+    <string name="field_license_key">Clé de licence</string>
+    <string name="sync_paywall_activate">Activer</string>
+    <string name="sync_paywall_activating">Activation…</string>
 </resources>

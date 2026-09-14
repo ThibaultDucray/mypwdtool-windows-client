@@ -430,4 +430,7 @@
     <string name="sync_paywall_subscribe_generic">Abonnieren</string>
     <string name="sync_paywall_restore">Kauf wiederherstellen</string>
     <string name="sync_paywall_legal">Das Abo verlängert sich automatisch jährlich. Jederzeit in den Abo-Einstellungen von Google Play kündbar. Die Zahlung wird bei Kaufbestätigung Ihrem Google Play-Konto belastet.</string>
+    <string name="field_license_key">Lizenzschlüssel</string>
+    <string name="sync_paywall_activate">Aktivieren</string>
+    <string name="sync_paywall_activating">Wird aktiviert…</string>
 </resources>

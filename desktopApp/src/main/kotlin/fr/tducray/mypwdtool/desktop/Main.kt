@@ -835,6 +835,7 @@ private fun VaultScreen(
     var isCurrentEntryDirty by remember { mutableStateOf(false) }
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showJoinGroupDialog by remember { mutableStateOf(false) }
+    var showCreateGroupDialog by remember { mutableStateOf(false) }
     var showActivityLogDialog by remember { mutableStateOf(false) }
     var showPasswordHealthDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
@@ -859,6 +860,10 @@ private fun VaultScreen(
     // clicked something else first).
     var isSyncConfigured by remember(dek) { mutableStateOf(syncStore.isConfigured) }
     fun refreshSyncConfigured() { isSyncConfigured = syncStore.isConfigured }
+    // Windows/Linux's counterpart to Android's BillingManager — see LicenseManager.kt. One per
+    // unlock session, matching syncStore/syncManager's own lifetime (the entitlement lives in
+    // this vault's settings table).
+    val licenseManager = remember(dek) { LicenseManager(syncStore) }
     val syncManager = remember(dek) {
         SyncManager(
             db = db,
@@ -1130,11 +1135,20 @@ private fun VaultScreen(
                 scope = syncScope,
                 onDismiss = { showJoinGroupDialog = false; refreshSyncConfigured() },
             )
+        } else if (showCreateGroupDialog) {
+            CreateGroupDialog(
+                syncStore = syncStore,
+                syncManager = syncManager,
+                licenseManager = licenseManager,
+                scope = syncScope,
+                onDismiss = { showCreateGroupDialog = false; showJoinGroupDialog = false; refreshSyncConfigured() },
+            )
         } else {
             JoinGroupDialog(
                 syncStore = syncStore,
                 syncManager = syncManager,
                 scope = syncScope,
+                onCreateGroup = { showCreateGroupDialog = true },
                 onDismiss = { showJoinGroupDialog = false; refreshSyncConfigured() },
             )
         }
@@ -1556,7 +1570,13 @@ private fun AddDeviceDialog(syncManager: SyncManager, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
+private fun JoinGroupDialog(
+    syncStore: SyncStore,
+    syncManager: SyncManager,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onDismiss: () -> Unit,
+    onCreateGroup: () -> Unit,
+) {
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(syncStore.lastDeviceNameDraft ?: java.net.InetAddress.getLocalHost().hostName) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -1593,6 +1613,28 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
                     Spacer(Modifier.height(8.dp))
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
+                // Windows/Linux counterpart to Android's Sync-screen "Create a group" entry point
+                // (2026-09-14) — Apple-only per the original v1 scope, now paywalled via Lemon
+                // Squeezy instead (see project_roadmap.md). Reuses the exact same shared string
+                // resources Android's version already uses, no new strings needed.
+                Spacer(Modifier.height(20.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = onCreateGroup, enabled = !isJoining, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(Res.string.sync_create_group_tab_production))
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(Res.string.sync_create_group_explanation),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = {
+                        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://tducray.fr/mypwdtool/synchronization/")) }
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text(stringResource(Res.string.common_learn_more), style = MaterialTheme.typography.labelSmall) }
             }
         },
         confirmButton = {
@@ -1616,6 +1658,178 @@ private fun JoinGroupDialog(syncStore: SyncStore, syncManager: SyncManager, scop
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isJoining) { Text(stringResource(Res.string.common_cancel)) }
+        },
+    )
+}
+
+/** Gates [content] on [licenseManager]'s entitlement — shows [LicensePaywallDialog] until a
+ * license is activated, then the real create-group form. Split out from [CreateGroupDialog]'s
+ * body so the paywall/create-form distinction is structurally obvious, mirroring Android's
+ * `CreateGroupScreen`/`SyncPaywallSection` split. */
+@Composable
+private fun CreateGroupDialog(
+    syncStore: SyncStore,
+    syncManager: SyncManager,
+    licenseManager: LicenseManager,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onDismiss: () -> Unit,
+) {
+    val isPurchased by licenseManager.isPurchased.collectAsState()
+    // Re-verifies every time this dialog opens, not just once after activation — same "don't
+    // cache forever" discipline as Android's Play Billing fix (2026-09-12): catches a
+    // subscription cancelled from elsewhere (Lemon Squeezy's own customer portal) since the last
+    // check.
+    LaunchedEffect(Unit) { licenseManager.revalidate() }
+
+    if (!isPurchased) {
+        LicensePaywallDialog(licenseManager = licenseManager, scope = scope, onDismiss = onDismiss)
+        return
+    }
+
+    var deviceName by remember { mutableStateOf(syncStore.lastDeviceNameDraft ?: java.net.InetAddress.getLocalHost().hostName) }
+    var isCreating by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var pairingCode by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
+
+    AlertDialog(
+        onDismissRequest = { if (!isCreating) onDismiss() },
+        title = { Text(stringResource(Res.string.sync_create_group_title)) },
+        text = {
+            val code = pairingCode
+            if (code != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        stringResource(Res.string.sync_add_device_instructions),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Image(generateQrCodeImage(code), contentDescription = stringResource(Res.string.sync_pairing_qr_cd), modifier = Modifier.size(220.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        code,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.heightIn(max = 80.dp).verticalScroll(rememberScrollState()),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(Res.string.common_copy_code), fontSize = 13.sp, lineHeight = 18.sp)
+                    }
+                }
+            } else {
+                Column {
+                    OutlinedTextField(
+                        value = deviceName,
+                        onValueChange = { deviceName = it; syncStore.lastDeviceNameDraft = it },
+                        label = { Text(stringResource(Res.string.field_device_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    error?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (pairingCode != null) {
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) }
+            } else {
+                TextButton(
+                    enabled = deviceName.isNotBlank() && !isCreating,
+                    onClick = {
+                        isCreating = true
+                        scope.launch {
+                            try {
+                                pairingCode = syncManager.createGroup(deviceName.trim())
+                                error = null
+                            } catch (e: Exception) {
+                                error = e.message ?: e.javaClass.simpleName
+                            } finally {
+                                isCreating = false
+                            }
+                        }
+                    },
+                ) { Text(if (isCreating) stringResource(Res.string.sync_creating) else stringResource(Res.string.sync_create)) }
+            }
+        },
+        dismissButton = {
+            if (pairingCode == null) TextButton(onClick = onDismiss, enabled = !isCreating) { Text(stringResource(Res.string.common_cancel)) }
+        },
+    )
+}
+
+/** Windows/Linux port of Android's `SyncPaywallSection` — shown by [CreateGroupDialog] until
+ * [LicenseManager.isPurchased] is true. Two paths to get a key in: paste one manually (always
+ * works), or receive it automatically via the `mypwdtool://license?key=...` OS handoff
+ * ([SingleInstanceGuard.pendingActivationUri]) after completing the Lemon Squeezy checkout in the
+ * system browser — polled the same way `showRequested` already is elsewhere in this file. */
+@Composable
+private fun LicensePaywallDialog(licenseManager: LicenseManager, scope: kotlinx.coroutines.CoroutineScope, onDismiss: () -> Unit) {
+    var licenseKeyInput by remember { mutableStateOf("") }
+    val isBusy by licenseManager.isBusy.collectAsState()
+    val errorMessage by licenseManager.errorMessage.collectAsState()
+    val deviceName = remember { java.net.InetAddress.getLocalHost().hostName }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(300)
+            val uri = SingleInstanceGuard.pendingActivationUri.getAndSet(null)
+            if (uri != null) {
+                val key = SingleInstanceGuard.parseLicenseKey(uri)
+                if (key != null) {
+                    licenseKeyInput = key
+                    licenseManager.activate(key, deviceName)
+                }
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isBusy) onDismiss() },
+        title = { Text(stringResource(Res.string.sync_paywall_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(Res.string.sync_paywall_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = licenseKeyInput,
+                    onValueChange = { licenseKeyInput = it },
+                    label = { Text(stringResource(Res.string.field_license_key)) },
+                    singleLine = true,
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                errorMessage?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(Res.string.sync_paywall_legal),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = licenseKeyInput.isNotBlank() && !isBusy,
+                onClick = { scope.launch { licenseManager.activate(licenseKeyInput, deviceName) } },
+            ) { Text(if (isBusy) stringResource(Res.string.sync_paywall_activating) else stringResource(Res.string.sync_paywall_activate)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isBusy) { Text(stringResource(Res.string.common_cancel)) }
         },
     )
 }

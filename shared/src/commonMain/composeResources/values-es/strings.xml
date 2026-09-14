@@ -430,4 +430,7 @@
     <string name="sync_paywall_subscribe_generic">Suscribirse</string>
     <string name="sync_paywall_restore">Restaurar compra</string>
     <string name="sync_paywall_legal">La suscripción se renueva automáticamente cada año. Cancélala cuando quieras en los ajustes de suscripciones de Google Play. El pago se cobrará a tu cuenta de Google Play al confirmar la compra.</string>
+    <string name="field_license_key">Clave de licencia</string>
+    <string name="sync_paywall_activate">Activar</string>
+    <string name="sync_paywall_activating">Activando…</string>
 </resources>

@@ -430,4 +430,7 @@
     <string name="sync_paywall_subscribe_generic">Subscribe</string>
     <string name="sync_paywall_restore">Restore purchase</string>
     <string name="sync_paywall_legal">Subscription auto-renews annually. Cancel any time in Google Play's subscription settings. Payment is charged to your Google Play account at confirmation of purchase.</string>
+    <string name="field_license_key">License key</string>
+    <string name="sync_paywall_activate">Activate</string>
+    <string name="sync_paywall_activating">Activating…</string>
 </resources>
