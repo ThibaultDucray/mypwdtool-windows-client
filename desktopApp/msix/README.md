@@ -36,23 +36,58 @@ path, which is the whole point of using the free Store signing rather than buyin
 ## Local sideload testing (optional, before submitting)
 
 The Store won't let you test-install a package before submission, and Windows refuses to install
-an unsigned/untrusted MSIX outside the Store. To test locally:
+an unsigned/untrusted MSIX outside the Store. All commands below are PowerShell, run **as
+Administrator** (the trust-store import step needs it).
 
-```
-REM Generate a one-time self-signed test certificate (do this once):
-New-SelfSignedCertificate -Type Custom -Subject "<MSIX_PUBLISHER value>" ^
-    -KeyUsage DigitalSignature -FriendlyName "MyPwdTool test cert" ^
-    -CertStoreLocation "Cert:\CurrentUser\My" ^
+### 1. Generate the test certificate (once per machine)
+
+```powershell
+$cert = New-SelfSignedCertificate -Type Custom -Subject "CN=D9FE54A1-304B-491E-8805-155D72BA0BE5" `
+    -KeyUsage DigitalSignature -FriendlyName "MyPwdTool test cert" `
+    -CertStoreLocation "Cert:\CurrentUser\My" `
     -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-
-REM Export it and trust it locally, then sign the built package:
-signtool sign /fd SHA256 /a /f MyPwdToolTest.pfx /p <password> ^
-    desktopApp\build\compose\binaries\main\msix\MyPwdTool-<version>.msix
 ```
 
-The test certificate's `Subject` must exactly match `MSIX_PUBLISHER` from `msix.env` — MSIX
-requires the package signer's certificate subject to equal the manifest's `Publisher` identity.
-Double-click the signed `.msix` to install it after trusting the test cert in
-`Cert:\LocalMachine\Root` (or `Trusted People`). This test certificate/signature is never used for
-the real Store submission — Partner Center re-signs with its own certificate regardless of what
-(if anything) signed the uploaded package.
+Use the exact `MSIX_PUBLISHER` value from `msix.env` as `-Subject` — MSIX requires the package
+signer's certificate subject to equal the manifest's `Publisher` identity, or signing fails.
+
+This creates the cert directly in your personal certificate store (`Cert:\CurrentUser\My`); `$cert`
+now holds a reference to it (with its private key) for the rest of this session.
+
+### 2. Export it to a .pfx (private key, for signing) and trust the public cert (for installing)
+
+```powershell
+$pwd = ConvertTo-SecureString -String "some-local-password" -Force -AsPlainText
+
+# .pfx = certificate + private key, used by signtool to actually sign the package
+Export-PfxCertificate -Cert $cert -FilePath .\MyPwdToolTest.pfx -Password $pwd
+
+# .cer = public certificate only, used to tell Windows "trust packages signed by this"
+Export-Certificate -Cert $cert -FilePath .\MyPwdToolTest.cer
+
+# Import the public cert into the machine's trusted root store so Windows accepts an MSIX
+# signed by it. (Trusted People also works and is a smaller hammer than Trusted Root, but
+# Trusted Root is what Microsoft's own sideloading docs use for this case.)
+Import-Certificate -FilePath .\MyPwdToolTest.cer -CertStoreLocation Cert:\LocalMachine\Root
+```
+
+Both files land in your current directory — anywhere is fine, they're throwaway test artifacts
+(don't commit them; `*.pfx`/`*.cer` should stay out of git like any other local key material).
+
+### 3. Sign the built package and install it
+
+```powershell
+& "C:\Program Files (x86)\Windows Kits\10\bin\10.0.17763.0\x64\signtool.exe" sign /fd SHA256 `
+    /f .\MyPwdToolTest.pfx /p "some-local-password" `
+    desktopApp\build\compose\binaries\main\msix\MyPwdTool-1.2.0.0.msix
+```
+
+(Match the SDK version folder to whatever `package-windows-msix.bat` used for `makeappx.exe` —
+`signtool.exe` lives in the same folder.)
+
+Then double-click the signed `.msix` in File Explorer to install it, or
+`Add-AppxPackage -Path desktopApp\build\compose\binaries\main\msix\MyPwdTool-1.2.0.0.msix`.
+
+This test certificate/signature is never used for the real Store submission — upload the
+**unsigned** package (or this signed one, doesn't matter) to Partner Center; it re-signs with its
+own certificate during ingestion regardless of what, if anything, signed the file you uploaded.

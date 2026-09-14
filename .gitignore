@@ -18,6 +18,8 @@ Thumbs.db
 # Local config that shouldn't be shared between machines
 local.properties
 desktopApp/msix/msix.env
+*.pfx
+*.cer
 
 # Signed release bundles/APKs (e.g. Android Studio's "Generate Signed App
 # Bundle" with a custom destination folder, which lands outside build/)
