@@ -435,4 +435,5 @@
     <string name="sync_choose_explanation">Sync encrypts all your data end-to-end. The server can never read your passwords.</string>
     <string name="field_relay_server_url">Relay server URL</string>
     <string name="sync_paste_code_placeholder">Paste code here…</string>
+    <string name="sync_paywall_activated_confirmation">Subscription active</string>
 </resources>

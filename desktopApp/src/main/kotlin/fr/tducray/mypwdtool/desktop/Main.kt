@@ -120,14 +120,28 @@ private fun ApplicationScope.mainWindow() {
     // comment for why this is needed) — matches Swift's `.id(refreshKey)`.
     var appLanguage by remember { mutableStateOf(AppLanguage.get()) }
 
+    // Bumped (not just a Boolean) every time the window should be surfaced AND focused, not just
+    // made visible — a plain `visible = true` doesn't bring an already-visible-but-behind-other-
+    // windows (e.g. the browser mid-checkout) window to the front on Windows. Read inside the
+    // Window content block below, which is the only place with access to the real AWT window to
+    // call toFront()/requestFocus() on.
+    var bringToFrontTick by remember { mutableStateOf(0) }
+
     // A later launch (blocked by SingleInstanceGuard from ever opening its own window) connects
     // to this instance's guard socket instead, which flips `showRequested` from a background
     // thread — polled here rather than mutated directly from that thread, since Compose state is
-    // meant to be touched from the UI/applier thread.
+    // meant to be touched from the UI/applier thread. Covers both the plain second-launch case
+    // and the Lemon Squeezy checkout mypwdtool:// handoff (the listener sets this flag on every
+    // forwarded connection, this URI case included) — reported live 2026-09-15: after a real
+    // checkout, the browser stayed the focused/topmost window even once activation completed, so
+    // this now also requests focus, not just visibility.
     LaunchedEffect(Unit) {
         while (true) {
             delay(300)
-            if (SingleInstanceGuard.showRequested.getAndSet(false)) isWindowVisible = true
+            if (SingleInstanceGuard.showRequested.getAndSet(false)) {
+                isWindowVisible = true
+                bringToFrontTick++
+            }
         }
     }
 
@@ -168,6 +182,16 @@ private fun ApplicationScope.mainWindow() {
         title = windowTitle,
         icon = appLogo,
     ) {
+        // `visible = true` alone doesn't steal focus from another already-focused window (the
+        // browser, mid-checkout) on Windows — only actually bringing the AWT window to front and
+        // requesting focus does. `window` here is `WindowScope.window`, the real
+        // ComposeWindow/java.awt.Frame — only reachable from inside this content block.
+        LaunchedEffect(bringToFrontTick) {
+            if (bringToFrontTick > 0) {
+                window.toFront()
+                window.requestFocus()
+            }
+        }
         key(appLanguage) {
             MaterialTheme(colorScheme = appColorScheme) {
                 AppRoot(
@@ -1719,6 +1743,27 @@ private fun CreateGroupDialog(
     // check.
     LaunchedEffect(Unit) { licenseManager.revalidate() }
 
+    // A real checkout activates near-instantly and silently (via the mypwdtool:// OS handoff) —
+    // reported live 2026-09-15: with no confirmation shown anywhere, it wasn't obvious the
+    // paywall had actually been satisfied rather than just skipped. Shown once, briefly, the
+    // first time this dialog composition observes isPurchased go from false to true. Declared
+    // BEFORE the early return below (not after) — `remember`'s initial value is only ever
+    // evaluated the first time this line is actually reached, and while !isPurchased that early
+    // return happens first, so declaring these after it would see wasPurchasedBefore start
+    // already `true` (isPurchased's own value by the time the return stops happening), and the
+    // false-to-true transition would never be observed. Confirmed by reasoning through Compose's
+    // remember-skip-on-early-return behavior before it shipped as a real bug, not caught live.
+    var showActivatedBanner by remember { mutableStateOf(false) }
+    var wasPurchasedBefore by remember { mutableStateOf(isPurchased) }
+    LaunchedEffect(isPurchased) {
+        if (isPurchased && !wasPurchasedBefore) {
+            showActivatedBanner = true
+            delay(4000)
+            showActivatedBanner = false
+        }
+        wasPurchasedBefore = isPurchased
+    }
+
     if (!isPurchased) {
         LicensePaywallDialog(licenseManager = licenseManager, scope = scope, onDismiss = onDismiss)
         return
@@ -1761,6 +1806,18 @@ private fun CreateGroupDialog(
                 }
             } else {
                 Column {
+                    if (showActivatedBanner) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFF34A853), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(Res.string.sync_paywall_activated_confirmation),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = androidx.compose.ui.graphics.Color(0xFF34A853),
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
                     // Read-only — unlike Swift, Kotlin has no configurable relay URL
                     // (SyncManager.SERVER_URL is a fixed constant) — shown purely so this
                     // dialog's layout matches the macOS reference (requested 2026-09-15), not

@@ -435,4 +435,5 @@
     <string name="sync_choose_explanation">La synchronisation chiffre toutes les données de bout en bout. Le serveur ne peut jamais lire vos mots de passe.</string>
     <string name="field_relay_server_url">URL du serveur relay</string>
     <string name="sync_paste_code_placeholder">Collez le code ici…</string>
+    <string name="sync_paywall_activated_confirmation">Abonnement actif</string>
 </resources>

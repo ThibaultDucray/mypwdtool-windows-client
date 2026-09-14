@@ -435,4 +435,5 @@
     <string name="sync_choose_explanation">La sincronización cifra todos tus datos de extremo a extremo. El servidor nunca puede leer tus contraseñas.</string>
     <string name="field_relay_server_url">URL del servidor de relay</string>
     <string name="sync_paste_code_placeholder">Pega el código aquí…</string>
+    <string name="sync_paywall_activated_confirmation">Suscripción activa</string>
 </resources>
