@@ -104,11 +104,6 @@ compose.desktop {
             macOS { iconFile.set(project.file("icons/mypwdtool.icns")) }
             windows {
                 iconFile.set(project.file("icons/mypwdtool.ico"))
-                // TEMPORARY, for testing the mypwdtool:// URI handoff (2026-09-14) — revert
-                // before shipping. jpackage's launcher is a GUI-subsystem exe with no visible
-                // console/stdout by default; this makes println() output visible so the
-                // "[License] received activation key via OS URI handoff" line can actually be seen.
-                console = true
                 // Without these, jpackage's --win-shortcut/--win-menu flags never get passed —
                 // confirmed live 2026-08-21: MSI installed files into Program Files correctly but
                 // created no desktop shortcut or Start Menu entry at all.
