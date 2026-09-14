@@ -13,14 +13,23 @@ import kotlinx.coroutines.flow.StateFlow
 class LicenseManager(private val syncStore: SyncStore) {
 
     companion object {
-        // TEST MODE — created 2026-09-14 via a one-off POST /v1/checkouts call (redirect_url
-        // can't be set from the dashboard UI at all, confirmed via Lemon Squeezy's own docs and
-        // an open feature request for exactly this — it's an API-only field on the Checkout
-        // resource). This URL has no expires_at and is freely reusable by any number of
-        // customers, so a single one-time API call was enough — no server component needed to
-        // keep making them. MUST be regenerated (same API call, live-mode key) before shipping
-        // to real customers — this one only charges Lemon Squeezy's test-mode fake cards.
-        const val CHECKOUT_URL = "https://mypwdtool.lemonsqueezy.com/checkout/custom/d198e529-7594-44b2-9d32-e8673271a248?signature=f696e6c1ef96e708eb6e2078bc860dcfa6f0d0391bf8c4db897720058bf20042"
+        // TEST MODE — created via a one-off POST /v1/checkouts call (redirect_url can't be set
+        // from the dashboard UI at all, confirmed via Lemon Squeezy's own docs and an open
+        // feature request for exactly this — it's an API-only field on the Checkout resource,
+        // which itself has no update/PATCH endpoint, only create/retrieve/list — so a new
+        // checkout resource id is minted every time these options need to change, not edited in
+        // place). This URL has no expires_at and is freely reusable by any number of customers,
+        // so a single one-time API call is enough per revision — no server component needed to
+        // keep making them. MUST be regenerated (same API call, live-mode key) before shipping to
+        // real customers — this one only charges Lemon Squeezy's test-mode fake cards.
+        //
+        // 2026-09-15 revision: also sets confirmation_title/confirmation_message/
+        // confirmation_button_text, since the browser tab is left sitting on Lemon Squeezy's own
+        // hosted success page after the mypwdtool:// redirect fires (expected — browsers
+        // deliberately never let a page auto-close or navigate itself after a custom-scheme link
+        // click, for security, the same as every other "Open in App?" handoff) — this at least
+        // tells the customer explicitly that it worked and the tab can be closed.
+        const val CHECKOUT_URL = "https://mypwdtool.lemonsqueezy.com/checkout/custom/b377ead7-21ae-46af-9cba-ffaf249e939c?signature=ffaa4dab555999f3ec6fd58b180d506e092022959fc835735b4346b4dc8511db"
     }
 
     private val client = LemonSqueezyLicenseClient()
