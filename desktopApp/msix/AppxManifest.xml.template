@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Template for the MSIX package manifest. Values in ${...} are substituted by
+  scripts/package-windows-msix.bat from environment variables read out of a local,
+  git-ignored msix.env file (see that script's header comment) — nothing identifying the
+  Partner Center account is committed to this repo.
+
+  IdentityName/Publisher must match EXACTLY what Partner Center shows for the reserved
+  "MyPwdTool" app (Partner Center > App identity page) or the Store submission is rejected.
+-->
+<Package
+    xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+    xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    IgnorableNamespaces="uap rescap">
+
+  <Identity
+      Name="${MSIX_IDENTITY_NAME}"
+      Publisher="${MSIX_PUBLISHER}"
+      Version="${MSIX_VERSION}" />
+
+  <Properties>
+    <DisplayName>MyPwdTool</DisplayName>
+    <PublisherDisplayName>${MSIX_PUBLISHER_DISPLAY_NAME}</PublisherDisplayName>
+    <Logo>Assets\Square150x150Logo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="MyPwdTool" Executable="MyPwdTool.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+          DisplayName="MyPwdTool"
+          Description="Password manager with cross-device sync"
+          BackgroundColor="transparent"
+          Square150x150Logo="Assets\Square150x150Logo.png"
+          Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square310x310Logo="Assets\Square310x310Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
