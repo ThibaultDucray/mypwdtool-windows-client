@@ -1656,33 +1656,40 @@ internal fun FormSection(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /** Formats a card number into 4-digit groups for display only — the underlying stored value
- * (encrypted, saved) is untouched, just what's rendered/typed into the field. Standard
- * offset-mapping arithmetic for a fixed 4-4-4-4 grouping, capped at 16 digits (the common card
- * length; longer numbers display ungrouped past that point rather than crashing on a bad offset). */
+ * (encrypted, saved) is untouched, just what's rendered/typed into the field.
+ *
+ * The offset mapping is built as a lookup table directly from the actual transformed output,
+ * not derived from a hand-rolled arithmetic formula — a first attempt using fixed
+ * offset+1/+2/+3 breakpoints crashed live (2026-09-14) with
+ * `OffsetMapping.originalToTransformed returned invalid mapping: 4 -> 5 is not in range of
+ * transformed text [0, 4]`: right after typing exactly 4 digits, no space has been inserted yet
+ * (a space only appears once a 5th character justifies one), so the fixed "+1 past offset 3"
+ * rule pointed one character past the end of a 4-character string. Building the table by
+ * actually walking the same loop that produces the output guarantees every entry stays in
+ * bounds, by construction, for any length. */
 internal object CreditCardVisualTransformation : VisualTransformation {
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
-        val trimmed = if (text.text.length >= 16) text.text.substring(0, 16) else text.text
-        val out = buildString {
-            trimmed.forEachIndexed { i, c ->
-                append(c)
-                if (i % 4 == 3 && i != trimmed.length - 1) append(' ')
-            }
+        val trimmed = if (text.text.length > 16) text.text.substring(0, 16) else text.text
+        // transformedOffsetAt[o] = transformed-string offset corresponding to original offset o
+        // (0..trimmed.length inclusive — a cursor position, not a character index).
+        val transformedOffsetAt = IntArray(trimmed.length + 1)
+        val out = StringBuilder()
+        for (i in trimmed.indices) {
+            if (i > 0 && i % 4 == 0) out.append(' ')
+            transformedOffsetAt[i] = out.length
+            out.append(trimmed[i])
         }
+        transformedOffsetAt[trimmed.length] = out.length
+
         val offsetMapping = object : androidx.compose.ui.text.input.OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int = when {
-                offset <= 3 -> offset
-                offset <= 7 -> offset + 1
-                offset <= 11 -> offset + 2
-                else -> offset + 3
-            }
-            override fun transformedToOriginal(offset: Int): Int = when {
-                offset <= 4 -> offset
-                offset <= 9 -> offset - 1
-                offset <= 14 -> offset - 2
-                else -> offset - 3
+            override fun originalToTransformed(offset: Int): Int =
+                transformedOffsetAt[offset.coerceIn(0, trimmed.length)]
+            override fun transformedToOriginal(offset: Int): Int {
+                val target = offset.coerceIn(0, out.length)
+                return transformedOffsetAt.indexOfFirst { it >= target }.let { if (it == -1) trimmed.length else it }
             }
         }
-        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(out), offsetMapping)
+        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(out.toString()), offsetMapping)
     }
 }
 
