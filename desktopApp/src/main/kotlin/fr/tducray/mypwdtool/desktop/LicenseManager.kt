@@ -47,6 +47,11 @@ class LicenseManager(private val syncStore: SyncStore) {
         _errorMessage.value = null
         try {
             val response = client.activate(trimmedKey, deviceName)
+            // TEMPORARY diagnostic logging (2026-09-15) — a real checkout's OS URI handoff
+            // delivered the key correctly (confirmed via SingleInstanceGuard's own logging) but
+            // the app never showed the license as activated; this call's actual result was never
+            // logged, so there was no way to tell whether Lemon Squeezy accepted or rejected it.
+            println("[License] activate response: activated=${response.activated} error=${response.error} status=${response.licenseKey?.status} instanceId=${response.instance?.id}")
             if (response.activated && response.licenseKey?.status != "expired" && response.licenseKey?.status != "disabled") {
                 syncStore.licenseKey = trimmedKey
                 syncStore.licenseInstanceId = response.instance?.id
@@ -56,6 +61,7 @@ class LicenseManager(private val syncStore: SyncStore) {
                 _errorMessage.value = response.error ?: "Activation failed"
             }
         } catch (e: Exception) {
+            println("[License] activate threw: ${e.javaClass.simpleName}: ${e.message}")
             _errorMessage.value = e.message ?: e.javaClass.simpleName
         } finally {
             _isBusy.value = false
