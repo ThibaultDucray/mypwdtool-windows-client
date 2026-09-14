@@ -1211,14 +1211,18 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var username by remember { mutableStateOf(existing?.username ?: "") }
     var password by remember { mutableStateOf(dec("password", existing?.encryptedPassword)) }
-    var passwordRevealed by remember { mutableStateOf(existing == null) }
+    // Was `existing == null` — showed a brand-new entry's password unmasked by default (the
+    // eye icon looked "un-struck" from the very first frame). Reported live 2026-09-15; every
+    // other platform/field defaults to masked regardless of new-vs-existing.
+    var passwordRevealed by remember { mutableStateOf(false) }
     var website by remember { mutableStateOf(existing?.website ?: "") }
     var note by remember { mutableStateOf(dec("note", existing?.encryptedNote)) }
     var cardNumber by remember { mutableStateOf(dec("cardNumber", existing?.encryptedCardNumber)) }
     var cardExpiry by remember { mutableStateOf(dec("cardExpiry", existing?.encryptedCardExpiry)) }
     var cardCvv by remember { mutableStateOf(dec("cardCvv", existing?.encryptedCardCVV)) }
     var cardPin by remember { mutableStateOf(dec("cardPin", existing?.encryptedCardPin)) }
-    var cardPinRevealed by remember { mutableStateOf(existing == null) }
+    // Same fix as passwordRevealed above — defaults masked regardless of new-vs-existing.
+    var cardPinRevealed by remember { mutableStateOf(false) }
     var totpSecret by remember { mutableStateOf(dec("totpSecret", existing?.encryptedTOTPSecret)) }
     var isFavorite by remember(existing?.id) { mutableStateOf(existing?.isFavorite ?: false) }
     val isInBin = existing?.deletedAt != null
