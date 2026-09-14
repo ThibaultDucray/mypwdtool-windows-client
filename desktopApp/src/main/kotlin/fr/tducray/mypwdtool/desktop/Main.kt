@@ -85,13 +85,21 @@ import javax.crypto.AEADBadTagException
  * scope, see `project_windows_client_scope.md`), no real favicon fetching yet (gradient fallback
  * tile only, see [EntryIcon]).
  */
-fun main() {
+fun main(args: Array<String>) {
     // Hiding to the tray on close (see below) means a user unaware of that behavior can launch
     // the app a second time (e.g. double-clicking the desktop icon) while the first instance is
     // still running in the background — a second full instance against the same vault DB is
     // untested and not something to risk. Must run before `application { }` builds any window or
     // opens the vault, and must actually stop the process (`return`) rather than merely skip UI.
-    if (!SingleInstanceGuard.acquireOrNotifyExisting()) return
+    // Also the handoff point for a `mypwdtool://license?key=...` launch (see
+    // UriProtocolInstaller/SingleInstanceGuard's 2026-09-14 doc comments) — args must be passed
+    // through here since a second launch needs to forward its URI to the primary instance rather
+    // than just notifying it to show its window.
+    if (!SingleInstanceGuard.acquireOrNotifyExisting(args)) return
+    // Idempotent and cheap — claims mypwdtool:// for this app on every launch, not gated behind a
+    // Settings button the way the Chrome/Edge native-messaging host registration is (no per-site
+    // approval step applies here, so there's no reason to make the user opt in explicitly).
+    UriProtocolInstaller.register()
     // Applied before the first composition so stringResource() resolves against the right
     // language from the very first frame — matches Swift's own applyLanguage() call in
     // mypwdtoolApp.init(), before RootView is ever built.
@@ -120,6 +128,28 @@ private fun ApplicationScope.mainWindow() {
         while (true) {
             delay(300)
             if (SingleInstanceGuard.showRequested.getAndSet(false)) isWindowVisible = true
+        }
+    }
+
+    // Same polling pattern as showRequested above, for the Lemon Squeezy checkout handoff (see
+    // UriProtocolInstaller/SingleInstanceGuard's 2026-09-14 doc comments). Bringing the window to
+    // front here too, since the browser redirect switching focus back to this app is the whole
+    // point of avoiding the copy-paste flow. TODO(license UI): once the actual license-activation
+    // screen exists, this is where pendingLicenseKey should feed it (call the License API's
+    // `activate` endpoint) instead of just logging — no such screen exists yet, this only proves
+    // the OS handoff/plumbing works end-to-end.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(300)
+            val uri = SingleInstanceGuard.pendingActivationUri.getAndSet(null)
+            if (uri != null) {
+                isWindowVisible = true
+                val key = SingleInstanceGuard.parseLicenseKey(uri)
+                // Never log the key itself (or the raw URI, which contains it) — same discipline
+                // as every other secret in this app (sync tokens, the vault password, etc.).
+                if (key != null) println("[License] received activation key via OS URI handoff")
+                else println("[License] received unparseable activation URI (scheme/host/query didn't match)")
+            }
         }
     }
 

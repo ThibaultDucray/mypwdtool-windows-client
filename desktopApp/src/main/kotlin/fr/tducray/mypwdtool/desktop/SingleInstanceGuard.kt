@@ -5,6 +5,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Enforces a single running instance of the app via a fixed loopback-only TCP port used purely
@@ -17,6 +18,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * launched a second full instance — second SQLite connection to the same vault file, second sync
  * engine, second Chrome-host registration — with genuinely untested consequences, so this is a
  * hard block rather than a "should be fine" assumption.
+ *
+ * Also now the handoff point for [UriProtocolInstaller]'s `mypwdtool://` scheme (2026-09-14):
+ * clicking a Lemon Squeezy checkout redirect link launches a *new* OS process with the URI as its
+ * one argv entry, but the user almost certainly triggered checkout from an already-running
+ * instance — so that new process must forward the URI to the existing one via this same socket,
+ * not just say "show yourself" and exit, or the license key would go nowhere.
  */
 object SingleInstanceGuard {
     // Arbitrary high port, unlikely to collide with anything else on the machine. Loopback-only
@@ -28,28 +35,46 @@ object SingleInstanceGuard {
      * since Compose state is meant to be mutated from the UI/applier thread. */
     val showRequested = AtomicBoolean(false)
 
+    /** Set either by this same process's own launch args (it acquired the port, i.e. it's the
+     * primary instance, and was itself launched via a `mypwdtool://...` link) or by the listener
+     * thread when a later launch forwards one over the socket. Polled the same way as
+     * [showRequested] — holds the raw URI string; parsing out the `key` query param is the
+     * caller's job (see [parseLicenseKey]). */
+    val pendingActivationUri = AtomicReference<String?>(null)
+
     private var serverSocket: ServerSocket? = null
 
-    /** Call once at the very top of `main()`, before `application { }` creates any window.
+    /** Call once at the very top of `main()`, before `application { }` creates any window, with
+     * that same `main(args)` array — needed here (not read separately) since a `mypwdtool://...`
+     * launch arg must be forwarded to an already-running instance instead of just triggering the
+     * plain "show yourself" signal.
      *
      * Returns `true` when this process should keep running: either it acquired the port (it's
-     * the one-and-only instance, and now owns a background listener that flips [showRequested]
-     * whenever a later launch connects), or acquiring failed for a reason that doesn't actually
-     * indicate another live instance (see the fail-open branch below).
+     * the one-and-only instance, and now owns a background listener that flips [showRequested]/
+     * [pendingActivationUri] whenever a later launch connects), or acquiring failed for a reason
+     * that doesn't actually indicate another live instance (see the fail-open branch below).
      *
      * Returns `false` when another instance is confirmed already running: the port was taken,
-     * this process successfully notified it, and the caller must exit immediately without
-     * building any UI or opening the vault database.
+     * this process successfully notified it (forwarding its own activation URI, if it had one),
+     * and the caller must exit immediately without building any UI or opening the vault database.
      */
-    fun acquireOrNotifyExisting(): Boolean {
+    fun acquireOrNotifyExisting(args: Array<String>): Boolean {
+        val incomingUri = args.firstOrNull { it.startsWith("${UriProtocolInstaller.URI_SCHEME}://") }
         try {
             val socket = ServerSocket(PORT, 0, InetAddress.getLoopbackAddress())
             serverSocket = socket
+            // This process itself won the port (it's the primary instance) — if it was launched
+            // directly via a mypwdtool:// link (no other instance was running to intercept it),
+            // there's no second process to forward it here from, so handle its own args too.
+            incomingUri?.let { pendingActivationUri.set(it) }
             Thread({
                 while (true) {
                     try {
-                        socket.accept().close()
-                        showRequested.set(true)
+                        socket.accept().use { client ->
+                            showRequested.set(true)
+                            val forwardedUri = client.getInputStream().bufferedReader().readLine()
+                            if (!forwardedUri.isNullOrBlank()) pendingActivationUri.set(forwardedUri)
+                        }
                     } catch (e: IOException) {
                         break   // socket closed — this instance is quitting
                     }
@@ -62,8 +87,12 @@ object SingleInstanceGuard {
             // bind (see the fail-open comment below) doesn't lock the user out permanently.
         }
         return try {
-            Socket(InetAddress.getLoopbackAddress(), PORT).use { }
-            false   // existing instance notified — this process must exit
+            Socket(InetAddress.getLoopbackAddress(), PORT).use { socket ->
+                if (incomingUri != null) {
+                    socket.getOutputStream().bufferedWriter().apply { write(incomingUri); newLine(); flush() }
+                }
+            }
+            false   // existing instance notified (and handed the URI, if any) — this process must exit
         } catch (e: IOException) {
             // Port was bound but nothing answered a connection attempt — some other process is
             // squatting on it, or a very unlucky timing race. Can't confirm a live MyPwdTool
@@ -72,4 +101,18 @@ object SingleInstanceGuard {
             true
         }
     }
+
+    /** Extracts the `key` query parameter from a `mypwdtool://license?key=...` URI — the only
+     * shape [UriProtocolInstaller]/the Lemon Squeezy checkout redirect ever produces. Returns
+     * null for anything else (malformed URI, missing/empty key), so callers can fall back to the
+     * manual paste field rather than assume the OS handoff always arrives clean. */
+    fun parseLicenseKey(uri: String): String? =
+        runCatching { java.net.URI(uri) }.getOrNull()
+            ?.query
+            ?.split("&")
+            ?.mapNotNull { param ->
+                val (name, value) = param.split("=", limit = 2).let { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } }
+                if (name == "key" && value.isNotBlank()) java.net.URLDecoder.decode(value, Charsets.UTF_8) else null
+            }
+            ?.firstOrNull()
 }
