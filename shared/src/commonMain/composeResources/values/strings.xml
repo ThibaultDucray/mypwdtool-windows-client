@@ -204,7 +204,7 @@
     <string name="sync_disabling">Disabling…</string>
     <string name="sync_disable_confirm_title">Disable sync?</string>
     <string name="sync_disable_confirm_body">This device will leave the group and rotate the shared key so it can no longer decrypt future sync traffic. Your local entries are kept — only sync is affected.</string>
-    <string name="sync_disconnect_revoke">Disconnect &amp; Revoke</string>
+    <string name="sync_disable_sync">Disable sync</string>
     <string name="sync_disconnecting">Disconnecting…</string>
     <string name="sync_disconnect_confirm_title">Disconnect from sync group?</string>
     <string name="sync_disconnect_confirm_body">This device will leave the group and rotate the shared key so it can no longer decrypt future sync traffic. Your local entries are kept — only sync is affected.</string>

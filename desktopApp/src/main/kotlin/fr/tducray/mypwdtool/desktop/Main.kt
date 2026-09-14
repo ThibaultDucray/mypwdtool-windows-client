@@ -1393,11 +1393,15 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
             }
         },
         confirmButton = {
+            // Neutral, not red — matches the Swift app's own list-entry button exactly. Reported
+            // live (2026-09-15): a red button here, next to the genuinely destructive (and
+            // correctly red) per-peer "Revoke" button elsewhere on this same screen, read as more
+            // alarming/ambiguous than intended for what's just "stop syncing," not a destructive
+            // action against another device.
             TextButton(
                 enabled = !isLeaving,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 onClick = { showConfirmLeave = true },
-            ) { Text(if (isLeaving) stringResource(Res.string.sync_disconnecting) else stringResource(Res.string.sync_disconnect_revoke)) }
+            ) { Text(if (isLeaving) stringResource(Res.string.sync_disconnecting) else stringResource(Res.string.sync_disable_sync)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isLeaving) { Text(stringResource(Res.string.common_close)) }
@@ -1459,7 +1463,7 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
                             }
                         }
                     },
-                ) { Text(stringResource(Res.string.sync_disconnect_revoke)) }
+                ) { Text(stringResource(Res.string.sync_disable_sync)) }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmLeave = false }) { Text(stringResource(Res.string.common_cancel)) }

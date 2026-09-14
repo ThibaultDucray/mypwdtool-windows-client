@@ -204,7 +204,7 @@
     <string name="sync_disabling">Desactivando…</string>
     <string name="sync_disable_confirm_title">¿Desactivar la sincronización?</string>
     <string name="sync_disable_confirm_body">Este dispositivo abandonará el grupo y rotará la clave compartida para no poder descifrar el tráfico de sincronización futuro. Tus entradas locales se conservan — solo se ve afectada la sincronización.</string>
-    <string name="sync_disconnect_revoke">Desconectar y revocar</string>
+    <string name="sync_disable_sync">Desactivar sincronización</string>
     <string name="sync_disconnecting">Desconectando…</string>
     <string name="sync_disconnect_confirm_title">¿Desconectar del grupo de sincronización?</string>
     <string name="sync_disconnect_confirm_body">Este dispositivo abandonará el grupo y rotará la clave compartida para no poder descifrar el tráfico de sincronización futuro. Tus entradas locales se conservan — solo se ve afectada la sincronización.</string>
