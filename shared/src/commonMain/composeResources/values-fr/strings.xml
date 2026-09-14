@@ -165,7 +165,6 @@
     <string name="field_credential_id">ID d’identifiant</string>
     <string name="field_user_handle">Identifiant utilisateur</string>
 
-    <string name="sync_join_a_group">Rejoindre un groupe de synchronisation</string>
     <string name="field_pairing_code">Code d’appairage</string>
     <string name="field_device_name">Nom de cet appareil</string>
     <string name="field_device_name_label">Nom de l'appareil</string>
@@ -431,4 +430,9 @@
     <string name="sync_paywall_activate">Activer</string>
     <string name="sync_paywall_activating">Activation…</string>
     <string name="sync_paywall_legal_desktop">L'abonnement se renouvelle automatiquement chaque année. Gérez-le ou annulez-le à tout moment via le lien de votre e-mail de confirmation d'achat.</string>
+    <string name="sync_choose_section_label">Synchronisation entre appareils</string>
+    <string name="sync_choose_join_button">Rejoindre un groupe existant</string>
+    <string name="sync_choose_explanation">La synchronisation chiffre toutes les données de bout en bout. Le serveur ne peut jamais lire vos mots de passe.</string>
+    <string name="field_relay_server_url">URL du serveur relay</string>
+    <string name="sync_paste_code_placeholder">Collez le code ici…</string>
 </resources>

@@ -165,7 +165,6 @@
     <string name="field_credential_id">Credential ID</string>
     <string name="field_user_handle">User handle</string>
 
-    <string name="sync_join_a_group">Join a sync group</string>
     <string name="field_pairing_code">Pairing code</string>
     <string name="field_device_name">This device's name</string>
     <string name="field_device_name_label">Device name</string>
@@ -431,4 +430,9 @@
     <string name="sync_paywall_activate">Activate</string>
     <string name="sync_paywall_activating">Activating…</string>
     <string name="sync_paywall_legal_desktop">Subscription auto-renews annually. Manage or cancel it any time from the link in your purchase confirmation email.</string>
+    <string name="sync_choose_section_label">Sync between devices</string>
+    <string name="sync_choose_join_button">Join an existing group</string>
+    <string name="sync_choose_explanation">Sync encrypts all your data end-to-end. The server can never read your passwords.</string>
+    <string name="field_relay_server_url">Relay server URL</string>
+    <string name="sync_paste_code_placeholder">Paste code here…</string>
 </resources>

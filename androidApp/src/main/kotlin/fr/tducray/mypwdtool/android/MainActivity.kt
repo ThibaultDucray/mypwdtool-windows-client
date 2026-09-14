@@ -1460,7 +1460,10 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 Spacer(Modifier.height(20.dp))
                 FormSectionLabel(stringResource(Res.string.section_credit_card))
                 FormSection {
-                    FormField(cardNumber, { cardNumber = it }, stringResource(Res.string.field_card_number), keyboardType = KeyboardType.Number)
+                    FormField(
+                        cardNumber, { cardNumber = it }, stringResource(Res.string.field_card_number), keyboardType = KeyboardType.Number,
+                        visualTransformation = CreditCardVisualTransformation,
+                    )
                     FormField(cardExpiry, { cardExpiry = it }, stringResource(Res.string.field_card_expires))
                     FormField(
                         cardCvv, { cardCvv = it }, stringResource(Res.string.field_card_cvv), keyboardType = KeyboardType.Number,
@@ -1652,6 +1655,37 @@ internal fun FormSection(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** Formats a card number into 4-digit groups for display only — the underlying stored value
+ * (encrypted, saved) is untouched, just what's rendered/typed into the field. Standard
+ * offset-mapping arithmetic for a fixed 4-4-4-4 grouping, capped at 16 digits (the common card
+ * length; longer numbers display ungrouped past that point rather than crashing on a bad offset). */
+internal object CreditCardVisualTransformation : VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val trimmed = if (text.text.length >= 16) text.text.substring(0, 16) else text.text
+        val out = buildString {
+            trimmed.forEachIndexed { i, c ->
+                append(c)
+                if (i % 4 == 3 && i != trimmed.length - 1) append(' ')
+            }
+        }
+        val offsetMapping = object : androidx.compose.ui.text.input.OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = when {
+                offset <= 3 -> offset
+                offset <= 7 -> offset + 1
+                offset <= 11 -> offset + 2
+                else -> offset + 3
+            }
+            override fun transformedToOriginal(offset: Int): Int = when {
+                offset <= 4 -> offset
+                offset <= 9 -> offset - 1
+                offset <= 14 -> offset - 2
+                else -> offset - 3
+            }
+        }
+        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(out), offsetMapping)
+    }
+}
+
 /** A borderless white field inside a [FormSection], mirroring the Swift grouped-row style. */
 @Composable
 internal fun FormField(
@@ -1663,6 +1697,7 @@ internal fun FormField(
     trailingIcon: (@Composable () -> Unit)? = null,
     minLines: Int = 1,
     showDivider: Boolean = true,
+    enabled: Boolean = true,
 ) {
     TextField(
         value = value,
@@ -1670,6 +1705,7 @@ internal fun FormField(
         placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         singleLine = minLines == 1,
         minLines = minLines,
+        enabled = enabled,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         visualTransformation = visualTransformation,
         trailingIcon = trailingIcon,
@@ -1678,6 +1714,7 @@ internal fun FormField(
             focusedContainerColor = MaterialTheme.colorScheme.surface,
             unfocusedContainerColor = MaterialTheme.colorScheme.surface,
             disabledContainerColor = MaterialTheme.colorScheme.surface,
+            disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
             focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
             unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
         ),
@@ -2370,6 +2407,7 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, billingMa
     val scope = rememberCoroutineScope()
     var joined by remember { mutableStateOf(syncStore.isConfigured) }
     var showCreate by remember { mutableStateOf(false) }
+    var showJoin by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     var scannedCode by remember { mutableStateOf<String?>(null) }
     // Lifted up from JoinSyncScreen (rather than that screen's own remember state): switching to
@@ -2393,14 +2431,69 @@ private fun SyncScreen(syncStore: SyncStore, syncManager: SyncManager, billingMa
             onScanned = { code -> scannedCode = code; showScanner = false },
             onBack = { showScanner = false },
         )
-    } else {
+    } else if (showJoin) {
         JoinSyncScreen(
-            syncManager = syncManager, scope = scope, onJoined = { joined = true }, onBack = onBack,
-            onCreateGroup = { showCreate = true }.takeIf { canShowCreateGroupEntryPoint() },
+            syncManager = syncManager, scope = scope, onJoined = { joined = true }, onBack = { showJoin = false },
             onScanQr = { showScanner = true },
             scannedCode = scannedCode, onScannedCodeConsumed = { scannedCode = null },
             deviceName = joinDeviceName, onDeviceNameChange = { joinDeviceName = it },
         )
+    } else {
+        SyncChooserScreen(
+            onBack = onBack,
+            onCreateGroup = { showCreate = true },
+            onJoinGroup = { showJoin = true },
+        )
+    }
+}
+
+/** Top-level "not yet configured" entry point — matches the macOS app's own "Synchronisation"
+ * screen exactly (Create/Join as two equally-weighted choices), replacing the previous design
+ * where "Create a group" was a secondary link embedded below the Join form. Requested 2026-09-15
+ * so both Kotlin platforms mirror this reference layout. */
+@Composable
+private fun SyncChooserScreen(onBack: () -> Unit, onCreateGroup: () -> Unit, onJoinGroup: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.common_back)) } },
+                title = { Text(stringResource(Res.string.settings_sync), fontWeight = FontWeight.Bold) },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(padding)
+                .padding(16.dp),
+        ) {
+            FormSectionLabel(stringResource(Res.string.sync_choose_section_label))
+            Spacer(Modifier.height(4.dp))
+            // Hidden outright once the beta flavor's free tester window expires (matches the old
+            // canShowCreateGroupEntryPoint() gating on JoinSyncScreen's onCreateGroup) — that
+            // build is never publicly distributed, so there's no discovery value in still
+            // offering it; production always shows it (tapping it is what surfaces the paywall).
+            if (canShowCreateGroupEntryPoint()) {
+                OutlinedButton(onClick = onCreateGroup, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (BuildConfig.FLAVOR == "beta") Res.string.sync_create_group_tab else Res.string.sync_create_group_tab_production))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            OutlinedButton(onClick = onJoinGroup, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.sync_choose_join_button))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(Res.string.sync_choose_explanation),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -2410,7 +2503,6 @@ private fun JoinSyncScreen(
     scope: kotlinx.coroutines.CoroutineScope,
     onJoined: () -> Unit,
     onBack: () -> Unit,
-    onCreateGroup: (() -> Unit)? = null,
     onScanQr: (() -> Unit)? = null,
     scannedCode: String? = null,
     onScannedCodeConsumed: () -> Unit = {},
@@ -2429,7 +2521,7 @@ private fun JoinSyncScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = onBack, enabled = !isJoining) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.common_back)) } },
-                title = { Text(stringResource(Res.string.settings_sync), fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(Res.string.sync_join_group_title), fontWeight = FontWeight.Bold) },
             )
         },
     ) { padding ->
@@ -2441,10 +2533,20 @@ private fun JoinSyncScreen(
                 .padding(padding)
                 .padding(16.dp),
         ) {
-            FormSectionLabel(stringResource(Res.string.sync_join_a_group))
+            Text(
+                stringResource(Res.string.field_device_name_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+            )
+            FormSection {
+                FormField(deviceName, onDeviceNameChange, stringResource(Res.string.field_device_name), showDivider = false)
+            }
+            Spacer(Modifier.height(12.dp))
+            FormSectionLabel(stringResource(Res.string.field_pairing_code))
             FormSection {
                 FormField(
-                    pairingCode, { pairingCode = it; syncStatus = null }, stringResource(Res.string.field_pairing_code), minLines = 3,
+                    pairingCode, { pairingCode = it; syncStatus = null }, stringResource(Res.string.field_pairing_code), minLines = 3, showDivider = false,
                     trailingIcon = onScanQr?.let { scan ->
                         {
                             IconButton(onClick = scan) {
@@ -2453,13 +2555,6 @@ private fun JoinSyncScreen(
                         }
                     },
                 )
-                Text(
-                    stringResource(Res.string.field_device_name_label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
-                )
-                FormField(deviceName, onDeviceNameChange, stringResource(Res.string.field_device_name), showDivider = false)
             }
             Text(
                 stringResource(Res.string.sync_join_hint_android),
@@ -2489,31 +2584,6 @@ private fun JoinSyncScreen(
                     }
                 },
             ) { Text(if (isJoining) stringResource(Res.string.sync_joining) else stringResource(Res.string.sync_join)) }
-            onCreateGroup?.let { create ->
-                Spacer(Modifier.height(28.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(16.dp))
-                OutlinedButton(onClick = create, enabled = !isJoining, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(if (BuildConfig.FLAVOR == "beta") Res.string.sync_create_group_tab else Res.string.sync_create_group_tab_production))
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(Res.string.sync_create_group_explanation),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val context = androidx.compose.ui.platform.LocalContext.current
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tducray.fr/mypwdtool/synchronization/")),
-                            )
-                        }
-                    },
-                    contentPadding = PaddingValues(0.dp),
-                ) { Text(stringResource(Res.string.common_learn_more), style = MaterialTheme.typography.labelSmall) }
-            }
         }
     }
 }
@@ -2590,6 +2660,20 @@ private fun CreateGroupScreen(
                 }
             } else {
                 Column(Modifier.weight(1f)) {
+                    // Read-only — unlike Swift, Kotlin has no configurable relay URL
+                    // (SyncManager.SERVER_URL is a fixed constant) — shown purely so this screen's
+                    // layout matches the macOS reference (requested 2026-09-15), not because it's
+                    // ever editable here.
+                    Text(
+                        stringResource(Res.string.field_relay_server_url),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                    )
+                    FormSection {
+                        FormField(SyncManager.SERVER_URL, {}, stringResource(Res.string.field_relay_server_url), showDivider = false, enabled = false)
+                    }
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(Res.string.field_device_name_label),
                         style = MaterialTheme.typography.labelSmall,

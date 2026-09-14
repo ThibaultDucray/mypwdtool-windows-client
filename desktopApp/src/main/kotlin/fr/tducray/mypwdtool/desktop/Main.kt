@@ -836,6 +836,7 @@ private fun VaultScreen(
     var pendingSelectionChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showJoinGroupDialog by remember { mutableStateOf(false) }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
+    var showJoinFormDialog by remember { mutableStateOf(false) }
     var showActivityLogDialog by remember { mutableStateOf(false) }
     var showPasswordHealthDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
@@ -1142,15 +1143,20 @@ private fun VaultScreen(
                 syncManager = syncManager,
                 licenseManager = licenseManager,
                 scope = syncScope,
-                onDismiss = { showCreateGroupDialog = false; showJoinGroupDialog = false; refreshSyncConfigured() },
+                onDismiss = { showCreateGroupDialog = false; refreshSyncConfigured() },
             )
-        } else {
+        } else if (showJoinFormDialog) {
             JoinGroupDialog(
                 syncStore = syncStore,
                 syncManager = syncManager,
                 scope = syncScope,
+                onDismiss = { showJoinFormDialog = false; refreshSyncConfigured() },
+            )
+        } else {
+            SyncChooserDialog(
                 onCreateGroup = { showCreateGroupDialog = true },
-                onDismiss = { showJoinGroupDialog = false; refreshSyncConfigured() },
+                onJoinGroup = { showJoinFormDialog = true },
+                onDismiss = { showJoinGroupDialog = false },
             )
         }
     }
@@ -1579,13 +1585,53 @@ private fun AddDeviceDialog(syncManager: SyncManager, licenseManager: LicenseMan
     )
 }
 
+/** Top-level "not yet configured" entry point — matches the macOS app's own "Synchronisation"
+ * screen exactly (Create/Join as two equally-weighted choices), replacing the previous design
+ * where "Create a group" was a secondary link embedded below the Join form. Requested 2026-09-15
+ * so both Kotlin platforms mirror this reference layout (see the Android counterpart,
+ * `SyncChooserScreen`). */
+@Composable
+private fun SyncChooserDialog(onCreateGroup: () -> Unit, onJoinGroup: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.settings_sync)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(Res.string.sync_choose_section_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onCreateGroup, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.sync_create_group_tab_production))
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onJoinGroup, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.QrCode, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.sync_choose_join_button))
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    stringResource(Res.string.sync_choose_explanation),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_close)) } },
+    )
+}
+
 @Composable
 private fun JoinGroupDialog(
     syncStore: SyncStore,
     syncManager: SyncManager,
     scope: kotlinx.coroutines.CoroutineScope,
     onDismiss: () -> Unit,
-    onCreateGroup: () -> Unit,
 ) {
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember { mutableStateOf(syncStore.lastDeviceNameDraft ?: java.net.InetAddress.getLocalHost().hostName) }
@@ -1599,52 +1645,40 @@ private fun JoinGroupDialog(
         text = {
             Column {
                 Text(
-                    stringResource(Res.string.sync_join_hint_desktop),
-                    style = MaterialTheme.typography.bodySmall,
+                    stringResource(Res.string.field_device_name_label),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = deviceName,
+                    onValueChange = { deviceName = it; syncStore.lastDeviceNameDraft = it },
+                    placeholder = { Text(stringResource(Res.string.field_device_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    stringResource(Res.string.field_pairing_code),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 OutlinedTextField(
                     value = pairingCode,
                     onValueChange = { pairingCode = it; error = null },
-                    label = { Text(stringResource(Res.string.field_pairing_code)) },
+                    placeholder = { Text(stringResource(Res.string.sync_paste_code_placeholder)) },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = deviceName,
-                    onValueChange = { deviceName = it; syncStore.lastDeviceNameDraft = it },
-                    label = { Text(stringResource(Res.string.field_device_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    stringResource(Res.string.sync_join_hint_desktop),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
-                // Windows/Linux counterpart to Android's Sync-screen "Create a group" entry point
-                // (2026-09-14) — Apple-only per the original v1 scope, now paywalled via Lemon
-                // Squeezy instead (see project_roadmap.md). Reuses the exact same shared string
-                // resources Android's version already uses, no new strings needed.
-                Spacer(Modifier.height(20.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onCreateGroup, enabled = !isJoining, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.sync_create_group_tab_production))
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(Res.string.sync_create_group_explanation),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(
-                    onClick = {
-                        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://tducray.fr/mypwdtool/synchronization/")) }
-                    },
-                    contentPadding = PaddingValues(0.dp),
-                ) { Text(stringResource(Res.string.common_learn_more), style = MaterialTheme.typography.labelSmall) }
             }
         },
         confirmButton = {
@@ -1733,6 +1767,19 @@ private fun CreateGroupDialog(
                 }
             } else {
                 Column {
+                    // Read-only — unlike Swift, Kotlin has no configurable relay URL
+                    // (SyncManager.SERVER_URL is a fixed constant) — shown purely so this
+                    // dialog's layout matches the macOS reference (requested 2026-09-15), not
+                    // because it's ever editable here.
+                    OutlinedTextField(
+                        value = SyncManager.SERVER_URL,
+                        onValueChange = {},
+                        label = { Text(stringResource(Res.string.field_relay_server_url)) },
+                        singleLine = true,
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = deviceName,
                         onValueChange = { deviceName = it; syncStore.lastDeviceNameDraft = it },
