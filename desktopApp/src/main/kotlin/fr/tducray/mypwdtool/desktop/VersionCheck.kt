@@ -23,7 +23,7 @@ internal const val APP_VERSION = "1.2"
  * manually-uploaded file at a `-placeholder` URL while that Hugo integration didn't exist yet;
  * swapping the URL needed no other code change, since `URI(...).toURL().openStream()` works
  * identically for `file://` and `https://`. */
-internal const val VERSION_CHECK_URL = "https://tducray.fr/mypwdtool/version.json"
+internal const val VERSION_CHECK_URL = "https://mypwdtool.com/version.json"
 
 private val versionCheckJson = Json { ignoreUnknownKeys = true }
 

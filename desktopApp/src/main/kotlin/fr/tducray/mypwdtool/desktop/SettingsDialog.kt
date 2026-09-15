@@ -264,7 +264,7 @@ fun SettingsDialog(
                     AboutRow(stringResource(Res.string.about_storage), stringResource(Res.string.about_storage_value))
                     SettingsDivider()
                     SettingsRow(icon = Icons.AutoMirrored.Filled.Help, label = stringResource(Res.string.common_help), onClick = {
-                        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://tducray.fr/mypwdtool/")) }
+                        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://mypwdtool.com/")) }
                     })
                     SettingsDivider()
                     UpdateCheckRow()

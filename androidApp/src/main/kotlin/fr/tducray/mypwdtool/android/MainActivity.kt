@@ -2111,7 +2111,7 @@ private fun SettingsScreen(
                         onClick = {
                             runCatching {
                                 context.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tducray.fr/mypwdtool/")),
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://mypwdtool.com/")),
                                 )
                             }
                         },

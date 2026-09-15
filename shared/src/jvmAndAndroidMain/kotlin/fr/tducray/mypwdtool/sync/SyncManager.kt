@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Thibault Ducray
 //
 // This file is part of MyPwdTool's open-source sync/encryption core — see
-// LICENSE-SYNC-CRYPTO.md at the repo root and https://tducray.fr/mypwdtool/open-source/.
+// LICENSE-SYNC-CRYPTO.md at the repo root and https://mypwdtool.com/open-source/.
 // The rest of this application is proprietary and NOT covered by this license.
 
 package fr.tducray.mypwdtool.sync
@@ -77,7 +77,7 @@ class SyncManager(
     companion object {
         // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
         // this is a fixed, developer-hosted relay, not a user setting.
-        const val SERVER_URL = "https://relay.tducray.fr/relay/v3"
+        const val SERVER_URL = "https://relay.mypwdtool.com/relay/v3"
         private const val DESKTOP_POLL_INTERVAL_MS = 60_000L
         // Matches Swift's own split (SyncManager.swift: 120s on iOS vs. 60s on macOS) — mobile
         // polls less aggressively than a plugged-in-more-often desktop, aligned 2026-09-08.

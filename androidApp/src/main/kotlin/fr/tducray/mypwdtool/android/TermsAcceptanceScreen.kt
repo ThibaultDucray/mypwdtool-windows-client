@@ -59,7 +59,7 @@ fun TermsAcceptanceScreen(onAccept: () -> Unit, onQuit: () -> Unit) {
             TextButton(onClick = {
                 runCatching {
                     context.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://tducray.fr/mypwdtool/terms-and-conditions/")),
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://mypwdtool.com/terms-and-conditions/")),
                     )
                 }
             }) {

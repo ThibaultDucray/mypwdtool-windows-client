@@ -54,7 +54,7 @@ fun TermsAcceptanceScreen(onAccept: () -> Unit, onQuit: () -> Unit) {
             )
             TextButton(onClick = {
                 runCatching {
-                    java.awt.Desktop.getDesktop().browse(java.net.URI("https://tducray.fr/mypwdtool/terms-and-conditions/"))
+                    java.awt.Desktop.getDesktop().browse(java.net.URI("https://mypwdtool.com/terms-and-conditions/"))
                 }
             }) {
                 Text(stringResource(Res.string.terms_read_link))
