@@ -15,6 +15,9 @@ build/
 .DS_Store
 Thumbs.db
 
+# JVM crash dumps (HotSpot writes one per crash, wherever the working directory happened to be)
+hs_err_pid*.log
+
 # Local config that shouldn't be shared between machines
 local.properties
 desktopApp/msix/msix.env
