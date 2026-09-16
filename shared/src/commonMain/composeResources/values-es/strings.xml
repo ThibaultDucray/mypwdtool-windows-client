@@ -138,6 +138,7 @@
     <string name="password_history_show">Mostrar contraseñas anteriores</string>
 
     <string name="unlock_create_your_vault_title">Crea tu bóveda</string>
+    <string name="unlock_no_recovery_warning">Elige esta contraseña con cuidado y no la pierdas — nunca se almacena en ningún sitio, así que si la olvidas, nadie, ni siquiera nosotros, puede recuperar tu bóveda.</string>
     <string name="unlock_unlock_vault_title">Desbloquear la bóveda</string>
     <string name="unlock_create_vault_button_desktop">Crear bóveda</string>
     <string name="common_back">Atrás</string>
@@ -424,6 +425,7 @@
     <string name="sync_paywall_description">Sincroniza tus contraseñas en todos tus dispositivos — automáticamente, con cifrado de extremo a extremo.</string>
     <string name="sync_paywall_subscribe_price">Suscribirse — %1$s / año</string>
     <string name="sync_paywall_subscribe_generic">Suscribirse</string>
+    <string name="sync_paywall_browser_notice">Abre una página de pago de Lemon Squeezy en tu navegador predeterminado para pagar de forma segura.</string>
     <string name="sync_paywall_restore">Restaurar compra</string>
     <string name="sync_paywall_legal">La suscripción se renueva automáticamente cada año. Cancélala cuando quieras en los ajustes de suscripciones de Google Play. El pago se cobrará a tu cuenta de Google Play al confirmar la compra.</string>
     <string name="field_license_key">Clave de licencia</string>

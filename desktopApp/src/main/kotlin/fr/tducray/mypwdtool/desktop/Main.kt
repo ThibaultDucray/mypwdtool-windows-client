@@ -487,6 +487,15 @@ private fun UnlockScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(stringResource(if (isNewVault) Res.string.unlock_create_your_vault_title else Res.string.unlock_unlock_vault_title), style = MaterialTheme.typography.headlineSmall)
+            if (isNewVault) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(Res.string.unlock_no_recovery_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(24.dp))
             OutlinedTextField(
                 value = password,
@@ -1922,6 +1931,12 @@ private fun LicensePaywallDialog(licenseManager: LicenseManager, scope: kotlinx.
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(Res.string.sync_paywall_subscribe_generic)) }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(Res.string.sync_paywall_browser_notice),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(16.dp))

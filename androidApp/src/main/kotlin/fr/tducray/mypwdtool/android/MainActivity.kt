@@ -329,6 +329,15 @@ private fun UnlockScreen(
             }
             Spacer(Modifier.height(12.dp))
             Text(stringResource(if (isNewVault) Res.string.unlock_create_master_password else Res.string.unlock_enter_master_password), style = MaterialTheme.typography.bodyMedium)
+            if (isNewVault) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(Res.string.unlock_no_recovery_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
             if (!isNewVault) {
                 Spacer(Modifier.height(4.dp))
                 val days = getPasswordExpiryDays(db)

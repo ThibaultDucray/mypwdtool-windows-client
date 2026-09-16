@@ -138,6 +138,7 @@
     <string name="password_history_show">Afficher les mots de passe précédents</string>
 
     <string name="unlock_create_your_vault_title">Créez votre coffre-fort</string>
+    <string name="unlock_no_recovery_warning">Choisissez ce mot de passe avec soin et ne le perdez pas — il n\'est jamais stocké nulle part, donc si vous l\'oubliez, personne, pas même nous, ne peut récupérer votre coffre.</string>
     <string name="unlock_unlock_vault_title">Déverrouiller le coffre-fort</string>
     <string name="unlock_create_vault_button_desktop">Créer le coffre-fort</string>
     <string name="common_back">Retour</string>
@@ -424,6 +425,7 @@
     <string name="sync_paywall_description">Synchronisez vos mots de passe sur tous vos appareils — automatiquement, en chiffrement de bout en bout.</string>
     <string name="sync_paywall_subscribe_price">S'abonner — %1$s / an</string>
     <string name="sync_paywall_subscribe_generic">S'abonner</string>
+    <string name="sync_paywall_browser_notice">Ouvre une page de paiement Lemon Squeezy dans votre navigateur par défaut pour payer en toute sécurité.</string>
     <string name="sync_paywall_restore">Restaurer l'achat</string>
     <string name="sync_paywall_legal">L'abonnement se renouvelle automatiquement chaque année. Annulez à tout moment dans les paramètres d'abonnement de Google Play. Le paiement est débité de votre compte Google Play à la confirmation de l'achat.</string>
     <string name="field_license_key">Clé de licence</string>

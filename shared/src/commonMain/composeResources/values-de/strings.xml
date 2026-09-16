@@ -138,6 +138,7 @@
     <string name="password_history_show">Vorherige Passwörter anzeigen</string>
 
     <string name="unlock_create_your_vault_title">Erstellen Sie Ihren Tresor</string>
+    <string name="unlock_no_recovery_warning">Wählen Sie dieses Passwort sorgfältig und verlieren Sie es nicht — es wird nirgends gespeichert, daher kann niemand, auch wir nicht, Ihren Tresor wiederherstellen, wenn Sie es vergessen.</string>
     <string name="unlock_unlock_vault_title">Tresor entsperren</string>
     <string name="unlock_create_vault_button_desktop">Tresor erstellen</string>
     <string name="common_back">Zurück</string>
@@ -424,6 +425,7 @@
     <string name="sync_paywall_description">Synchronisieren Sie Ihre Passwörter automatisch und Ende-zu-Ende-verschlüsselt auf allen Ihren Geräten.</string>
     <string name="sync_paywall_subscribe_price">Abonnieren — %1$s / Jahr</string>
     <string name="sync_paywall_subscribe_generic">Abonnieren</string>
+    <string name="sync_paywall_browser_notice">Öffnet eine Lemon-Squeezy-Zahlungsseite in Ihrem Standardbrowser, um sicher zu bezahlen.</string>
     <string name="sync_paywall_restore">Kauf wiederherstellen</string>
     <string name="sync_paywall_legal">Das Abo verlängert sich automatisch jährlich. Jederzeit in den Abo-Einstellungen von Google Play kündbar. Die Zahlung wird bei Kaufbestätigung Ihrem Google Play-Konto belastet.</string>
     <string name="field_license_key">Lizenzschlüssel</string>

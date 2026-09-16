@@ -138,6 +138,7 @@
     <string name="password_history_show">Show previous passwords</string>
 
     <string name="unlock_create_your_vault_title">Create your vault</string>
+    <string name="unlock_no_recovery_warning">Choose this password carefully and don\'t lose it — it\'s never stored anywhere, so if you forget it, nobody, including us, can recover your vault.</string>
     <string name="unlock_unlock_vault_title">Unlock vault</string>
     <string name="unlock_create_vault_button_desktop">Create vault</string>
     <string name="common_back">Back</string>
@@ -424,6 +425,7 @@
     <string name="sync_paywall_description">Keep your passwords in sync across all your devices — automatically, end-to-end encrypted.</string>
     <string name="sync_paywall_subscribe_price">Subscribe — %1$s / year</string>
     <string name="sync_paywall_subscribe_generic">Subscribe</string>
+    <string name="sync_paywall_browser_notice">Opens a Lemon Squeezy checkout page in your default browser to pay securely.</string>
     <string name="sync_paywall_restore">Restore purchase</string>
     <string name="sync_paywall_legal">Subscription auto-renews annually. Cancel any time in Google Play's subscription settings. Payment is charged to your Google Play account at confirmation of purchase.</string>
     <string name="field_license_key">License key</string>
