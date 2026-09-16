@@ -138,7 +138,7 @@
     <string name="password_history_show">Afficher les mots de passe précédents</string>
 
     <string name="unlock_create_your_vault_title">Créez votre coffre-fort</string>
-    <string name="unlock_no_recovery_warning">Choisissez ce mot de passe avec soin et ne le perdez pas — il n\'est jamais stocké nulle part, donc si vous l\'oubliez, personne, pas même nous, ne peut récupérer votre coffre.</string>
+    <string name="unlock_no_recovery_warning">Choisissez ce mot de passe avec soin et ne le perdez pas — il n'est jamais stocké nulle part, donc si vous l'oubliez, personne, pas même nous, ne peut récupérer votre coffre.</string>
     <string name="unlock_unlock_vault_title">Déverrouiller le coffre-fort</string>
     <string name="unlock_create_vault_button_desktop">Créer le coffre-fort</string>
     <string name="common_back">Retour</string>
