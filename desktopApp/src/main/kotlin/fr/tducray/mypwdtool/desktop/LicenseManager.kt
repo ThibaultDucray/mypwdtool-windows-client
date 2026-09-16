@@ -13,15 +13,16 @@ import kotlinx.coroutines.flow.StateFlow
 class LicenseManager(private val syncStore: SyncStore) {
 
     companion object {
-        // TEST MODE — created via a one-off POST /v1/checkouts call (redirect_url can't be set
-        // from the dashboard UI at all, confirmed via Lemon Squeezy's own docs and an open
-        // feature request for exactly this — it's an API-only field on the Checkout resource,
-        // which itself has no update/PATCH endpoint, only create/retrieve/list — so a new
-        // checkout resource id is minted every time these options need to change, not edited in
-        // place). This URL has no expires_at and is freely reusable by any number of customers,
-        // so a single one-time API call is enough per revision — no server component needed to
-        // keep making them. MUST be regenerated (same API call, live-mode key) before shipping to
-        // real customers — this one only charges Lemon Squeezy's test-mode fake cards.
+        // LIVE MODE (regenerated 2026-09-16 with the production API key, after the product/store
+        // came out of Lemon Squeezy's own review — the prior test-mode URL charged only fake
+        // cards). Created via a one-off POST /v1/checkouts call (redirect_url can't be set from
+        // the dashboard UI at all, confirmed via Lemon Squeezy's own docs and an open feature
+        // request for exactly this — it's an API-only field on the Checkout resource, which
+        // itself has no update/PATCH endpoint, only create/retrieve/list — so a new checkout
+        // resource id is minted every time these options need to change, not edited in place).
+        // This URL has no expires_at and is freely reusable by any number of customers, so a
+        // single one-time API call is enough per revision — no server component needed to keep
+        // making them.
         //
         // Deliberately does NOT set confirmation_title/confirmation_message/
         // confirmation_button_text at the checkout level (tried 2026-09-15, reverted) — those are
@@ -33,7 +34,7 @@ class LicenseManager(private val syncStore: SyncStore) {
         // something that appears only after, which browsers don't allow a page to react to
         // anyway (see the redirect_url comment above — no page-side signal exists for "the app
         // opened successfully").
-        const val CHECKOUT_URL = "https://mypwdtool.lemonsqueezy.com/checkout/custom/d198e529-7594-44b2-9d32-e8673271a248?signature=f696e6c1ef96e708eb6e2078bc860dcfa6f0d0391bf8c4db897720058bf20042"
+        const val CHECKOUT_URL = "https://mypwdtool.lemonsqueezy.com/checkout/custom/0bf4b1b6-f42a-4daa-96ec-4283334da221?signature=9fc6b36d4028c79ecd47614738fedf6655ec634a65370490488ec95909a2d7fa"
     }
 
     private val client = LemonSqueezyLicenseClient()
