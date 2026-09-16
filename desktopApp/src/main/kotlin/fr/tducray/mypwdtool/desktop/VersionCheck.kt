@@ -10,19 +10,20 @@ import java.net.URI
 /** Single source of truth for the running app's own version — also shown in Settings' About
  * section (`AboutRow("Version", ...)`). Plain string compared field-by-field against
  * [VersionInfo.latest] by [compareVersions]; keep this in sync with `appVersion` in
- * `build.gradle.kts` (already "1.2.0"), with `APP_VERSION` in androidApp's own AppVersion.kt
- * (also "1.2"), and with the Swift app's `MARKETING_VERSION` (also "1.2") — decided 2026-08-10
+ * `build.gradle.kts` (already "1.3.0"), with `APP_VERSION` in androidApp's own AppVersion.kt
+ * (also "1.3"), and with the Swift app's `MARKETING_VERSION` (also "1.3") — decided 2026-08-10
  * that all platforms should carry the same version number rather than Windows trailing behind at
  * "0.9.1" while macOS/iOS show "1.0". Bumped to 1.2 on 2026-09-07 (multi-vault + biometric unlock
- * on Android, multi-vault on desktop). */
-internal const val APP_VERSION = "1.2"
+ * on Android, multi-vault on desktop); bumped to 1.3 on 2026-09-16 (live Lemon Squeezy
+ * payments on Windows, MSIX Store packaging). */
+internal const val APP_VERSION = "1.3"
 
-/** Plain static JSON file, committed at `sitePerso/static/mypwdtool/version.json` in the Hugo
- * site's own repo (no PHP, no manual server upload) — publishing a new site build republishes
- * this automatically along with everything else, same as any other static asset. Previously a
- * manually-uploaded file at a `-placeholder` URL while that Hugo integration didn't exist yet;
- * swapping the URL needed no other code change, since `URI(...).toURL().openStream()` works
- * identically for `file://` and `https://`. */
+/** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
+ * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site
+ * build republishes this automatically along with everything else, same as any other static
+ * asset. Previously a manually-uploaded file at a `-placeholder` URL while that Hugo integration
+ * didn't exist yet; swapping the URL needed no other code change, since
+ * `URI(...).toURL().openStream()` works identically for `file://` and `https://`. */
 internal const val VERSION_CHECK_URL = "https://mypwdtool.com/version.json"
 
 private val versionCheckJson = Json { ignoreUnknownKeys = true }
