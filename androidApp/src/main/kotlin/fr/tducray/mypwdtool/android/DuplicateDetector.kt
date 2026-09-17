@@ -105,6 +105,13 @@ internal object DuplicateDetector {
     }
 
     private fun isSimilar(a: String, b: String): Boolean {
+        // An empty normalized name carries no signal at all — e.g. "Web Portal" or "Login App
+        // Online" fully dissolve into "" once every NOISE_WORDS substring is stripped. Without
+        // this guard, `a == b` below would be trivially true for every such pair, silently
+        // clustering every entry whose name is *entirely* made of noise words into one giant
+        // false "duplicate" group. Found live 2026-09-17: a 817-entry vault reported 303
+        // duplicates instead of the real ~53, traced to exactly this.
+        if (a.isEmpty() || b.isEmpty()) return false
         if (a.length < 3 || b.length < 3) return a == b
         if (a == b) return true
         if (a.startsWith(b) || b.startsWith(a)) return true
