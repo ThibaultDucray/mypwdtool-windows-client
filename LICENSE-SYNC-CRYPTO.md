@@ -21,7 +21,7 @@ is proprietary and is **not** covered by this license or otherwise made availabl
 These are the Kotlin ports of the same key derivation, per-field encryption, sync-envelope
 encryption, and relay-protocol client implementations covered by the equivalent license in the
 Swift app's repository — see
-[tducray.fr/mypwdtool/open-source](https://tducray.fr/mypwdtool/open-source/). They're published
+[mypwdtool.com/open-source](https://mypwdtool.com/open-source/). They're published
 under this license so the design and cryptographic approach can be independently reviewed, not so
 the application itself can be freely redistributed or rebuilt.
 

@@ -2738,12 +2738,24 @@ private fun CreateGroupScreen(
  * to fit inside the same screen (rather than its own sheet) and without a separate feature list,
  * since [Res.string.sync_create_group_explanation] already covers that one line above the link
  * on the Sync screen the user came from. */
+/** Unwraps a `ContextThemeWrapper` (what `LocalContext.current` resolves to inside a Compose
+ * `AlertDialog`'s own window, e.g. [SyncPaywallSection] shown from [AddDeviceDialog]) down to the
+ * real hosting Activity that Play Billing's `launchBillingFlow` requires. A direct
+ * `as Activity` cast crashed with `ClassCastException` here — it only happened to work from
+ * [CreateGroupScreen], which hosts this same composable directly in the Activity's own content,
+ * not inside a dialog window. */
+private tailrec fun Context.findActivity(): android.app.Activity = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> error("SyncPaywallSection requires an Activity somewhere in its Context chain")
+}
+
 @Composable
 private fun SyncPaywallSection(billingManager: BillingManager, modifier: Modifier = Modifier) {
     val productDetails by billingManager.productDetails.collectAsState()
     val isPurchasing by billingManager.isPurchasing.collectAsState()
     val errorMessage by billingManager.errorMessage.collectAsState()
-    val activity = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
+    val activity = androidx.compose.ui.platform.LocalContext.current.findActivity()
 
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(8.dp))
