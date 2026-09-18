@@ -144,6 +144,13 @@ class VaultDatabase private constructor(context: Context, path: String) : VaultS
 
     override fun close() = helper.close()
 
+    /** SQLiteDatabase.isOpen() is a plain flag check (unlike every query method below, it does
+     * not call acquireReference/re-open the connection), so it's safe to call even after
+     * close(). Lets callers that hold onto a `db` reference across an unpredictable lifecycle
+     * (e.g. a lifecycle-event observer) check before querying instead of crashing with
+     * "attempt to re-open an already-closed object". */
+    val isOpen: Boolean get() = db.isOpen
+
     // MARK: - Settings
 
     override fun getSetting(key: String): String? = synchronized(lock) {

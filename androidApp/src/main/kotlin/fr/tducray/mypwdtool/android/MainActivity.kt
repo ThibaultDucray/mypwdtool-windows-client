@@ -153,14 +153,26 @@ private fun AppRoot(activity: FragmentActivity, onLanguageChanged: (String) -> U
     // re-lock on return if enough time passed. No effect while unlocked-and-foregrounded, or
     // while already locked.
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    // Keyed on `db` as well as `lifecycleOwner` — not just the latter. A DisposableEffect's
+    // lambda only re-runs when one of its keys changes, so if this were keyed on lifecycleOwner
+    // alone (which never changes across the Activity's life), the observer installed here would
+    // permanently close over whichever `db`/`dek` existed at the moment of the *first*
+    // composition. If a later recomposition ever produces a new `db`/`dek` pair (switchToVault
+    // reassigning `activeVault`, which reruns `remember(activeVault.id)`) without this effect
+    // also re-running, the observer keeps calling getBiometricExpiryHours() on the OLD, since
+    // discarded `db` — which by then has already had close() called on it by its own
+    // DisposableEffect(db) above, crashing with "attempt to re-open an already-closed object" the
+    // next time ON_START fires. Reproduced live 2026-09-18. The `db.isOpen` check below is a
+    // second, independent line of defense against the same crash class, in case `db` is ever
+    // stale here for a reason other than this specific one.
+    DisposableEffect(lifecycleOwner, db) {
         var backgroundedAtMillis: Long? = null
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> backgroundedAtMillis = System.currentTimeMillis()
                 androidx.lifecycle.Lifecycle.Event.ON_START -> {
                     val bg = backgroundedAtMillis
-                    if (bg != null && dek != null) {
+                    if (bg != null && dek != null && db.isOpen) {
                         val elapsedHours = (System.currentTimeMillis() - bg) / 3_600_000.0
                         if (elapsedHours >= getBiometricExpiryHours(db)) {
                             dek = null
