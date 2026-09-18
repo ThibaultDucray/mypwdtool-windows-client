@@ -1155,13 +1155,21 @@ private fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit) 
 @Composable
 private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, onChange: (EntryTypeFilter) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    // Hoisted out of DropdownMenu's content lambda, which only composes while `expanded` is
+    // true — closing the menu tears down that whole subtree, so a `remember` placed inside it
+    // has nothing to compare against on the next open and always recomputes from scratch. On a
+    // large vault this meant a full synchronous O(n²) DuplicateDetector scan on the main thread
+    // every single time the filter button was tapped, not just when entries actually changed.
+    // TypeFilterMenuButton itself stays composed regardless of the dropdown's open/closed state,
+    // so remember() here is correctly preserved across opens. Found live 2026-09-17 (reported as
+    // "the filters button is really slow on big vaults").
+    val activeEntries = remember(entries) { entries.filter { it.deletedAt == null } }
+    val duplicateCount = remember(activeEntries) { DuplicateDetector.detect(activeEntries).sumOf { it.entries.size } }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(current.icon, contentDescription = stringResource(Res.string.common_filter), tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            val activeEntries = entries.filter { it.deletedAt == null }
-            val duplicateCount = remember(activeEntries) { DuplicateDetector.detect(activeEntries).sumOf { it.entries.size } }
             EntryTypeFilter.entries.forEach { filter ->
                 val count = when (filter) {
                     EntryTypeFilter.BIN -> entries.count { it.deletedAt != null }
@@ -1399,6 +1407,29 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
+            // Matches Swift's binBanner / desktopApp's equivalent notice — previously missing on
+            // Android entirely, leaving no indication in the entry form of when it was deleted or
+            // that the Bin auto-purges after 30 days (BinPurger.kt already enforces that silently).
+            existing?.deletedAt?.let { deletedAt ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(androidx.compose.ui.graphics.Color(0xFFEA4335).copy(alpha = 0.08f))
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(Res.string.entry_in_bin_notice, deletedAt.toString()),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
             EntryTypeSegmentedControl(entryType, { entryType = it })
             Spacer(Modifier.height(12.dp))
             // Icon + name preview below the Login/Card toggle — matches Swift/desktop/macOS,
@@ -1492,6 +1523,25 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
             FormSectionLabel(stringResource(Res.string.section_note))
             FormSection {
                 FormField(note, { note = it }, placeholder = stringResource(Res.string.section_note), minLines = 3, showDivider = false)
+            }
+
+            if (existing != null) {
+                Spacer(Modifier.height(20.dp))
+                FormSectionLabel(stringResource(Res.string.entry_information))
+                FormSection {
+                    Text(
+                        stringResource(Res.string.entry_created, existing.createdAt.toString()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                    Text(
+                        stringResource(Res.string.entry_updated, existing.updatedAt.toString()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
             }
 
             if (existing != null && !isInBin) {

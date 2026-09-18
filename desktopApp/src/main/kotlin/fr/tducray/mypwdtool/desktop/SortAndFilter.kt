@@ -137,6 +137,23 @@ internal fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit)
 @Composable
 internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, onChange: (EntryTypeFilter) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    // Hoisted out of DropdownMenu's content lambda, which only composes while `expanded` is
+    // true — closing the menu tears down that whole subtree, so a computation placed inside it
+    // has nothing to compare against on the next open and always recomputes from scratch. This
+    // button itself stays composed regardless of the dropdown's open/closed state, so remember()
+    // here is correctly preserved across opens. Same bug found and fixed in Android's
+    // TypeFilterMenuButton (2026-09-17, reported as "the filters button is really slow on big
+    // vaults").
+    val activeEntries = remember(entries) { entries.filter { it.deletedAt == null } }
+    val counts = remember(entries, activeEntries) {
+        EntryTypeFilter.entries.associateWith { filter ->
+            if (filter == EntryTypeFilter.BIN) {
+                entries.count { it.deletedAt != null }
+            } else {
+                activeEntries.count { filter.matches(it) }
+            }
+        }
+    }
     Box {
         SmallIconButton(onClick = { expanded = true }) {
             Icon(
@@ -147,13 +164,8 @@ internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<E
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            val activeEntries = entries.filter { it.deletedAt == null }
             EntryTypeFilter.entries.forEach { filter ->
-                val count = if (filter == EntryTypeFilter.BIN) {
-                    entries.count { it.deletedAt != null }
-                } else {
-                    activeEntries.count { filter.matches(it) }
-                }
+                val count = counts.getValue(filter)
                 DropdownMenuItem(
                     text = { val label = stringResource(filter.labelRes); Text(if (count > 0) "$label  ($count)" else label, fontSize = 13.sp) },
                     leadingIcon = { Icon(filter.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
