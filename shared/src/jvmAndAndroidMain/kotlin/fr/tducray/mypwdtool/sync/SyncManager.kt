@@ -190,13 +190,17 @@ class SyncManager(
         )
         val leaveMsg = buildEncryptedMessage(leavePayload, recipients, sgk, streamId, deviceId)
 
+        // No queued retry here (unlike device_revoke/key_rotate) — a background retry firing once
+        // connectivity returns can't be verified end-to-end (the relay accepting the send doesn't
+        // guarantee the other devices actually applied it), and a false "succeeded" would
+        // silently desync this device from the group's own view of membership with no way for the
+        // user to notice. Reproduced live 2026-09-19: two mobile devices went offline, disabled
+        // sync, got queued for retry, and once back online considered themselves out of the group
+        // — but macOS still saw them as active members, and the relay still had their device
+        // registrations. Requiring a fresh, user-visible manual retry keeps this observable and
+        // simple instead of silently wrong.
         if (!attemptResend(leaveMsg, sendToken)) {
-            println("[Sync] device_leave send failed — staying in the group, queued for retry this session")
-            SyncControlOutbox.enqueue(SyncControlOutbox.Item("device_leave") {
-                if (!attemptResend(leaveMsg, sendToken)) return@Item false
-                finishLeavingGroup(sendToken)
-                true
-            })
+            println("[Sync] device_leave send failed — staying in the group, no automatic retry")
             throw SyncError.LeaveRequiresConnection
         }
 
