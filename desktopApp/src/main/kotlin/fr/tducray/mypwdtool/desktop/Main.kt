@@ -63,12 +63,15 @@ import fr.tducray.mypwdtool.security.SecurityEventType
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.sync.SyncPeer
 import fr.tducray.mypwdtool.sync.SyncStore
+import fr.tducray.mypwdtool.vault.DuplicateDetector
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.PasswordHistoryEntry
 import fr.tducray.mypwdtool.vault.VaultDatabase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.time.Instant
@@ -970,13 +973,24 @@ private fun VaultScreen(
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
-    val filtered = remember(entries, query, sortOption, typeFilter, searchScope) {
+    // Computed once here (off the main thread) and shared by both the filter-menu badge count
+    // and `filtered` below, instead of each running its own separate O(n²) DuplicateDetector
+    // scan. produceState's block runs in a coroutine, so `entries` changing (edit, sync, import)
+    // never risks a synchronous scan blocking a composition/recomposition pass on a large vault —
+    // matches the fix applied to Android's VaultScreen on 2026-09-18.
+    val duplicateGroups by produceState(initialValue = emptyList<DuplicateDetector.DuplicateGroup>(), entries) {
+        value = withContext(Dispatchers.Default) { DuplicateDetector.detect(entries.filter { it.deletedAt == null }) }
+    }
+    val duplicateIds = remember(duplicateGroups) { duplicateGroups.flatMap { it.entries }.map { it.id }.toSet() }
+    val duplicateCount = remember(duplicateGroups) { duplicateGroups.sumOf { it.entries.size } }
+
+    val filtered = remember(entries, query, sortOption, typeFilter, searchScope, duplicateIds) {
         val q = query.trim().lowercase()
         val base = entries
-            // Every filter except BIN operates only on active (non-Bin) entries — a
-            // soft-deleted entry should never surface under All/Favorites/Login/Cards/2FA.
+            // Every filter except BIN/DUPLICATES operates only on active (non-Bin) entries — a
+            // soft-deleted entry should never surface under All/Favorites/Login/Cards/2FA/Duplicates.
             .filter { typeFilter == EntryTypeFilter.BIN || it.deletedAt == null }
-            .filter { typeFilter.matches(it) }
+            .filter { if (typeFilter == EntryTypeFilter.DUPLICATES) it.id in duplicateIds else typeFilter.matches(it) }
             .filter { q.isEmpty() || searchScope.matches(it, q) }
         base.sortedWith(sortOption.comparator())
     }
@@ -1045,7 +1059,7 @@ private fun VaultScreen(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                EntryTypeFilterMenuButton(typeFilter, entries = entries, onChange = { typeFilter = it })
+                EntryTypeFilterMenuButton(typeFilter, entries = entries, duplicateCount = duplicateCount, onChange = { typeFilter = it })
             }
             if (showAdvancedSearch) {
                 Spacer(Modifier.height(6.dp))

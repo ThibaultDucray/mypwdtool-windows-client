@@ -1,15 +1,15 @@
-package fr.tducray.mypwdtool.android
+package fr.tducray.mypwdtool.vault
 
-import fr.tducray.mypwdtool.vault.Entry
 import java.util.UUID
 
 /**
  * Port of `Services/DuplicateDetector.swift` — same two grouping passes (shared URL domain first,
  * then normalized-name similarity for whatever's left ungrouped), same union-find clustering.
- * Not in desktopApp yet (explicitly out of its v1 scope, see SortAndFilter.kt's EntryTypeFilter
- * comment); added here per direct request (2026-09-04) rather than backporting to desktop too.
+ * Originally added Android-only (2026-09-04); moved into `:shared` (2026-09-18) so desktopApp can
+ * reuse the exact same detection logic instead of a second hand-copy, once duplicate detection
+ * was extended to the Windows/Linux client too.
  */
-internal object DuplicateDetector {
+object DuplicateDetector {
     sealed class Reason {
         data class SameUrl(val domain: String) : Reason()
         data object SimilarName : Reason()

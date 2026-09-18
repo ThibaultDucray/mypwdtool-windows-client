@@ -44,10 +44,13 @@ import fr.tducray.mypwdtool.shared.resources.*
 import org.jetbrains.compose.resources.stringResource
 import fr.tducray.mypwdtool.sync.SyncManager
 import fr.tducray.mypwdtool.sync.SyncStore
+import fr.tducray.mypwdtool.vault.DuplicateDetector
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.VaultDatabase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.crypto.AEADBadTagException
 
@@ -684,11 +687,19 @@ private fun VaultScreen(
     var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
     var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
     var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
-    val displayedEntries = remember(entries, query, searchScope, typeFilter, sortOption) {
+    // Computed once here (off the main thread) and shared by both the filter-menu badge count
+    // and displayedEntries below, instead of each running its own separate O(n²)
+    // DuplicateDetector scan. produceState's block runs in a coroutine, so `entries` changing
+    // (edit, sync, import) no longer risks a synchronous scan blocking a composition/recomposition
+    // pass on a large vault — only the final `duplicateGroups`/`duplicateIds` write triggers
+    // recomposition, and that stays cheap (a Set/Int, not the scan itself).
+    val duplicateGroups by produceState(initialValue = emptyList<DuplicateDetector.DuplicateGroup>(), entries) {
+        value = withContext(Dispatchers.Default) { DuplicateDetector.detect(entries.filter { it.deletedAt == null }) }
+    }
+    val duplicateIds = remember(duplicateGroups) { duplicateGroups.flatMap { it.entries }.map { it.id }.toSet() }
+    val duplicateCount = remember(duplicateGroups) { duplicateGroups.sumOf { it.entries.size } }
+    val displayedEntries = remember(entries, query, searchScope, typeFilter, sortOption, duplicateIds) {
         val q = query.trim().lowercase()
-        val duplicateIds = if (typeFilter == EntryTypeFilter.DUPLICATES) {
-            DuplicateDetector.detect(entries.filter { it.deletedAt == null }).flatMap { it.entries }.map { it.id }.toSet()
-        } else emptySet()
         entries
             .filter { typeFilter == EntryTypeFilter.BIN || it.deletedAt == null }
             .filter { if (typeFilter == EntryTypeFilter.DUPLICATES) it.id in duplicateIds else typeFilter.matches(it) }
@@ -700,6 +711,7 @@ private fun VaultScreen(
         is VaultRoute.List -> EntryListScreen(
             entries = displayedEntries,
             allEntries = entries,
+            duplicateCount = duplicateCount,
             faviconService = faviconService,
             query = query, onQueryChange = { query = it },
             searchScope = searchScope, onSearchScopeChange = { searchScope = it },
@@ -1029,6 +1041,7 @@ private fun VaultManagerDialog(
 private fun EntryListScreen(
     entries: List<Entry>,
     allEntries: List<Entry>,
+    duplicateCount: Int,
     faviconService: fr.tducray.mypwdtool.favicon.FaviconService,
     query: String, onQueryChange: (String) -> Unit,
     searchScope: SearchScope, onSearchScopeChange: (SearchScope) -> Unit,
@@ -1091,7 +1104,7 @@ private fun EntryListScreen(
                     )
                 }
                 SortMenuButton(sortOption, onSortChange)
-                TypeFilterMenuButton(typeFilter, allEntries, onTypeFilterChange)
+                TypeFilterMenuButton(typeFilter, allEntries, duplicateCount, onTypeFilterChange)
             }
             if (showAdvancedSearch) {
                 Spacer(Modifier.height(6.dp))
@@ -1153,18 +1166,16 @@ private fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit) 
 }
 
 @Composable
-private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, onChange: (EntryTypeFilter) -> Unit) {
+private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, duplicateCount: Int, onChange: (EntryTypeFilter) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    // Hoisted out of DropdownMenu's content lambda, which only composes while `expanded` is
-    // true — closing the menu tears down that whole subtree, so a `remember` placed inside it
-    // has nothing to compare against on the next open and always recomputes from scratch. On a
-    // large vault this meant a full synchronous O(n²) DuplicateDetector scan on the main thread
-    // every single time the filter button was tapped, not just when entries actually changed.
-    // TypeFilterMenuButton itself stays composed regardless of the dropdown's open/closed state,
-    // so remember() here is correctly preserved across opens. Found live 2026-09-17 (reported as
-    // "the filters button is really slow on big vaults").
+    // duplicateCount is computed once by the caller (VaultScreen), off the main thread — see its
+    // produceState comment. Everything else here is still cheap (linear filters/counts over the
+    // vault), so it stays a plain remember, but it must live here in the button's own body (not
+    // inside DropdownMenu's content lambda below) — that lambda only composes while `expanded` is
+    // true, so closing the menu tears down that subtree and a `remember` placed inside it has
+    // nothing to compare against on the next open, recomputing from scratch every single tap.
+    // Found live 2026-09-17 (reported as "the filters button is really slow on big vaults").
     val activeEntries = remember(entries) { entries.filter { it.deletedAt == null } }
-    val duplicateCount = remember(activeEntries) { DuplicateDetector.detect(activeEntries).sumOf { it.entries.size } }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(current.icon, contentDescription = stringResource(Res.string.common_filter), tint = if (current == EntryTypeFilter.ALL) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)

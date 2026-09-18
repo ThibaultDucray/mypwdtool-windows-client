@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LockClock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapVert
@@ -64,30 +65,36 @@ enum class SortOption(val labelRes: StringResource) {
     }
 }
 
-/** Port of `Views/EntryListView.swift`'s `EntryTypeFilter` — minus `.duplicates`, which requires
- * duplicate detection (explicitly out of v1 scope, see `project_windows_client_scope.md`).
- * `LOGINS`'s label was "Passwords" in Swift; per explicit direction (2026-07-24) it's renamed to
- * "Login" there too, reusing the exact same string as the entry-type picker's own "Login" case
- * (localized "Connexion" in French) instead of a separate, inconsistent term. `TOTP` added per
- * explicit direction (2026-07-24) so entries with a 2FA secret set can be found instantly instead
- * of scanning the whole list — added to both this and Swift's `EntryTypeFilter` at the same time. */
+/** Port of `Views/EntryListView.swift`'s `EntryTypeFilter`. `LOGINS`'s label was "Passwords" in
+ * Swift; per explicit direction (2026-07-24) it's renamed to "Login" there too, reusing the exact
+ * same string as the entry-type picker's own "Login" case (localized "Connexion" in French)
+ * instead of a separate, inconsistent term. `TOTP` added per explicit direction (2026-07-24) so
+ * entries with a 2FA secret set can be found instantly instead of scanning the whole list — added
+ * to both this and Swift's `EntryTypeFilter` at the same time. `DUPLICATES` added 2026-09-18,
+ * porting Android's [fr.tducray.mypwdtool.vault.DuplicateDetector]-backed filter for platform
+ * parity — see VaultScreen's displayedEntries for how membership is actually resolved (like
+ * BIN, it can't be expressed as a per-entry predicate here since it depends on the whole set). */
 enum class EntryTypeFilter(val labelRes: StringResource, val icon: ImageVector) {
     ALL(Res.string.filter_all, Icons.Filled.GridView),
     FAVORITES(Res.string.filter_favorites, Icons.Filled.Star),
     LOGINS(Res.string.filter_login, Icons.Filled.Key),
     CARDS(Res.string.filter_cards, Icons.Filled.CreditCard),
     TOTP(Res.string.filter_totp, Icons.Filled.LockClock),
+    DUPLICATES(Res.string.filter_duplicates, Icons.Filled.Layers),
     BIN(Res.string.filter_bin, Icons.Filled.Delete);
 
-    /** Every case except BIN is expected to be evaluated against an already-Bin-excluded list
-     * (see VaultScreen's displayedEntries) — BIN is the one place a soft-deleted entry is ever
-     * shown. Matches Swift's EntryTypeFilter.matches exactly. */
+    /** Every case except BIN and DUPLICATES is expected to be evaluated against an
+     * already-Bin-excluded list (see VaultScreen's displayedEntries) — BIN is the one place a
+     * soft-deleted entry is ever shown, and DUPLICATES.matches is unreachable (membership is a
+     * whole-vault computation, resolved separately, exactly like Android). Matches Swift's
+     * EntryTypeFilter.matches exactly. */
     fun matches(entry: Entry): Boolean = when (this) {
         ALL -> true
         FAVORITES -> entry.isFavorite
         LOGINS -> entry.entryType == EntryType.LOGIN
         CARDS -> entry.entryType == EntryType.CARD
         TOTP -> !entry.encryptedTOTPSecret.isNullOrBlank()
+        DUPLICATES -> false
         BIN -> entry.deletedAt != null
     }
 }
@@ -135,7 +142,7 @@ internal fun SortMenuButton(current: SortOption, onChange: (SortOption) -> Unit)
 /** Port of the "Type filter menu" in `EntryListView.swift` — a dropdown (not chips) showing each
  * filter's icon, name, and live entry count. */
 @Composable
-internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, onChange: (EntryTypeFilter) -> Unit) {
+internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>, duplicateCount: Int, onChange: (EntryTypeFilter) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     // Hoisted out of DropdownMenu's content lambda, which only composes while `expanded` is
     // true — closing the menu tears down that whole subtree, so a computation placed inside it
@@ -143,14 +150,15 @@ internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<E
     // button itself stays composed regardless of the dropdown's open/closed state, so remember()
     // here is correctly preserved across opens. Same bug found and fixed in Android's
     // TypeFilterMenuButton (2026-09-17, reported as "the filters button is really slow on big
-    // vaults").
+    // vaults"). duplicateCount is computed by the caller (VaultScreen), off the main thread —
+    // same DuplicateDetector-based O(n²) scan Android moved off the main thread on 2026-09-18.
     val activeEntries = remember(entries) { entries.filter { it.deletedAt == null } }
-    val counts = remember(entries, activeEntries) {
+    val counts = remember(entries, activeEntries, duplicateCount) {
         EntryTypeFilter.entries.associateWith { filter ->
-            if (filter == EntryTypeFilter.BIN) {
-                entries.count { it.deletedAt != null }
-            } else {
-                activeEntries.count { filter.matches(it) }
+            when (filter) {
+                EntryTypeFilter.BIN -> entries.count { it.deletedAt != null }
+                EntryTypeFilter.DUPLICATES -> duplicateCount
+                else -> activeEntries.count { filter.matches(it) }
             }
         }
     }
