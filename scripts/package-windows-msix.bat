@@ -40,8 +40,11 @@ if "%MSIX_PUBLISHER_DISPLAY_NAME%"=="" (
 )
 
 REM Same appVersion source of truth as build.gradle.kts's MSI packaging — keep the two in sync
-REM by hand for now (no cross-file read from a .bat script); MSIX also requires a 4th component.
-set MSIX_VERSION=1.5.0.1
+REM by hand for now (no cross-file read from a .bat script); MSIX also requires a 4th component,
+REM which the Store insists must always be 0 (rejects any submission where it isn't) — so a
+REM republish under the same first three version numbers must bump the 3rd component, not the
+REM 4th. Confirmed live 2026-09-19: 1.5.0.1 was rejected ("revision autre que le zéro").
+set MSIX_VERSION=1.5.1.0
 
 set MAKEAPPX_DIR=%~1
 if "%MAKEAPPX_DIR%"=="" set MAKEAPPX_DIR=C:\Program Files (x86)\Windows Kits\10\bin\10.0.17763.0\x64
