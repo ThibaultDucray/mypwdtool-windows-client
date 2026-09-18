@@ -664,8 +664,15 @@ private fun VaultScreen(
     // not performSelfRevocation — no vault wipe, just disconnect).
     LaunchedEffect(Unit) {
         if (syncStore.createdByThisDevice && !canCreateGroup(syncStore)) {
-            syncManager.leaveGroup()
-            securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATION_EXPIRED)
+            try {
+                syncManager.leaveGroup()
+                securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_GROUP_CREATION_EXPIRED)
+            } catch (e: fr.tducray.mypwdtool.sync.SyncError.LeaveRequiresConnection) {
+                // Offline right now — leaveGroup() itself already queued a same-session retry
+                // (see its own doc comment); if that doesn't land before the app quits, this
+                // check just runs again on next launch. Not logged as expired until it actually
+                // leaves.
+            }
         }
     }
 
@@ -2908,6 +2915,8 @@ private fun SyncStatusScreen(
     var showConfirmDisable by remember { mutableStateOf(false) }
     var isDisabling by remember { mutableStateOf(false) }
     var isSyncing by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val leaveRequiresConnectionText = stringResource(Res.string.sync_leave_requires_connection)
 
     Scaffold(
         topBar = {
@@ -3055,14 +3064,25 @@ private fun SyncStatusScreen(
                     scope.launch {
                         try {
                             syncManager.leaveGroup()
+                            onDisabled()
+                        } catch (e: fr.tducray.mypwdtool.sync.SyncError.LeaveRequiresConnection) {
+                            errorMessage = leaveRequiresConnectionText
                         } finally {
                             isDisabling = false
-                            onDisabled()
                         }
                     }
                 }) { Text(stringResource(Res.string.sync_disable), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { showConfirmDisable = false }) { Text(stringResource(Res.string.common_cancel)) } },
+        )
+    }
+
+    errorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { errorMessage = null },
+            title = { Text(stringResource(Res.string.common_error)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.common_ok)) } },
         )
     }
 }

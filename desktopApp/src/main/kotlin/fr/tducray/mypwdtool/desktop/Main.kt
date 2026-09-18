@@ -1324,6 +1324,8 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
     // character, so each new keystroke's engine restart cancelled the in-flight heartbeat send
     // from the previous one and the rename never actually reached the relay.
     var nameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val leaveRequiresConnectionText = stringResource(Res.string.sync_leave_requires_connection)
 
     AlertDialog(
         onDismissRequest = { if (!isLeaving) onDismiss() },
@@ -1494,9 +1496,11 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
                         scope.launch {
                             try {
                                 syncManager.leaveGroup()
+                                onDismiss()
+                            } catch (e: fr.tducray.mypwdtool.sync.SyncError.LeaveRequiresConnection) {
+                                errorMessage = leaveRequiresConnectionText
                             } finally {
                                 isLeaving = false
-                                onDismiss()
                             }
                         }
                     },
@@ -1505,6 +1509,15 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
             dismissButton = {
                 TextButton(onClick = { showConfirmLeave = false }) { Text(stringResource(Res.string.common_cancel)) }
             },
+        )
+    }
+
+    errorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { errorMessage = null },
+            title = { Text(stringResource(Res.string.common_error)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.common_ok)) } },
         )
     }
 }

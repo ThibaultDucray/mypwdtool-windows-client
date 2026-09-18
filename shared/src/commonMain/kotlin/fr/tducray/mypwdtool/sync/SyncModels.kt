@@ -136,4 +136,7 @@ data class SyncPeer(
 sealed class SyncError(message: String) : Exception(message) {
     object InvalidPairingCode : SyncError("Invalid pairing code")
     object NotConfigured : SyncError("Sync is not configured")
+    object LeaveRequiresConnection : SyncError(
+        "Couldn't reach the relay to notify the group — check your connection and try again. Sync is still active."
+    )
 }

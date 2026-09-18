@@ -147,42 +147,76 @@ class SyncManager(
      * the leaving device held, not just poof out of the peer list. Worth porting the same
      * key-rotation-on-leave behavior back into Swift's `disableSync()` for parity — currently
      * only this Kotlin client does it. */
+    /** Unlike [revokeDevice] (which must apply immediately regardless of network — you may not
+     * trust or control the target device, so the local suppression can't wait on a round trip),
+     * leaving the group yourself has no such urgency, and an optimistic "leave locally no matter
+     * what" design has a real downside: if this device can never reach the relay again, the
+     * group's SGK never gets rotated away from a key this device still holds. So self-leave
+     * requires actually reaching the relay first: if the `device_leave` broadcast fails right now
+     * (most commonly, offline), this device stays fully in the group — sync keeps running, local
+     * state is untouched — and this throws [SyncError.LeaveRequiresConnection] instead of
+     * pretending to have left. A retry is queued for the rest of *this* app session only (see
+     * [SyncControlOutbox], in-memory only): if connectivity returns before the process dies, the
+     * leave completes automatically in the background; if not, the next launch finds the device
+     * still in the group, exactly as if `leaveGroup()` had never been called — the caller just
+     * calls it again once actually connected. Changed 2026-09-19 from the previous
+     * always-succeeds-locally design. Key rotation stays best-effort/non-blocking, same as
+     * [revokeDevice]'s own — a lost rotation only affects whether the *remaining* peers' key
+     * changes, not whether this device successfully left. */
     suspend fun leaveGroup() {
         val sendToken = store.sendToken
         val sgk = store.sgk
         val streamId = store.streamId
         val deviceId = store.deviceId
         val recipients = store.peers.map { it.inboxId }
-        if (sendToken != null && sgk != null && streamId != null && deviceId != null && recipients.isNotEmpty()) {
-            // Both messages below are frozen (built once, not re-derived on retry) — clearAll()
-            // further down wipes this device's own sync state right after attempting them, so by
-            // retry time there is no "current state" left to re-derive from; whatever will ever
-            // be sent has to be built now, while the state to build it from still exists.
-            val leavePayload = SyncPayload(
-                eventId = UUID.randomUUID().toString(),
-                senderDeviceId = deviceId,
-                senderCounter = store.incrementSenderCounter(),
-                op = SyncOp.DEVICE_LEAVE.rawValue,
-                inboxId = store.inboxId,
-                deviceName = store.deviceName,
-            )
-            val leaveMsg = buildEncryptedMessage(leavePayload, recipients, sgk, streamId, deviceId)
-            if (!attemptResend(leaveMsg, sendToken)) {
-                println("[Sync] device_leave send failed — queued for retry")
-                SyncControlOutbox.enqueue(SyncControlOutbox.Item("device_leave") { attemptResend(leaveMsg, sendToken) })
-            }
 
-            // Burns the key this leaving device held, same as revokeDevice does for another
-            // device — a voluntary leave shouldn't just poof out of the peer list while still
-            // holding a usable copy of the group's key. store.sgk is never updated from the
-            // returned new key here (unlike revokeDevice's own use of key rotation) — clearAll()
-            // below wipes it a moment later regardless.
-            val (rotateMsg, _) = buildKeyRotationMessage(sgk, recipients, streamId, deviceId)
-            if (!attemptResend(rotateMsg, sendToken)) {
-                println("[Sync] key rotation on leave failed — queued for retry")
-                SyncControlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(on leave)") { attemptResend(rotateMsg, sendToken) })
-            }
+        if (sendToken == null || sgk == null || streamId == null || deviceId == null || recipients.isEmpty()) {
+            // Either not configured enough to notify anyone, or no one to notify — safe to leave
+            // immediately either way.
+            finishLeavingGroup(sendToken)
+            return
         }
+
+        // Frozen (built once, not re-derived on retry) — finishLeavingGroup()'s clearAll() wipes
+        // this device's own sync state right after attempting this, so by retry time there is no
+        // "current state" left to re-derive from; whatever will ever be sent has to be built now.
+        val leavePayload = SyncPayload(
+            eventId = UUID.randomUUID().toString(),
+            senderDeviceId = deviceId,
+            senderCounter = store.incrementSenderCounter(),
+            op = SyncOp.DEVICE_LEAVE.rawValue,
+            inboxId = store.inboxId,
+            deviceName = store.deviceName,
+        )
+        val leaveMsg = buildEncryptedMessage(leavePayload, recipients, sgk, streamId, deviceId)
+
+        if (!attemptResend(leaveMsg, sendToken)) {
+            println("[Sync] device_leave send failed — staying in the group, queued for retry this session")
+            SyncControlOutbox.enqueue(SyncControlOutbox.Item("device_leave") {
+                if (!attemptResend(leaveMsg, sendToken)) return@Item false
+                finishLeavingGroup(sendToken)
+                true
+            })
+            throw SyncError.LeaveRequiresConnection
+        }
+
+        // Burns the key this leaving device held, same as revokeDevice does for another device —
+        // a voluntary leave shouldn't just poof out of the peer list while still holding a usable
+        // copy of the group's key. Best-effort: doesn't block finishing the leave below, and
+        // store.sgk is never updated from the returned new key here (unlike revokeDevice's own
+        // use of key rotation) since clearAll() wipes it a moment later regardless.
+        val (rotateMsg, _) = buildKeyRotationMessage(sgk, recipients, streamId, deviceId)
+        if (!attemptResend(rotateMsg, sendToken)) {
+            println("[Sync] key rotation on leave failed — queued for retry")
+            SyncControlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(on leave)") { attemptResend(rotateMsg, sendToken) })
+        }
+
+        finishLeavingGroup(sendToken)
+    }
+
+    /** The actual local-leave step, shared between [leaveGroup]'s immediate-success path and its
+     * queued retry's eventual success path. */
+    private suspend fun finishLeavingGroup(sendToken: String?) {
         if (sendToken != null) {
             try { client.deregisterDevice(sendToken) } catch (e: Exception) { /* best-effort */ }
         }

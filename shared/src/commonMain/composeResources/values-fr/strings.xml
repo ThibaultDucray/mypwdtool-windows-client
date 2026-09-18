@@ -205,6 +205,7 @@
     <string name="sync_disabling">Désactivation…</string>
     <string name="sync_disable_confirm_title">Désactiver la synchronisation ?</string>
     <string name="sync_disable_confirm_body">Cet appareil quittera le groupe et fera pivoter la clé partagée afin de ne plus pouvoir déchiffrer le trafic de synchronisation futur. Vos entrées locales sont conservées — seule la synchronisation est concernée.</string>
+    <string name="sync_leave_requires_connection">Impossible de joindre le relais pour prévenir le groupe — vérifiez votre connexion et réessayez. La synchronisation est toujours active.</string>
     <string name="sync_disable_sync">Désactiver la synchronisation</string>
     <string name="sync_disconnecting">Déconnexion…</string>
     <string name="sync_disconnect_confirm_title">Se déconnecter du groupe de synchronisation ?</string>
