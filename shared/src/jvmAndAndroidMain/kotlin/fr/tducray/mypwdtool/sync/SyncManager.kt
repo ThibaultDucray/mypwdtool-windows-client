@@ -54,7 +54,6 @@ class SyncManager(
     private val platform: String,
     private val clientVersion: String,
     private val outbox: SyncOutbox = SyncOutbox(),
-    private val controlOutbox: SyncControlOutbox = SyncControlOutbox(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob()),
     /** Invoked after any inbound change actually lands in [db] (upsert/delete apply, or
      * self-revocation wiping the vault) — the JVM-only equivalent of Swift's `.databaseDidOpen`
@@ -170,7 +169,7 @@ class SyncManager(
             val leaveMsg = buildEncryptedMessage(leavePayload, recipients, sgk, streamId, deviceId)
             if (!attemptResend(leaveMsg, sendToken)) {
                 println("[Sync] device_leave send failed — queued for retry")
-                controlOutbox.enqueue(SyncControlOutbox.Item("device_leave") { attemptResend(leaveMsg, sendToken) })
+                SyncControlOutbox.enqueue(SyncControlOutbox.Item("device_leave") { attemptResend(leaveMsg, sendToken) })
             }
 
             // Burns the key this leaving device held, same as revokeDevice does for another
@@ -181,7 +180,7 @@ class SyncManager(
             val (rotateMsg, _) = buildKeyRotationMessage(sgk, recipients, streamId, deviceId)
             if (!attemptResend(rotateMsg, sendToken)) {
                 println("[Sync] key rotation on leave failed — queued for retry")
-                controlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(on leave)") { attemptResend(rotateMsg, sendToken) })
+                SyncControlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(on leave)") { attemptResend(rotateMsg, sendToken) })
             }
         }
         if (sendToken != null) {
@@ -328,16 +327,16 @@ class SyncManager(
         // Both attempts below are non-fatal to the local suppression above (already applied,
         // unconditionally) — they're what lets OTHER devices and the target itself learn about
         // the revoke. If either fails right now (most commonly: offline at this exact moment),
-        // it's queued on controlOutbox and retried automatically the same way an entry upsert
-        // would be (poll loop, kickDrain, engine start) — no more "revoke locally regardless,
-        // with nothing else ever finding out." Found live 2026-09-18.
+        // it's queued on SyncControlOutbox and retried automatically on its own internal timer
+        // (see its doc comment) — no more "revoke locally regardless, with nothing else ever
+        // finding out." Found live 2026-09-18.
         if (!attemptDeviceRevokeSend(peer.inboxId, peer.deviceName)) {
-            controlOutbox.enqueue(SyncControlOutbox.Item("device_revoke(${peer.deviceName})") {
+            SyncControlOutbox.enqueue(SyncControlOutbox.Item("device_revoke(${peer.deviceName})") {
                 attemptDeviceRevokeSend(peer.inboxId, peer.deviceName)
             })
         }
         if (!attemptKeyRotationSend()) {
-            controlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(after revoking ${peer.deviceName})") {
+            SyncControlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(after revoking ${peer.deviceName})") {
                 attemptKeyRotationSend()
             })
         }
@@ -486,28 +485,12 @@ class SyncManager(
         }
     }
 
-    private suspend fun drainControlOutbox() {
-        val items = controlOutbox.drain()
-        for (item in items) {
-            val delivered = try {
-                item.send()
-            } catch (e: CancellationException) {
-                controlOutbox.enqueue(item)
-                throw e
-            }
-            if (!delivered) {
-                println("[Sync] control message retry failed, will retry again later: ${item.label}")
-                controlOutbox.enqueue(item)
-            }
-            delay(SEND_DELAY_MS)
-        }
-    }
-
     private suspend fun sendOutboxItems() {
-        // Independent of the entry-outbox guards below — a control message (e.g. a device_leave
-        // snapshot) may need to send even when this device's own current peers/sgk look empty.
-        drainControlOutbox()
-
+        // Control messages (device_revoke, device_leave, hello, peer introductions) are no
+        // longer drained here — SyncControlOutbox is a self-draining app-lifetime singleton (see
+        // its own doc comment for why: this SyncManager instance, and everything a queued retry's
+        // closure captures, must survive being GC'd once the vault locks and this instance is
+        // discarded).
         val sendToken = store.sendToken ?: run {
             println("[Sync] sendOutboxItems: no sendToken, skipping drain (items stay queued)")
             return
@@ -698,7 +681,7 @@ class SyncManager(
         }
     }
 
-    /** [retryLabel] gates whether a failed attempt gets queued on [controlOutbox] — `null` (only
+    /** [retryLabel] gates whether a failed attempt gets queued on [SyncControlOutbox] — `null` (only
      * used by heartbeat) means "don't retry," per explicit direction: a heartbeat is a pure
      * liveness ping, superseded by the next one 30 minutes later regardless. */
     private suspend fun sendProtocolMessage(
@@ -709,7 +692,7 @@ class SyncManager(
     ) {
         val delivered = attemptProtocolMessage(op, recipients, configure)
         if (!delivered && retryLabel != null) {
-            controlOutbox.enqueue(SyncControlOutbox.Item(retryLabel) {
+            SyncControlOutbox.enqueue(SyncControlOutbox.Item(retryLabel) {
                 attemptProtocolMessage(op, recipients, configure)
             })
         }
