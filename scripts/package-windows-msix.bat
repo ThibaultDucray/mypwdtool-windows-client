@@ -41,7 +41,7 @@ if "%MSIX_PUBLISHER_DISPLAY_NAME%"=="" (
 
 REM Same appVersion source of truth as build.gradle.kts's MSI packaging — keep the two in sync
 REM by hand for now (no cross-file read from a .bat script); MSIX also requires a 4th component.
-set MSIX_VERSION=1.3.0.0
+set MSIX_VERSION=1.5.0.0
 
 set MAKEAPPX_DIR=%~1
 if "%MAKEAPPX_DIR%"=="" set MAKEAPPX_DIR=C:\Program Files (x86)\Windows Kits\10\bin\10.0.17763.0\x64
