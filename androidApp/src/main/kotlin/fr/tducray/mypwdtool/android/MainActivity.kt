@@ -699,6 +699,13 @@ private fun VaultScreen(
     var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
     var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
     var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
+    // Hoisted up here (VaultScreen's own body, not EntryListScreen's) so it survives navigating
+    // to VaultRoute.Detail and back — EntryListScreen (and its LazyColumn) is entirely removed
+    // from composition while a detail screen is showing, so a LazyListState created by an
+    // unhoisted `rememberLazyListState()` inside EntryListScreen would be torn down and recreated
+    // from scratch on every return, resetting scroll to the top. On an 800+ entry vault this
+    // meant losing your place in the list every single time you opened and closed an entry.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Computed once here (off the main thread) and shared by both the filter-menu badge count
     // and displayedEntries below, instead of each running its own separate O(n²)
     // DuplicateDetector scan. produceState's block runs in a coroutine, so `entries` changing
@@ -724,6 +731,7 @@ private fun VaultScreen(
             entries = displayedEntries,
             allEntries = entries,
             duplicateCount = duplicateCount,
+            listState = listState,
             faviconService = faviconService,
             query = query, onQueryChange = { query = it },
             searchScope = searchScope, onSearchScopeChange = { searchScope = it },
@@ -1054,6 +1062,7 @@ private fun EntryListScreen(
     entries: List<Entry>,
     allEntries: List<Entry>,
     duplicateCount: Int,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     faviconService: fr.tducray.mypwdtool.favicon.FaviconService,
     query: String, onQueryChange: (String) -> Unit,
     searchScope: SearchScope, onSearchScopeChange: (SearchScope) -> Unit,
@@ -1133,7 +1142,7 @@ private fun EntryListScreen(
                 }
             } else {
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    LazyColumn(Modifier.fillMaxSize(), state = listState) {
                         items(entries, key = { it.id }) { entry ->
                             ListItem(
                                 headlineContent = { Text(entry.name, fontWeight = FontWeight.Bold) },
