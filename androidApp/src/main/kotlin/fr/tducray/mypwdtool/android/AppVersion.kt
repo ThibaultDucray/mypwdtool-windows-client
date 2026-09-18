@@ -6,9 +6,10 @@ package fr.tducray.mypwdtool.android
  * hand-kept constant rather than something read from the Gradle-generated `BuildConfig`: keeping
  * it as a plain, greppable string makes "is this in sync with the other platforms" a one-line
  * check across all of them, not a build-variant-dependent lookup. Keep this in sync with
- * `versionName` in this module's own `build.gradle.kts` (also "1.3"), with desktopApp's
- * `APP_VERSION`/`appVersion` (also "1.3"/"1.3.0"), and with the Swift app's `MARKETING_VERSION`
- * (also "1.3") — see VersionCheck.kt's own doc comment for why all platforms carry the same
+ * `versionName` in this module's own `build.gradle.kts` (also "1.5"), with desktopApp's
+ * `APP_VERSION`/`appVersion` (also "1.5"/"1.5.0"), and with the Swift app's `MARKETING_VERSION`
+ * (also "1.5") — see VersionCheck.kt's own doc comment for why all platforms carry the same
  * version number. Bumped to 1.2 on 2026-09-07 (multi-vault + biometric unlock); bumped to 1.3
- * on 2026-09-16 (live Lemon Squeezy payments on Windows, MSIX Store packaging). */
-internal const val APP_VERSION = "1.3"
+ * on 2026-09-16 (live Lemon Squeezy payments on Windows, MSIX Store packaging); bumped to 1.5
+ * (build 13) on 2026-09-18 to align with the Swift app's own version bump. */
+internal const val APP_VERSION = "1.5"
