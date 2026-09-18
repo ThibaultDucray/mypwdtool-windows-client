@@ -54,6 +54,7 @@ class SyncManager(
     private val platform: String,
     private val clientVersion: String,
     private val outbox: SyncOutbox = SyncOutbox(),
+    private val controlOutbox: SyncControlOutbox = SyncControlOutbox(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob()),
     /** Invoked after any inbound change actually lands in [db] (upsert/delete apply, or
      * self-revocation wiping the vault) — the JVM-only equivalent of Swift's `.databaseDidOpen`
@@ -150,17 +151,37 @@ class SyncManager(
     suspend fun leaveGroup() {
         val sendToken = store.sendToken
         val sgk = store.sgk
+        val streamId = store.streamId
+        val deviceId = store.deviceId
         val recipients = store.peers.map { it.inboxId }
-        if (sendToken != null && sgk != null && recipients.isNotEmpty()) {
-            try {
-                sendLeaveMessage(recipients, sgk, sendToken)
-            } catch (e: Exception) {
-                println("[Sync] device_leave broadcast failed: $e — leaving locally regardless")
+        if (sendToken != null && sgk != null && streamId != null && deviceId != null && recipients.isNotEmpty()) {
+            // Both messages below are frozen (built once, not re-derived on retry) — clearAll()
+            // further down wipes this device's own sync state right after attempting them, so by
+            // retry time there is no "current state" left to re-derive from; whatever will ever
+            // be sent has to be built now, while the state to build it from still exists.
+            val leavePayload = SyncPayload(
+                eventId = UUID.randomUUID().toString(),
+                senderDeviceId = deviceId,
+                senderCounter = store.incrementSenderCounter(),
+                op = SyncOp.DEVICE_LEAVE.rawValue,
+                inboxId = store.inboxId,
+                deviceName = store.deviceName,
+            )
+            val leaveMsg = buildEncryptedMessage(leavePayload, recipients, sgk, streamId, deviceId)
+            if (!attemptResend(leaveMsg, sendToken)) {
+                println("[Sync] device_leave send failed — queued for retry")
+                controlOutbox.enqueue(SyncControlOutbox.Item("device_leave") { attemptResend(leaveMsg, sendToken) })
             }
-            try {
-                sendKeyRotationMessage(sgk, recipients, sendToken)
-            } catch (e: Exception) {
-                println("[Sync] key rotation on leave failed: $e — group keeps the old SGK")
+
+            // Burns the key this leaving device held, same as revokeDevice does for another
+            // device — a voluntary leave shouldn't just poof out of the peer list while still
+            // holding a usable copy of the group's key. store.sgk is never updated from the
+            // returned new key here (unlike revokeDevice's own use of key rotation) — clearAll()
+            // below wipes it a moment later regardless.
+            val (rotateMsg, _) = buildKeyRotationMessage(sgk, recipients, streamId, deviceId)
+            if (!attemptResend(rotateMsg, sendToken)) {
+                println("[Sync] key rotation on leave failed — queued for retry")
+                controlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(on leave)") { attemptResend(rotateMsg, sendToken) })
             }
         }
         if (sendToken != null) {
@@ -170,23 +191,12 @@ class SyncManager(
         store.clearAll()
     }
 
-    private suspend fun sendLeaveMessage(recipients: List<String>, sgk: ByteArray, sendToken: String) {
-        val streamId = store.streamId ?: return
-        val deviceId = store.deviceId ?: return
-        val payload = SyncPayload(
-            eventId = UUID.randomUUID().toString(),
-            senderDeviceId = deviceId,
-            senderCounter = store.incrementSenderCounter(),
-            op = SyncOp.DEVICE_LEAVE.rawValue,
-            inboxId = store.inboxId,
-            deviceName = store.deviceName,
-        )
-        sendPayload(payload, recipients, sgk, streamId, deviceId, sendToken)
-    }
-
-    private suspend fun sendKeyRotationMessage(oldSgk: ByteArray, recipients: List<String>, sendToken: String) {
-        val streamId = store.streamId ?: return
-        val deviceId = store.deviceId ?: return
+    private fun buildKeyRotationMessage(
+        oldSgk: ByteArray,
+        recipients: List<String>,
+        streamId: String,
+        deviceId: String,
+    ): Pair<OutboundRelayMessage, ByteArray> {
         val newSgk = SyncCrypto.generateSGK()
         val payload = SyncPayload(
             eventId = UUID.randomUUID().toString(),
@@ -196,11 +206,21 @@ class SyncManager(
             newSgk = Base64Url.encode(newSgk),
         )
         // Sealed under the OLD sgk deliberately — that's the key every remaining peer still has.
-        sendPayload(payload, recipients, oldSgk, streamId, deviceId, sendToken)
-        // Only switch our own key once the announcement is durably queued on the relay —
-        // matches Swift's sendKeyRotation. leaveGroup ignores this (it clears the whole store
-        // right after anyway); revokeDevice needs it so this device keeps syncing with the
-        // remaining peers under the new key.
+        val msg = buildEncryptedMessage(payload, recipients, oldSgk, streamId, deviceId)
+        return msg to newSgk
+    }
+
+    private suspend fun sendKeyRotationMessage(oldSgk: ByteArray, recipients: List<String>, sendToken: String) {
+        val streamId = store.streamId ?: return
+        val deviceId = store.deviceId ?: return
+        val (msg, newSgk) = buildKeyRotationMessage(oldSgk, recipients, streamId, deviceId)
+        client.sendMessage(msg, sendToken)
+        println("[Sync] sent op=${SyncOp.KEY_ROTATE} to ${recipients.size} recipient(s): $recipients")
+        // Only switch our own key once the announcement is durably queued on the relay — matches
+        // Swift's sendKeyRotation. leaveGroup builds its own key rotation message separately
+        // (never touching store.sgk) since it clears the whole store right after anyway;
+        // revokeDevice needs the update here so this device keeps syncing with the remaining
+        // peers under the new key.
         store.sgk = newSgk
     }
 
@@ -302,41 +322,75 @@ class SyncManager(
      * failure doesn't block the local suppression the user actually needs. Port of Swift's
      * `SyncManager.revokeDevice(peer:)`. */
     suspend fun revokeDevice(peer: SyncPeer) {
-        val allRecipients = store.peers.map { it.inboxId }
         store.peers = store.peers.filterNot { it.inboxId == peer.inboxId }
         securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.DEVICE_REVOKED, detail = peer.deviceName)
 
-        val sendToken = store.sendToken
-        val sgk = store.sgk
-        if (sendToken == null || sgk == null || allRecipients.isEmpty()) return
-
-        try {
-            sendDeviceRevokeMessage(peer, allRecipients, sgk, sendToken)
-        } catch (e: Exception) {
-            println("[Sync] device_revoke broadcast failed: $e — revoked locally regardless")
+        // Both attempts below are non-fatal to the local suppression above (already applied,
+        // unconditionally) — they're what lets OTHER devices and the target itself learn about
+        // the revoke. If either fails right now (most commonly: offline at this exact moment),
+        // it's queued on controlOutbox and retried automatically the same way an entry upsert
+        // would be (poll loop, kickDrain, engine start) — no more "revoke locally regardless,
+        // with nothing else ever finding out." Found live 2026-09-18.
+        if (!attemptDeviceRevokeSend(peer.inboxId, peer.deviceName)) {
+            controlOutbox.enqueue(SyncControlOutbox.Item("device_revoke(${peer.deviceName})") {
+                attemptDeviceRevokeSend(peer.inboxId, peer.deviceName)
+            })
         }
-        val remaining = store.peers.map { it.inboxId }
-        if (remaining.isNotEmpty()) {
-            try {
-                sendKeyRotationMessage(sgk, remaining, sendToken)
-            } catch (e: Exception) {
-                println("[Sync] key rotation after revoke failed: $e — group keeps the old SGK until next revoke")
-            }
+        if (!attemptKeyRotationSend()) {
+            controlOutbox.enqueue(SyncControlOutbox.Item("key_rotate(after revoking ${peer.deviceName})") {
+                attemptKeyRotationSend()
+            })
         }
     }
 
-    private suspend fun sendDeviceRevokeMessage(peer: SyncPeer, recipients: List<String>, sgk: ByteArray, sendToken: String) {
-        val streamId = store.streamId ?: return
-        val deviceId = store.deviceId ?: return
+    /** Re-derives recipients/SGK fresh from current [SyncStore] state on every call (first
+     * attempt and every retry) — see [SyncControlOutbox]'s doc comment for why that matters
+     * here. Always includes `targetInboxId` even though it's no longer in `store.peers`, so the
+     * revoked device itself still receives the instruction to self-wipe once it reconnects.
+     * Returns `true` for "nothing to send" (not configured) — not a failure worth retrying. */
+    private suspend fun attemptDeviceRevokeSend(targetInboxId: String, targetDeviceName: String?): Boolean {
+        val sendToken = store.sendToken ?: return true
+        val sgk = store.sgk ?: return true
+        val streamId = store.streamId ?: return true
+        val deviceId = store.deviceId ?: return true
+        val recipients = (store.peers.map { it.inboxId } + targetInboxId).distinct()
+        if (recipients.isEmpty()) return true
         val payload = SyncPayload(
             eventId = UUID.randomUUID().toString(),
             senderDeviceId = deviceId,
             senderCounter = store.incrementSenderCounter(),
             op = SyncOp.DEVICE_REVOKE.rawValue,
-            inboxId = peer.inboxId,       // target's inbox — receivers remove this device
-            deviceName = peer.deviceName,
+            inboxId = targetInboxId,       // target's inbox — receivers remove this device
+            deviceName = targetDeviceName,
         )
-        sendPayload(payload, recipients, sgk, streamId, deviceId, sendToken)
+        return try {
+            sendPayload(payload, recipients, sgk, streamId, deviceId, sendToken)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("[Sync] device_revoke send attempt failed: $e")
+            false
+        }
+    }
+
+    /** Re-derives its old SGK/recipients fresh from current [SyncStore] state on every call.
+     * Returns `true` for "nothing to rotate for" (no peers left, or not configured) — not a
+     * failure worth retrying. */
+    private suspend fun attemptKeyRotationSend(): Boolean {
+        val sendToken = store.sendToken ?: return true
+        val oldSgk = store.sgk ?: return true
+        val recipients = store.peers.map { it.inboxId }
+        if (recipients.isEmpty()) return true
+        return try {
+            sendKeyRotationMessage(oldSgk, recipients, sendToken)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("[Sync] key rotation send attempt failed: $e")
+            false
+        }
     }
 
     // MARK: - Lifecycle
@@ -432,7 +486,28 @@ class SyncManager(
         }
     }
 
+    private suspend fun drainControlOutbox() {
+        val items = controlOutbox.drain()
+        for (item in items) {
+            val delivered = try {
+                item.send()
+            } catch (e: CancellationException) {
+                controlOutbox.enqueue(item)
+                throw e
+            }
+            if (!delivered) {
+                println("[Sync] control message retry failed, will retry again later: ${item.label}")
+                controlOutbox.enqueue(item)
+            }
+            delay(SEND_DELAY_MS)
+        }
+    }
+
     private suspend fun sendOutboxItems() {
+        // Independent of the entry-outbox guards below — a control message (e.g. a device_leave
+        // snapshot) may need to send even when this device's own current peers/sgk look empty.
+        drainControlOutbox()
+
         val sendToken = store.sendToken ?: run {
             println("[Sync] sendOutboxItems: no sendToken, skipping drain (items stay queued)")
             return
@@ -542,6 +617,25 @@ class SyncManager(
         )
     }
 
+    private fun buildEncryptedMessage(
+        payload: SyncPayload,
+        recipients: List<String>,
+        sgk: ByteArray,
+        streamId: String,
+        deviceId: String,
+    ): OutboundRelayMessage {
+        val plaintext = json.encodeToString(SyncPayload.serializer(), payload).toByteArray()
+        val messageId = UUID.randomUUID().toString()
+        val ciphertext = SyncCrypto.encrypt(plaintext, sgk, messageId, streamId, deviceId, recipients)
+        return OutboundRelayMessage(
+            messageId = messageId,
+            streamId = streamId,
+            senderDeviceId = deviceId,
+            recipientInboxIds = recipients,
+            ciphertext = ciphertext,
+        )
+    }
+
     private suspend fun sendPayload(
         payload: SyncPayload,
         recipients: List<String>,
@@ -550,26 +644,42 @@ class SyncManager(
         deviceId: String,
         sendToken: String,
     ) {
-        val plaintext = json.encodeToString(SyncPayload.serializer(), payload).toByteArray()
-        val messageId = UUID.randomUUID().toString()
-        val ciphertext = SyncCrypto.encrypt(plaintext, sgk, messageId, streamId, deviceId, recipients)
-        val msg = OutboundRelayMessage(
-            messageId = messageId,
-            streamId = streamId,
-            senderDeviceId = deviceId,
-            recipientInboxIds = recipients,
-            ciphertext = ciphertext,
-        )
+        val msg = buildEncryptedMessage(payload, recipients, sgk, streamId, deviceId)
         client.sendMessage(msg, sendToken)
         println("[Sync] sent op=${payload.op} to ${recipients.size} recipient(s): $recipients")
     }
 
-    private suspend fun sendProtocolMessage(op: SyncOp, recipients: List<String>, configure: SyncPayload.() -> SyncPayload = { this }) {
-        val sgk = store.sgk ?: return
-        val streamId = store.streamId ?: return
-        val deviceId = store.deviceId ?: return
-        val sendToken = store.sendToken ?: return
-        if (recipients.isEmpty()) return
+    /** Resends an already-built message as-is — used for control messages whose content doesn't
+     * depend on group state that could keep changing after the first attempt (device_leave and
+     * its paired key rotation), unlike device_revoke/key_rotate-after-revoke/hello/peer
+     * introductions, which re-derive fresh on every attempt instead (see
+     * [attemptDeviceRevokeSend]/[attemptKeyRotationSend]/[attemptProtocolMessage]). */
+    private suspend fun attemptResend(msg: OutboundRelayMessage, sendToken: String): Boolean = try {
+        client.sendMessage(msg, sendToken)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        println("[Sync] resend attempt failed: $e")
+        false
+    }
+
+    /** Re-derives sgk/streamId/deviceId/sendToken/counter fresh from current [SyncStore] state on
+     * every call (first attempt and every retry) — `recipients`/`op`/`configure` are frozen by
+     * the caller, since for hello/peer-introductions they're already a fixed, specific target,
+     * not "whatever the group currently looks like" (unlike revoke/key-rotation's own recipient
+     * lists). Returns `true` for "not configured"/"no recipients" too — that's not a failure
+     * worth retrying. */
+    private suspend fun attemptProtocolMessage(
+        op: SyncOp,
+        recipients: List<String>,
+        configure: SyncPayload.() -> SyncPayload,
+    ): Boolean {
+        val sgk = store.sgk ?: return true
+        val streamId = store.streamId ?: return true
+        val deviceId = store.deviceId ?: return true
+        val sendToken = store.sendToken ?: return true
+        if (recipients.isEmpty()) return true
         val base = SyncPayload(
             eventId = UUID.randomUUID().toString(),
             senderDeviceId = deviceId,
@@ -577,19 +687,36 @@ class SyncManager(
             senderCounter = store.incrementSenderCounter(),
             op = op.rawValue,
         ).configure()
-        try {
+        return try {
             sendPayload(base, recipients, sgk, streamId, deviceId, sendToken)
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Protocol messages (hello/heartbeat/leave) aren't retried through the outbox —
-            // they're announcements, not durable state changes; a future poll/hello will
-            // re-sync anything that matters.
+            println("[Sync] $op send attempt failed: $e")
+            false
+        }
+    }
+
+    /** [retryLabel] gates whether a failed attempt gets queued on [controlOutbox] — `null` (only
+     * used by heartbeat) means "don't retry," per explicit direction: a heartbeat is a pure
+     * liveness ping, superseded by the next one 30 minutes later regardless. */
+    private suspend fun sendProtocolMessage(
+        op: SyncOp,
+        recipients: List<String>,
+        retryLabel: String? = null,
+        configure: SyncPayload.() -> SyncPayload = { this },
+    ) {
+        val delivered = attemptProtocolMessage(op, recipients, configure)
+        if (!delivered && retryLabel != null) {
+            controlOutbox.enqueue(SyncControlOutbox.Item(retryLabel) {
+                attemptProtocolMessage(op, recipients, configure)
+            })
         }
     }
 
     private suspend fun sendHello(recipients: List<String>) {
-        sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients) {
+        sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients, retryLabel = "device_hello") {
             copy(inboxId = store.inboxId, deviceName = store.deviceName)
         }
     }
@@ -602,7 +729,7 @@ class SyncManager(
 
     /** Announces `announcedInboxId`/`announcedDeviceName` (a peer) to `recipients`. */
     private suspend fun sendPeerIntroduction(recipients: List<String>, announcedInboxId: String, announcedDeviceName: String) {
-        sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients) {
+        sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients, retryLabel = "peer_introduction($announcedDeviceName)") {
             copy(inboxId = announcedInboxId, deviceName = announcedDeviceName)
         }
     }
