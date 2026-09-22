@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +68,7 @@ import fr.tducray.mypwdtool.vault.VaultDatabase
  * menu's former "About MyPwdTool" (removed as a separate menu — not worth a whole menu bar for
  * one item).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
     db: VaultDatabase,
@@ -180,9 +183,9 @@ fun SettingsDialog(
                 Spacer(Modifier.height(16.dp))
                 SectionLabel(stringResource(Res.string.settings_chrome_edge_extension))
                 SettingsCard {
-                    // Keyed by Browser.name rather than one remembered var per browser, so a
-                    // future Firefox case (see project_roadmap.md item 7b) is one more enum entry,
-                    // not new state/UI here — matches Swift's SettingsView equivalent.
+                    // Keyed by Browser.name rather than one remembered var per browser, so a new
+                    // enum entry (e.g. Firefox) needs no new state/UI here — matches Swift's
+                    // SettingsView equivalent.
                     var showAdvanced by remember { mutableStateOf(false) }
                     val customIds = remember {
                         mutableStateMapOf<String, String>().apply {
@@ -204,7 +207,7 @@ fun SettingsDialog(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeHostInstaller.Browser.entries.forEach { browser ->
                             Button(onClick = { register(browser) }) { Text(stringResource(Res.string.extension_register, browser.displayName), fontSize = 13.sp) }
                         }
