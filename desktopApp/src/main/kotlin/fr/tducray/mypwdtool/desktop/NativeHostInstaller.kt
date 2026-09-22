@@ -37,13 +37,31 @@ object NativeHostInstaller {
      * 2026-09-03; the ID itself is fixed regardless of review outcome. */
     val PUBLISHED_EDGE_EXTENSION_ID: String? = "cdnbdaglgchhepajhknfbbhlnglpfokk"
 
+    /** Firefox's add-on ID, unlike Chrome/Edge's, isn't assigned by the store — it's chosen by
+     * the developer and baked directly into `firefox-extension/manifest.json`'s
+     * `browser_specific_settings.gecko.id`, so this is fixed from day one (matches Swift's
+     * `ChromeExtensionInstaller.publishedFirefoxExtensionID`). */
+    val PUBLISHED_FIREFOX_EXTENSION_ID: String? = "mypwdtool@mypwdtool.com"
+
     /** Registered independently per browser (not one shared multi-origin manifest) — a user
      * running only Chrome shouldn't need Edge's extension ID (or vice versa) just to register
-     * the one they actually use. Ready for a future `FIREFOX` case (see project_roadmap.md's
-     * item 7b) — matches Swift's `ChromeExtensionInstaller.Browser`. */
-    enum class Browser(val displayName: String, val registryRoot: String, val publishedExtensionId: String?) {
+     * the one they actually use. Matches Swift's `ChromeExtensionInstaller.Browser`.
+     * [usesGeckoAllowedExtensions] is Firefox-only: its native-messaging host manifest names the
+     * caller via an `allowed_extensions` array of gecko add-on IDs, instead of Chrome/Edge's
+     * `allowed_origins` array of `chrome-extension://<id>/` origin URLs — same idea (whitelist
+     * exactly one caller), different JSON key/value shape. */
+    enum class Browser(
+        val displayName: String,
+        val registryRoot: String,
+        val publishedExtensionId: String?,
+        val usesGeckoAllowedExtensions: Boolean = false,
+    ) {
         CHROME("Chrome", "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts", NativeHostInstaller.PUBLISHED_EXTENSION_ID),
         EDGE("Edge", "HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts", NativeHostInstaller.PUBLISHED_EDGE_EXTENSION_ID),
+        FIREFOX(
+            "Firefox", "HKCU\\Software\\Mozilla\\NativeMessagingHosts", NativeHostInstaller.PUBLISHED_FIREFOX_EXTENSION_ID,
+            usesGeckoAllowedExtensions = true,
+        ),
     }
 
     private val installDir: File
@@ -92,18 +110,24 @@ object NativeHostInstaller {
     private fun hostBinaryPath(distDir: File): File =
         File(distDir, if (isWindows) "bin/chromeHost.bat" else "bin/chromeHost")
 
-    /** Writes a manifest with `allowed_origins` naming exactly `extensionId` — one file per
+    /** Writes a manifest naming exactly `extensionId` as the allowed caller — one file per
      * browser (named distinctly per browser so a Chrome install and an Edge install don't
      * overwrite each other's manifest on disk), matching Swift's per-browser
-     * `ChromeExtensionInstaller.install`. */
+     * `ChromeExtensionInstaller.install`. Firefox uses `allowed_extensions` (gecko add-on IDs);
+     * Chrome/Edge use `allowed_origins` (`chrome-extension://<id>/` origin URLs). */
     private fun writeManifest(distDir: File, browser: Browser, extensionId: String): File {
+        val allowedField = if (browser.usesGeckoAllowedExtensions) {
+            """"allowed_extensions": ["$extensionId"]"""
+        } else {
+            """"allowed_origins": ["chrome-extension://$extensionId/"]"""
+        }
         val manifest = """
             {
               "name": "$HOST_NAME",
               "description": "My Pwd Tool native messaging host",
               "path": "${hostBinaryPath(distDir).absolutePath.replace("\\", "\\\\")}",
               "type": "stdio",
-              "allowed_origins": ["chrome-extension://$extensionId/"]
+              $allowedField
             }
         """.trimIndent()
         val manifestFile = File(distDir, "$HOST_NAME.${browser.name.lowercase()}.json")
