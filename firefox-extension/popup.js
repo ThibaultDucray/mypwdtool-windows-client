@@ -72,10 +72,16 @@ function renderMatches(matches, domain) {
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.className = "entry-btn";
-    btn.innerHTML = `
-      <span class="entry-name">${esc(m.name)}</span>
-      ${m.username ? `<span class="entry-user">${esc(m.username)}</span>` : ""}
-    `;
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "entry-name";
+    nameSpan.textContent = m.name;
+    btn.appendChild(nameSpan);
+    if (m.username) {
+      const userSpan = document.createElement("span");
+      userSpan.className = "entry-user";
+      userSpan.textContent = m.username;
+      btn.appendChild(userSpan);
+    }
     btn.addEventListener("click", () => fillEntry(m.id, domain));
     li.appendChild(btn);
     list.appendChild(li);
@@ -157,13 +163,5 @@ document.getElementById("unlock-form").addEventListener("submit", async (e) => {
   }
   renderMatches(response?.matches ?? [], domain);
 });
-
-function esc(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 init().catch(console.error);
