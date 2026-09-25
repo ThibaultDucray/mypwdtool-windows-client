@@ -17,7 +17,7 @@ import java.net.URI
  * on Android, multi-vault on desktop); bumped to 1.3 on 2026-09-16 (live Lemon Squeezy
  * payments on Windows, MSIX Store packaging); bumped to 1.5 (build 13) on 2026-09-18 to align
  * with the Swift app's own version bump. */
-internal const val APP_VERSION = "1.5"
+internal const val APP_VERSION = "1.6"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site
