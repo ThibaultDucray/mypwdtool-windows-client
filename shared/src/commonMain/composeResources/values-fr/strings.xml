@@ -25,7 +25,7 @@
     <string name="about_associated_data">Données associées</string>
     <string name="about_associated_data_value">vault - entry - field</string>
     <string name="common_help">Aide</string>
-    <string name="settings_chrome_edge_extension">Extension Chrome / Edge (Windows)</string>
+    <string name="settings_chrome_edge_extension">Extensions</string>
     <string name="extension_register">Enregistrer %1$s</string>
     <string name="extension_registered">Enregistrée.</string>
     <string name="extension_failed">Échec : %1$s</string>

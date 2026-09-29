@@ -23,7 +23,7 @@ android {
         // hand-kept APP_VERSION constant in AppVersion.kt — see that file's doc comment on why
         // it isn't read from BuildConfig instead); bump both together with every other platform's
         // version number.
-        versionCode = 13
+        versionCode = 14
         versionName = "1.5"
     }
 
@@ -54,11 +54,19 @@ android {
         release {
             // Play Console otherwise warns that this bundle's native code (CameraX's .so files)
             // has no debug symbols attached, making native crash/ANR stack traces unsymbolicated
-            // in the Play Console crash reporter. No proguard/R8 mapping file equivalent is
-            // needed here — minification isn't enabled, so there's no obfuscation to map back.
+            // in the Play Console crash reporter.
             ndk {
                 debugSymbolLevel = "SYMBOL_TABLE"
             }
+            // Enabled 2026-09-29 to clear Play Console's "DEX code obfuscation below threshold"
+            // warning. AGP uploads the R8 mapping file to Play Console automatically alongside
+            // the bundle, so crash/ANR stack traces stay symbolicated despite the obfuscation —
+            // nothing extra to wire up here. proguard-rules.pro's kotlinx.serialization keep
+            // rules are the only addition needed; CameraX, zxing, biometric and billing-ktx all
+            // ship their own consumer ProGuard rules bundled in their AARs.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
