@@ -10,14 +10,15 @@ import java.net.URI
 /** Single source of truth for the running app's own version — also shown in Settings' About
  * section (`AboutRow("Version", ...)`). Plain string compared field-by-field against
  * [VersionInfo.latest] by [compareVersions]; keep this in sync with `appVersion` in
- * `build.gradle.kts` (already "1.6.0"), with `APP_VERSION` in androidApp's own AppVersion.kt
- * (also "1.6"), and with the Swift app's `MARKETING_VERSION` (also "1.6") — decided 2026-08-10
+ * `build.gradle.kts` (already "1.7.0"), with `APP_VERSION` in androidApp's own AppVersion.kt
+ * (also "1.7"), and with the Swift app's `MARKETING_VERSION` (also "1.7") — decided 2026-08-10
  * that all platforms should carry the same version number rather than Windows trailing behind at
  * "0.9.1" while macOS/iOS show "1.0". Bumped to 1.2 on 2026-09-07 (multi-vault + biometric unlock
  * on Android, multi-vault on desktop); bumped to 1.3 on 2026-09-16 (live Lemon Squeezy
  * payments on Windows, MSIX Store packaging); bumped to 1.6 (build 14) on 2026-09-25 to align
- * with the Swift app's own version bump. */
-internal const val APP_VERSION = "1.6"
+ * with the Swift app's own version bump; bumped to 1.7 on 2026-10-01 for the 55s long-poll switch
+ * (see SyncManager.kt's poll-loop doc comment). */
+internal const val APP_VERSION = "1.7"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site

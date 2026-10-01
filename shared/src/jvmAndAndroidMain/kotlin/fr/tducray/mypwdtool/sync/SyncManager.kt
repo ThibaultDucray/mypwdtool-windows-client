@@ -78,19 +78,22 @@ class SyncManager(
         // Matches Sync/SyncStore.swift's hardcoded serverURL — not persisted, same reasoning:
         // this is a fixed, developer-hosted relay, not a user setting.
         const val SERVER_URL = "https://relay.mypwdtool.com/relay/v3"
-        private const val DESKTOP_POLL_INTERVAL_MS = 60_000L
-        // Matches Swift's own split (SyncManager.swift: 120s on iOS vs. 60s on macOS) — mobile
-        // polls less aggressively than a plugged-in-more-often desktop, aligned 2026-09-08.
-        private const val ANDROID_POLL_INTERVAL_MS = 120_000L
-        private const val FAST_POLL_INTERVAL_MS = 10_000L
+        // Long-poll hold duration passed as `waitMs` to the relay — matches Swift's
+        // `longPollWaitMs`. Switched from short-polling (wait_ms=0 + a local delay(), previously
+        // split 60s desktop / 120s Android) 2026-10-01, once the relay (a Go service, not a
+        // thread-per-connection server) added real long-poll support (MAX_WAIT_MS=60000) —
+        // holding an idle connection open costs it about the same as a closed one, so the old
+        // per-platform battery-vs-latency split no longer applies either; same value everywhere.
+        private const val LONG_POLL_WAIT_MS = 55_000
+        // Short-hold long poll used during known-active bursts — matches Swift's
+        // `fastPollWaitMs`. Still long-polling, just with a short hold, so a burst feels
+        // responsive without an artificial local delay.
+        private const val FAST_POLL_WAIT_MS = 2_000
         private const val FAST_POLL_DURATION_MS = 3 * 60_000L
         private const val HEARTBEAT_INTERVAL_MS = 30 * 60_000L
         private const val SEND_DELAY_MS = 60L
         private const val POLL_BATCH_LIMIT = 100
     }
-
-    private val normalPollIntervalMs: Long =
-        if (platform.equals("Android", ignoreCase = true)) ANDROID_POLL_INTERVAL_MS else DESKTOP_POLL_INTERVAL_MS
 
     private val json = Json { ignoreUnknownKeys = true }
     private var client: RelayAPIClient = RelayAPIClient(SERVER_URL, platform, clientVersion)
@@ -282,18 +285,18 @@ class SyncManager(
         val streamId = store.streamId ?: throw SyncError.InvalidPairingCode
         val inboxId = store.inboxId ?: throw SyncError.InvalidPairingCode
         val code = encodePairingCode(streamId, sgk, inboxId, store.deviceName ?: "")
-        // The inviting device otherwise only discovers the new joiner on its next *normal*-interval
-        // poll (60s desktop / 120s Android) — the joiner itself gets a fast 10s poll immediately
-        // via joinGroup()'s own enableFastPoll(), but until now the inviter side had no equivalent,
-        // so it looked like the joiner "wasn't seen" for up to two minutes after actually joining.
+        // The inviting device otherwise only discovers the new joiner once its current long-poll
+        // hold (up to 55s) expires — the joiner itself gets a fast 2s-hold poll immediately via
+        // joinGroup()'s own enableFastPoll(), but until now the inviter side had no equivalent,
+        // so it looked like the joiner "wasn't seen" for up to that long after actually joining.
         // Starts the moment the code is shown, not whenever the dialog happens to be dismissed —
         // the join can complete well before that. Added 2026-09-10.
         //
         // startEngine() first is required, not just enableFastPoll() alone: the poll loop only
-        // re-checks its fastPollUntil deadline once its *current* delay() finishes (see pollLoop),
-        // so calling enableFastPoll() while a normal-interval sleep is already in flight would
-        // otherwise not take effect for up to that same 60s/120s — same restart-to-take-effect-now
-        // pattern joinGroup() already relies on.
+        // re-checks its fastPollUntil deadline once its *current* long-poll hold finishes (see
+        // pollLoop), so calling enableFastPoll() while a 55s hold is already in flight would
+        // otherwise not take effect until that hold's own up-to-55s delay elapsed anyway — same
+        // restart-to-take-effect-now pattern joinGroup() already relies on.
         startEngine()
         enableFastPoll()
         return code
@@ -758,10 +761,11 @@ class SyncManager(
     // MARK: - Poll loop
 
     private suspend fun pollLoop() {
-        println("[Sync] poll loop started (interval ${normalPollIntervalMs}ms normal / ${FAST_POLL_INTERVAL_MS}ms fast)")
+        println("[Sync] poll loop started (long-poll ${LONG_POLL_WAIT_MS}ms normal / ${FAST_POLL_WAIT_MS}ms fast)")
         while (currentCoroutineContext().isActive) {
+            val fastPoll = fastPollUntil?.isAfter(Instant.now()) == true
             try {
-                pollOnce()
+                pollOnce(waitMs = if (fastPoll) FAST_POLL_WAIT_MS else LONG_POLL_WAIT_MS)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RelayError.TokenExpired) {
@@ -778,7 +782,6 @@ class SyncManager(
             }
 
             val now = Instant.now()
-            val fastPoll = fastPollUntil?.isAfter(now) == true
             if (lastHeartbeatSentAt == null || now.isAfter(lastHeartbeatSentAt!!.plusMillis(HEARTBEAT_INTERVAL_MS))) {
                 val recipients = store.peers.filterNot { it.isSuspended }.map { it.inboxId }
                 if (recipients.isNotEmpty()) sendHeartbeat(recipients)
@@ -789,14 +792,16 @@ class SyncManager(
             // right after a fresh join) would sit stuck forever, since nothing else periodically
             // retries it.
             if (!outbox.isEmpty) sendOutboxItems()
-            delay(if (fastPoll) FAST_POLL_INTERVAL_MS else normalPollIntervalMs)
+            // No delay() here: the long poll just made in pollOnce() already held the connection
+            // open for up to `waitMs`, which is what used to pace this loop — the next
+            // iteration's hold does that job now.
         }
     }
 
-    private suspend fun pollOnce() {
+    private suspend fun pollOnce(waitMs: Int) {
         val recvToken = store.recvToken ?: return
         val inboxId = store.inboxId ?: return
-        val response = client.pollMessages(recvToken, inboxId, store.cursor, POLL_BATCH_LIMIT, 0)
+        val response = client.pollMessages(recvToken, inboxId, store.cursor, POLL_BATCH_LIMIT, waitMs)
 
         if (response.messages.isEmpty()) return
         println("[Sync] poll: received ${response.messages.size} message(s)")
