@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
@@ -1094,6 +1095,10 @@ private fun EntryListScreen(
     onOpenVaults: () -> Unit, onOpenSync: () -> Unit, isSyncConfigured: Boolean,
     vaultName: String,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val hasStaleVaults = remember(vaultName) {
+        VaultRegistry.staleVaultIds(VaultRegistry.loadVaults(ctx), VaultRegistry.activeVaultId(ctx)).isNotEmpty()
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1102,7 +1107,15 @@ private fun EntryListScreen(
                 title = { Text(vaultName, fontWeight = FontWeight.Bold) },
                 actions = {
                     IconButton(onClick = onOpenVaults) {
-                        Icon(Icons.Filled.UnfoldMore, contentDescription = stringResource(Res.string.switch_vault_cd))
+                        Box {
+                            Icon(Icons.Filled.UnfoldMore, contentDescription = stringResource(Res.string.switch_vault_cd))
+                            if (hasStaleVaults) {
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.error),
+                                )
+                            }
+                        }
                     }
                     IconButton(onClick = onOpenSync) {
                         Icon(

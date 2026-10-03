@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -1021,10 +1022,21 @@ private fun VaultScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val hasStaleVaults = remember(activeVault.id) {
+                    VaultRegistry.staleVaultIds(VaultRegistry.loadVaults(), activeVault.id).isNotEmpty()
+                }
                 TextButton(onClick = { showVaultManager = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text(activeVault.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.width(2.dp))
-                    Icon(Icons.Filled.UnfoldMore, contentDescription = stringResource(Res.string.switch_vault_cd), modifier = Modifier.size(16.dp))
+                    Box {
+                        Icon(Icons.Filled.UnfoldMore, contentDescription = stringResource(Res.string.switch_vault_cd), modifier = Modifier.size(16.dp))
+                        if (hasStaleVaults) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).size(7.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.error),
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 SortMenuButton(sortOption, onChange = { sortOption = it })
