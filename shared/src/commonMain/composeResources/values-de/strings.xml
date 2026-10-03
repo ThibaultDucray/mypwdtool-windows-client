@@ -288,6 +288,7 @@
     <string name="common_create">Erstellen</string>
     <string name="vault_manager_title">Tresore</string>
     <string name="vault_active_badge">Aktiv</string>
+    <string name="vault_sync_attention">Lange nicht synchronisiert</string>
     <string name="vault_more_options_cd">Weitere Optionen für %1$s</string>
     <string name="vault_switch_to_this">Zu diesem Tresor wechseln</string>
     <string name="vault_rename_ellipsis">Umbenennen…</string>

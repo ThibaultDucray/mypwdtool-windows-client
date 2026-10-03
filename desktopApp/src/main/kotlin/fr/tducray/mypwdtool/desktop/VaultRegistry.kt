@@ -18,6 +18,10 @@ data class VaultRecord(
     val filename: String,
     val createdAt: String,
     val lastActiveAt: String? = null,
+    /** Whether this vault had sync peers the last time it was left — recorded at switch-away
+     * time (see [VaultRegistry.activateVault]) since a non-active vault's sync config can't be
+     * read without unlocking it. Drives the "hasn't synced in a while" indicator. */
+    val hasPairedDevices: Boolean = false,
 ) {
     /** True for the original single-vault-era file — matches Swift's `isDefault`. */
     val isDefault: Boolean get() = filename == VaultRegistry.LEGACY_DEFAULT_FILENAME
@@ -110,17 +114,29 @@ object VaultRegistry {
      * opening/unlocking the new one — same division of responsibility as Swift's own
      * `activateVault`. Stamps `lastActiveAt` on both the vault being left and the one being
      * switched into, matching Swift's own reasoning (see its doc comment) for why leaving one
-     * blank would make it look falsely stale the instant it stops being active. */
-    fun activateVault(vault: VaultRecord) {
+     * blank would make it look falsely stale the instant it stops being active.
+     * [leavingHasPairedDevices] is recorded on the vault being left (see [VaultRecord]). */
+    fun activateVault(vault: VaultRecord, leavingHasPairedDevices: Boolean) {
         val state = loadState()
         val now = Instant.now().toString()
         val updated = state.vaults.map {
             when (it.id) {
-                state.activeVaultId, vault.id -> it.copy(lastActiveAt = now)
+                state.activeVaultId -> it.copy(lastActiveAt = now, hasPairedDevices = leavingHasPairedDevices)
+                vault.id -> it.copy(lastActiveAt = now)
                 else -> it
             }
         }
         saveState(State(updated, vault.id))
+    }
+
+    /** IDs of non-active vaults that have paired devices but haven't been active in
+     * [staleAfterDays] days — matches Swift's `vaultsNeedingSyncAttention`. */
+    fun staleVaultIds(vaults: List<VaultRecord>, activeId: String?, staleAfterDays: Long = 7): Set<String> {
+        val cutoff = Instant.now().minusSeconds(staleAfterDays * 24 * 3600)
+        return vaults.filter { v ->
+            v.id != activeId && v.hasPairedDevices &&
+                Instant.parse(v.lastActiveAt ?: v.createdAt).isBefore(cutoff)
+        }.map { it.id }.toSet()
     }
 
     class CannotDeleteLastVaultException :

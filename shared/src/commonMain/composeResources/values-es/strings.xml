@@ -288,6 +288,7 @@
     <string name="common_create">Crear</string>
     <string name="vault_manager_title">Bóvedas</string>
     <string name="vault_active_badge">Activa</string>
+    <string name="vault_sync_attention">Sin sincronizar desde hace tiempo</string>
     <string name="vault_more_options_cd">Más opciones para %1$s</string>
     <string name="vault_switch_to_this">Cambiar a esta bóveda</string>
     <string name="vault_rename_ellipsis">Cambiar nombre…</string>

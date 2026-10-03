@@ -264,7 +264,10 @@ private fun AppRoot(onVaultNameChanged: (String) -> Unit = {}, onLanguageChanged
     var hasAcceptedTerms by remember { mutableStateOf(getAcceptedTermsVersion(db) == APP_VERSION) }
 
     fun switchToVault(vault: VaultRecord) {
-        VaultRegistry.activateVault(vault)
+        // isEnabled/peers are plaintext (not DEK-encrypted), so this works even while the vault
+        // being left is locked — unlike isConfigured, which needs the SGK decrypted.
+        val leavingHasPairedDevices = SyncStore(db, ByteArray(0)).let { it.isEnabled && it.peers.isNotEmpty() }
+        VaultRegistry.activateVault(vault, leavingHasPairedDevices)
         activeVault = vault
     }
 
@@ -662,6 +665,8 @@ private fun VaultManagerDialog(
                 }
             } else {
                 val activeBadgeText = stringResource(Res.string.vault_active_badge)
+                val syncAttentionText = stringResource(Res.string.vault_sync_attention)
+                val staleIds = remember(vaults, activeVault.id) { VaultRegistry.staleVaultIds(vaults, activeVault.id) }
                 val moreOptionsTemplate = stringResource(Res.string.vault_more_options_cd)
                 val switchToThisText = stringResource(Res.string.vault_switch_to_this)
                 val renameEllipsisText = stringResource(Res.string.vault_rename_ellipsis)
@@ -683,6 +688,16 @@ private fun VaultManagerDialog(
                                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                                         ) {
                                             Text(activeBadgeText, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                    if (vault.id in staleIds) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Box(
+                                            Modifier.clip(RoundedCornerShape(4.dp))
+                                                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
+                                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                                        ) {
+                                            Text(syncAttentionText, fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                 }

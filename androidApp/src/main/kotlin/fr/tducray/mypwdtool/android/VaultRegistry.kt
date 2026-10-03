@@ -17,6 +17,10 @@ data class VaultRecord(
     val filename: String,
     val createdAt: String,
     val lastActiveAt: String? = null,
+    /** Whether this vault had sync peers the last time it was left — recorded at switch-away
+     * time (see [VaultRegistry.activateVault]) since a non-active vault's sync config can't be
+     * read without unlocking it. Drives the "hasn't synced in a while" indicator. */
+    val hasPairedDevices: Boolean = false,
 ) {
     /** True for the original single-vault-era file — matches Swift's `isDefault`. */
     val isDefault: Boolean get() = filename == VaultRegistry.LEGACY_DEFAULT_FILENAME
@@ -47,6 +51,7 @@ object VaultRegistry {
         put("filename", filename)
         put("createdAt", createdAt)
         put("lastActiveAt", lastActiveAt)
+        put("hasPairedDevices", hasPairedDevices)
     }
 
     private fun vaultFromJson(o: JSONObject): VaultRecord = VaultRecord(
@@ -55,6 +60,7 @@ object VaultRegistry {
         filename = o.getString("filename"),
         createdAt = o.getString("createdAt"),
         lastActiveAt = if (o.isNull("lastActiveAt")) null else o.optString("lastActiveAt", null),
+        hasPairedDevices = o.optBoolean("hasPairedDevices", false),
     )
 
     fun loadVaults(context: Context): List<VaultRecord> {
@@ -122,16 +128,27 @@ object VaultRegistry {
      * `activateVault`. Stamps `lastActiveAt` on both the vault being left and the one being
      * switched into, matching Swift's own reasoning (see its doc comment) for why leaving one
      * blank would make it look falsely stale the instant it stops being active. */
-    fun activateVault(context: Context, vault: VaultRecord) {
+    fun activateVault(context: Context, vault: VaultRecord, leavingHasPairedDevices: Boolean) {
         val now = Instant.now().toString()
         val previousId = activeVaultId(context)
         saveVaults(context, loadVaults(context).map {
             when (it.id) {
-                previousId, vault.id -> it.copy(lastActiveAt = now)
+                previousId -> it.copy(lastActiveAt = now, hasPairedDevices = leavingHasPairedDevices)
+                vault.id -> it.copy(lastActiveAt = now)
                 else -> it
             }
         })
         setActiveVaultId(context, vault.id)
+    }
+
+    /** IDs of non-active vaults that have paired devices but haven't been active in
+     * [staleAfterDays] days — matches Swift's `vaultsNeedingSyncAttention`. */
+    fun staleVaultIds(vaults: List<VaultRecord>, activeId: String?, staleAfterDays: Long = 7): Set<String> {
+        val cutoff = Instant.now().minusSeconds(staleAfterDays * 24 * 3600)
+        return vaults.filter { v ->
+            v.id != activeId && v.hasPairedDevices &&
+                Instant.parse(v.lastActiveAt ?: v.createdAt).isBefore(cutoff)
+        }.map { it.id }.toSet()
     }
 
     class CannotDeleteLastVaultException :

@@ -288,6 +288,7 @@
     <string name="common_create">Create</string>
     <string name="vault_manager_title">Vaults</string>
     <string name="vault_active_badge">Active</string>
+    <string name="vault_sync_attention">Hasn't synced in a while</string>
     <string name="vault_more_options_cd">More options for %1$s</string>
     <string name="vault_switch_to_this">Switch to this vault</string>
     <string name="vault_rename_ellipsis">Rename…</string>
