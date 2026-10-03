@@ -8,10 +8,8 @@
 package fr.tducray.mypwdtool.relay
 
 import fr.tducray.mypwdtool.appsecrets.RelayMasterKey
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -193,64 +191,64 @@ class RelayAPIClient(
 
     // MARK: - Internal request performer
 
-    private suspend fun performRequest(spec: RequestSpec): String = withContext(Dispatchers.IO) {
+    private suspend fun performRequest(spec: RequestSpec): String = suspendCancellableCoroutine { cont ->
         // A blocking HttpURLConnection read ignores coroutine cancellation, so a long poll would
         // keep its socket open for up to its full hold after the poll loop was cancelled (e.g.
         // on app backgrounding). Disconnecting on cancel unblocks the read immediately.
-        var openConnection: HttpURLConnection? = null
-        val cancelHandle = coroutineContext[Job]?.invokeOnCompletion(onCancelling = true) {
-            openConnection?.disconnect()
+        val current = AtomicReference<HttpURLConnection?>(null)
+        cont.invokeOnCancellation { current.get()?.disconnect() }
+        Thread {
+            cont.resumeWith(runCatching { performBlockingRequest(spec) { current.set(it) } })
+        }.apply { isDaemon = true }.start()
+    }
+
+    private fun performBlockingRequest(spec: RequestSpec, onConnection: (HttpURLConnection) -> Unit): String {
+        val connection = try {
+            (URI.create(spec.url).toURL().openConnection() as HttpURLConnection).apply {
+                requestMethod = spec.method
+                connectTimeout = spec.timeoutMs
+                readTimeout = spec.timeoutMs
+                spec.headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                if (spec.body != null) {
+                    doOutput = true
+                    outputStream.use { it.write(spec.body.toByteArray(Charsets.UTF_8)) }
+                }
+            }
+        } catch (e: Exception) {
+            throw RelayError.NetworkError(e)
         }
-        try {
-            val connection = try {
-                (URI.create(spec.url).toURL().openConnection() as HttpURLConnection).apply {
-                    requestMethod = spec.method
-                    connectTimeout = spec.timeoutMs
-                    readTimeout = spec.timeoutMs
-                    spec.headers.forEach { (k, v) -> setRequestProperty(k, v) }
-                    if (spec.body != null) {
-                        doOutput = true
-                        outputStream.use { it.write(spec.body.toByteArray(Charsets.UTF_8)) }
-                    }
-                }
-            } catch (e: Exception) {
-                throw RelayError.NetworkError(e)
-            }
-            openConnection = connection
+        onConnection(connection)
 
-            val statusCode = try {
-                connection.responseCode
-            } catch (e: Exception) {
-                throw RelayError.NetworkError(e)
-            }
+        val statusCode = try {
+            connection.responseCode
+        } catch (e: Exception) {
+            throw RelayError.NetworkError(e)
+        }
 
-            fun readBody(stream: java.io.InputStream?): String =
-                stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        fun readBody(stream: java.io.InputStream?): String =
+            stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
 
-            when (statusCode) {
-                in 200..299 -> readBody(connection.inputStream)
-                401 -> {
-                    val responseBody = readBody(connection.errorStream)
-                    val code = try {
-                        json.decodeFromString(RelayApiErrorEnvelope.serializer(), responseBody).error.code
-                    } catch (e: Exception) {
-                        null
-                    }
-                    throw when (code) {
-                        "token_expired" -> RelayError.TokenExpired
-                        "challenge_failed", "challenge_required" -> RelayError.ChallengeFailed
-                        else -> RelayError.Unauthorized
-                    }
+        return when (statusCode) {
+            in 200..299 -> readBody(connection.inputStream)
+            401 -> {
+                val responseBody = readBody(connection.errorStream)
+                val code = try {
+                    json.decodeFromString(RelayApiErrorEnvelope.serializer(), responseBody).error.code
+                } catch (e: Exception) {
+                    null
                 }
-                404 -> throw RelayError.NotFound
-                429 -> {
-                    val retryAfter = connection.getHeaderField("Retry-After")?.toIntOrNull() ?: 60
-                    throw RelayError.RateLimited(retryAfterSeconds = retryAfter)
+                throw when (code) {
+                    "token_expired" -> RelayError.TokenExpired
+                    "challenge_failed", "challenge_required" -> RelayError.ChallengeFailed
+                    else -> RelayError.Unauthorized
                 }
-                else -> throw RelayError.ServerError(statusCode, readBody(connection.errorStream))
             }
-        } finally {
-            cancelHandle?.dispose()
+            404 -> throw RelayError.NotFound
+            429 -> {
+                val retryAfter = connection.getHeaderField("Retry-After")?.toIntOrNull() ?: 60
+                throw RelayError.RateLimited(retryAfterSeconds = retryAfter)
+            }
+            else -> throw RelayError.ServerError(statusCode, readBody(connection.errorStream))
         }
     }
 
