@@ -89,7 +89,7 @@ class SyncManager(
         // `fastPollWaitMs`. Still long-polling, just with a short hold, so a burst feels
         // responsive without an artificial local delay.
         private const val FAST_POLL_WAIT_MS = 2_000
-        private const val FAST_POLL_DURATION_MS = 3 * 60_000L
+        private const val FAST_POLL_DURATION_MS = 30_000L
         private const val HEARTBEAT_INTERVAL_MS = 30 * 60_000L
         private const val SEND_DELAY_MS = 60L
         private const val POLL_BATCH_LIMIT = 100
