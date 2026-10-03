@@ -12,6 +12,7 @@ import fr.tducray.mypwdtool.relay.Base64Url
 import fr.tducray.mypwdtool.relay.OutboundRelayMessage
 import fr.tducray.mypwdtool.relay.RelayAPIClient
 import fr.tducray.mypwdtool.relay.RelayError
+import kotlin.random.Random
 import fr.tducray.mypwdtool.vault.Entry
 import fr.tducray.mypwdtool.vault.EntryType
 import fr.tducray.mypwdtool.vault.PasswordHistoryEntry
@@ -103,6 +104,7 @@ class SyncManager(
     private var kickDrainJob: Job? = null
 
     private var fastPollUntil: Instant? = null
+    private var pollFailureCount = 0
     private var lastHeartbeatSentAt: Instant? = null
 
     // MARK: - Joining a group
@@ -776,10 +778,12 @@ class SyncManager(
                 println("[Sync] poll stopped: unauthorized (needs re-join)")
                 break
             } catch (e: Exception) {
-                println("[Sync] poll failed, retrying in 30s: $e")
-                delay(30_000)
+                val retryMs = pollRetryDelayMs(e)
+                println("[Sync] poll failed, retrying in ${retryMs}ms: $e")
+                delay(retryMs)
                 continue
             }
+            pollFailureCount = 0
 
             val now = Instant.now()
             if (lastHeartbeatSentAt == null || now.isAfter(lastHeartbeatSentAt!!.plusMillis(HEARTBEAT_INTERVAL_MS))) {
@@ -796,6 +800,16 @@ class SyncManager(
             // open for up to `waitMs`, which is what used to pace this loop — the next
             // iteration's hold does that job now.
         }
+    }
+
+    /** Honours the relay's own Retry-After on 429; otherwise backs off exponentially from 30s to a
+     * 5-min cap, with ±20% jitter so devices that all lost the relay together don't retry in
+     * lockstep. Reset by the next successful poll. */
+    private fun pollRetryDelayMs(e: Exception): Long {
+        if (e is RelayError.RateLimited) return e.retryAfterSeconds * 1000L
+        pollFailureCount++
+        val base = minOf(30_000L * (1L shl minOf(pollFailureCount - 1, 4)), 300_000L)
+        return (base * (0.8 + Random.nextDouble() * 0.4)).toLong()
     }
 
     private suspend fun pollOnce(waitMs: Int) {
