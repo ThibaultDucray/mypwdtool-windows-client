@@ -741,9 +741,14 @@ class SyncManager(
         }
     }
 
-    private suspend fun sendHello(recipients: List<String>) {
+    private suspend fun sendHello(recipients: List<String>, previousInboxId: String? = null) {
         sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients, retryLabel = "device_hello") {
-            copy(inboxId = store.inboxId, deviceName = store.deviceName, deviceUid = store.clientDeviceUid)
+            copy(
+                inboxId = store.inboxId,
+                deviceName = store.deviceName,
+                deviceUid = store.clientDeviceUid,
+                previousInboxId = previousInboxId,
+            )
         }
     }
 
@@ -759,9 +764,15 @@ class SyncManager(
         announcedInboxId: String,
         announcedDeviceName: String,
         announcedDeviceUid: String? = null,
+        announcedPreviousInboxId: String? = null,
     ) {
         sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients, retryLabel = "peer_introduction($announcedDeviceName)") {
-            copy(inboxId = announcedInboxId, deviceName = announcedDeviceName, deviceUid = announcedDeviceUid)
+            copy(
+                inboxId = announcedInboxId,
+                deviceName = announcedDeviceName,
+                deviceUid = announcedDeviceUid,
+                previousInboxId = announcedPreviousInboxId,
+            )
         }
     }
 
@@ -785,6 +796,7 @@ class SyncManager(
             println("[Sync] poll stopped: $reason, but not in a group — needs re-join")
             return false
         }
+        val oldInboxId = store.inboxId
         try {
             val response = client.registerDevice(store.deviceName ?: platform)
             println("[Sync] self-healed after $reason: new device_id=${response.deviceId} inbox_id=${response.inboxId}")
@@ -796,7 +808,7 @@ class SyncManager(
             securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_INBOX_RECREATED, detail = reason)
             val recipients = store.peers.filterNot { it.isSuspended }.map { it.inboxId }
             if (recipients.isNotEmpty()) {
-                sendHello(recipients)
+                sendHello(recipients, previousInboxId = oldInboxId)
             }
         } catch (e: CancellationException) {
             throw e
@@ -1075,15 +1087,23 @@ class SyncManager(
         if (newInboxId in store.revokedInboxIds) return true
         val newDeviceName = payload.deviceName ?: ""
         val newDeviceUid = payload.deviceUid
-        // Same physical device re-announcing under a new inboxId (post self-heal) is matched by
-        // deviceUid, not inboxId — without this, selfHealInbox's hello looked like a brand-new
-        // peer and left the stale old-inboxId row behind, producing duplicate entries for the
-        // same device (e.g. two "Samsung real" rows), reported live 2026-10-27.
+        val previousInboxId = payload.previousInboxId
+
+        // A self-healed device names its own previous inbox_id explicitly (see
+        // SyncPayload.previousInboxId's doc comment) — this is the authoritative "replace this
+        // row" signal: unlike matching by deviceUid, it works even on the very first self-heal
+        // after upgrading an existing pairing, where the stale row predates deviceUid entirely
+        // and so has nothing to match against. Only fall back to deviceUid matching when no
+        // previousInboxId was given (e.g. a relayed introduction that stripped it, or an older
+        // build's hello).
+        val renamedFrom = previousInboxId?.let { old -> store.peers.firstOrNull { it.inboxId == old } }
         val existingByUid = newDeviceUid?.let { uid -> store.peers.firstOrNull { it.deviceUid == uid } }
-        val isNewPeer = existingByUid == null && store.peers.none { it.inboxId == newInboxId }
-        val preservedAddedAt = existingByUid?.addedAt
+        val matched = renamedFrom ?: existingByUid
+        val isNewPeer = matched == null && store.peers.none { it.inboxId == newInboxId }
+        val preservedAddedAt = matched?.addedAt
             ?: store.peers.firstOrNull { it.inboxId == newInboxId }?.addedAt
             ?: Instant.now().toString()
+        if (matched != null && matched.inboxId != newInboxId) store.removePeer(matched.inboxId)
         store.upsertPeer(SyncPeer(inboxId = newInboxId, deviceName = newDeviceName, addedAt = preservedAddedAt, deviceUid = newDeviceUid))
         enableFastPoll()
 
@@ -1095,6 +1115,15 @@ class SyncManager(
             for (peer in otherPeers) {
                 sendPeerIntroduction(listOf(peer.inboxId), newInboxId, newDeviceName, newDeviceUid)
                 sendPeerIntroduction(listOf(newInboxId), peer.inboxId, peer.deviceName, peer.deviceUid)
+            }
+        } else if (renamedFrom != null && newInboxId != store.inboxId) {
+            // A known peer just renamed (self-healed), not a genuinely new peer — no bulk sync
+            // needed, but relay the rename to every OTHER peer that still only knows this
+            // device by its now-stale inbox_id, so the whole mesh converges, not just whoever
+            // it happened to greet directly.
+            val otherPeers = store.peers.filter { it.inboxId != newInboxId }
+            for (peer in otherPeers) {
+                sendPeerIntroduction(listOf(peer.inboxId), newInboxId, newDeviceName, newDeviceUid, previousInboxId)
             }
         }
         return true

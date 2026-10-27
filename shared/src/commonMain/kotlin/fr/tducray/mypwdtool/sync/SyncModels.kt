@@ -110,6 +110,17 @@ data class SyncPayload(
     // don't populate it yet; absent means receivers fall back to the old inboxId-only matching.
     @SerialName("device_uid") val deviceUid: String? = null,
 
+    // Set only by a self-healed device's own device_hello (SyncManager.selfHealInbox), and
+    // relayed verbatim by sendPeerIntroduction — names the inbox_id this SAME device used to
+    // have, before the relay lost its registration and it re-registered fresh. This is the
+    // authoritative "replace this row, don't add a new one" signal: unlike deviceUid matching,
+    // it works correctly even on the very first self-heal after upgrading to a build that knows
+    // about deviceUid, since the sender doesn't need the RECEIVER to already have a
+    // deviceUid-tagged entry for it — it just names the exact stale inbox_id to replace. Added
+    // 2026-10-27 after deviceUid-only matching was found live to still duplicate "Samsung real"
+    // on the first self-heal post-upgrade (pre-existing peer rows had no deviceUid to match).
+    @SerialName("previous_inbox_id") val previousInboxId: String? = null,
+
     @SerialName("new_sgk") val newSgk: String? = null,
 )
 
