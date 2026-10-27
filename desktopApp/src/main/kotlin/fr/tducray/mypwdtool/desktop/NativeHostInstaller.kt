@@ -21,10 +21,17 @@ private const val BUNDLED_RESOURCE_PREFIX = "chromehost-dist/"
  * exists in SettingsDialog.kt for local/unpacked dev builds, whose ID differs since they aren't
  * signed with that same key.
  *
+ * The native-messaging host itself is the Go binary at ../chromehost-go (built by
+ * desktopApp/build.gradle.kts's bundleChromeHost task), not the old :chromeHost Kotlin/JVM
+ * module — switched 2026-10-27 after that module's system-JRE dependency was confirmed live (in
+ * Windows Sandbox, and by a customer report) to fail native-messaging launch on any clean Windows
+ * machine with no Java installed, even though the main desktopApp itself bundles its own JRE.
+ *
  * NOT tested against a real Chrome install — this repo's development happens on macOS; the
  * loopback-socket protocol and JSON action vocabulary are verified by the shared module's own
- * logic/tests, but the actual "does Windows registry lookup + this .bat launcher actually get
- * Chrome to spawn :chromeHost" round trip needs a real Windows + Chrome test.
+ * logic/tests and chromehost-go's own protocol-level test, but the actual "does Windows registry
+ * lookup + this binary actually get Chrome to spawn it" round trip needs a real Windows + Chrome
+ * test.
  */
 object NativeHostInstaller {
 
@@ -107,8 +114,10 @@ object NativeHostInstaller {
         return installDir
     }
 
+    // Points at the Go-built static binary (see desktopApp/build.gradle.kts's bundleChromeHost
+    // task) — no launcher script, no JVM, no JAVA_HOME/PATH lookup needed to start it.
     private fun hostBinaryPath(distDir: File): File =
-        File(distDir, if (isWindows) "bin/chromeHost.bat" else "bin/chromeHost")
+        File(distDir, if (isWindows) "bin/chromeHost.exe" else "bin/chromeHost")
 
     /** Writes a manifest naming exactly `extensionId` as the allowed caller — one file per
      * browser (named distinctly per browser so a Chrome install and an Edge install don't

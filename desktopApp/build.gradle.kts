@@ -33,33 +33,65 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 }
 
-// Bundles the :chromeHost native-messaging host's runnable distribution (its own launcher
-// script + jars, produced by the `application` plugin's installDist) as a plain resource inside
-// this app's own jar — NativeHostInstaller.kt extracts it to disk and points the Windows
-// registry's NativeMessagingHosts key at the extracted chromeHost.bat on first launch. Kept as a
-// bundled resource rather than a separate installer-bundled artifact for now, since Compose
-// Desktop's jpackage-based nativeDistributions packaging has no built-in hook for shipping a
-// second, unrelated executable alongside the main app — see project_roadmap.md memory's
-// 2026-07-29 Windows Chrome extension scoping note.
-val bundleChromeHost = tasks.register<Copy>("bundleChromeHost") {
-    dependsOn(":chromeHost:installDist")
-    from(project(":chromeHost").layout.buildDirectory.dir("install/chromeHost"))
-    into(layout.buildDirectory.dir("resources/main/chromehost-dist"))
-    // Fails the build (rather than silently shipping a broken native-messaging host) if the
-    // Windows launcher that lands in this task's output isn't an actual Windows batch file —
-    // reproduced live 2026-10-27: a customer's installed chromeHost.bat started with
-    // "#!/bin/sh" (the Unix launcher's shebang), making Chrome's native messaging connection
-    // fail outright. The bundled install/chromeHost/bin/chromeHost.bat this task copies from
-    // was verified correct when checked by hand afterward, so this must have come from a stale/
-    // dirty build/ dir on whatever machine built that release — this check exists so a future
-    // occurrence fails CI instead of reaching a customer.
+// Builds the native-messaging host as a single static Go binary (source at ../chromehost-go,
+// NOT the old :chromeHost Kotlin/JVM module — kept in the repo only until this is verified
+// end-to-end on real Windows+Chrome, see its own module-level doc comment) and bundles it as a
+// plain resource inside this app's own jar — NativeHostInstaller.kt extracts it to disk and
+// points the Windows registry's NativeMessagingHosts key at the extracted binary on first launch.
+//
+// Switched from the Kotlin/JVM :chromeHost module to Go 2026-10-27: Chrome launches this process
+// directly, and the Kotlin version needed a system-installed JRE just to start — reproduced live
+// in Windows Sandbox (and by a customer report) as "Error when communicating with the native
+// messaging host" on any machine without one, even though the main desktopApp itself needs no
+// such thing (it bundles its own JRE via jpackage — see nativeDistributions below). A single
+// static Go binary has no runtime dependency at all, and its near-instant cold start matters
+// here specifically: Chrome spawns this process fresh for every single native-messaging call
+// (see chromehost-go/main.go's doc comment), so JVM startup overhead was being paid on every
+// autofill/save, not just once at app launch.
+//
+// Built from source via `go build` rather than cross-compiled and committed as a binary, so each
+// platform's package build (this one included) always produces its own native binary from the
+// same source — exactly like the Windows MSI/MSIX already only ever gets built by running Gradle
+// ON Windows (see scripts/package-windows-msix.bat), not cross-compiled from macOS. Requires `go`
+// on PATH on whichever machine runs this task (same expectation as the JDK already is).
+val isWindowsHost = System.getProperty("os.name").lowercase().contains("win")
+val chromeHostBinaryName = if (isWindowsHost) "chromeHost.exe" else "chromeHost"
+
+// Resolves the `go` executable the same way the build already resolves makeappx.exe for MSIX
+// packaging (scripts/package-windows-msix.bat): prefer whatever's on PATH, but PATH changes
+// (e.g. right after installing Go) don't always reach an already-running Gradle daemon, so fall
+// back to each OS's standard install location rather than forcing `./gradlew --stop` on every
+// contributor who just installed Go.
+fun resolveGoExecutable(): String {
+    val onPath = System.getenv("PATH")
+        ?.split(File.pathSeparator)
+        ?.map { File(it, if (isWindowsHost) "go.exe" else "go") }
+        ?.firstOrNull { it.exists() }
+    if (onPath != null) return onPath.absolutePath
+    val fallbacks = if (isWindowsHost) {
+        listOf("C:\\Program Files\\Go\\bin\\go.exe")
+    } else {
+        listOf("/usr/local/go/bin/go", "/opt/homebrew/bin/go", "/usr/local/bin/go")
+    }
+    return fallbacks.firstOrNull { File(it).exists() }
+        ?: "go" // last resort: let the OS shell resolve it and fail with a clear error if not found
+}
+
+val bundleChromeHost = tasks.register<Exec>("bundleChromeHost") {
+    val srcDir = rootProject.layout.projectDirectory.dir("chromehost-go")
+    val outDir = layout.buildDirectory.dir("resources/main/chromehost-dist/bin").get().asFile
+    val outFile = File(outDir, chromeHostBinaryName)
+    inputs.dir(srcDir)
+    outputs.file(outFile)
+    workingDir = srcDir.asFile
+    doFirst { outDir.mkdirs() }
+    commandLine(resolveGoExecutable(), "build", "-o", outFile.absolutePath, ".")
     doLast {
-        val bat = destinationDir.resolve("bin/chromeHost.bat")
-        val head = bat.useLines { lines -> lines.firstOrNull() } ?: ""
-        check(!head.startsWith("#!")) {
-            "bundleChromeHost: ${bat} starts with a Unix shebang ($head) instead of Windows " +
-                "batch content — the chromeHost:installDist output is corrupt or stale. Run " +
-                "`./gradlew clean` and rebuild before packaging."
+        // Defense-in-depth, same spirit as the old shebang check this replaces: fail the build
+        // loudly (not a customer's machine) if `go build` somehow produced an empty/missing file.
+        check(outFile.exists() && outFile.length() > 0) {
+            "bundleChromeHost: $outFile is missing or empty after `go build` — packaging would " +
+                "ship a broken native-messaging host."
         }
     }
 }
