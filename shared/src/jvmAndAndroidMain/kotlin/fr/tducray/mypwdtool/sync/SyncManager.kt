@@ -760,6 +760,48 @@ class SyncManager(
         }
     }
 
+    /** Recovers from the relay having lost this device's own registration (inbox/tokens deleted
+     * or expired server-side — `RelayError.NotFound`/`TokenExpired`/`Unauthorized` from the poll).
+     * None of that touches this device's copy of the group key ([SyncStore.sgk]/`streamId`), so
+     * there's no need to fall back to a manual re-pair: this re-registers as a fresh device on
+     * the same relay and announces the new inbox_id to the existing peers under the unchanged
+     * group key, the same way a newly-joined peer is introduced ([sendPeerIntroduction]).
+     *
+     * Returns `false` only when this device was never actually in a group to begin with (no sgk/
+     * streamId) — the original "needs re-join" case, where the poll loop should still stop.
+     * Returns `true` otherwise, whether or not the re-registration attempt itself succeeded: on
+     * failure (e.g. offline) the loop's own backoff/retry on the next iteration's renewed
+     * NotFound/Unauthorized naturally retries this same recovery, so there's nothing else to do
+     * here but back off before the next attempt. */
+    private suspend fun selfHealInbox(reason: String): Boolean {
+        val sgk = store.sgk
+        val streamId = store.streamId
+        if (sgk == null || streamId == null) {
+            println("[Sync] poll stopped: $reason, but not in a group — needs re-join")
+            return false
+        }
+        try {
+            val response = client.registerDevice(store.deviceName ?: platform)
+            println("[Sync] self-healed after $reason: new device_id=${response.deviceId} inbox_id=${response.inboxId}")
+            store.deviceId = response.deviceId
+            store.inboxId = response.inboxId
+            store.sendToken = response.sendToken
+            store.recvToken = response.recvToken
+            store.cursor = null
+            securityLogger?.log(fr.tducray.mypwdtool.security.SecurityEventType.SYNC_INBOX_RECREATED, detail = reason)
+            val recipients = store.peers.filterNot { it.isSuspended }.map { it.inboxId }
+            if (recipients.isNotEmpty()) {
+                sendHello(recipients)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("[Sync] self-heal after $reason failed, will retry: $e")
+            delay(pollRetryDelayMs(e))
+        }
+        return true
+    }
+
     // MARK: - Poll loop
 
     private suspend fun pollLoop() {
@@ -771,12 +813,18 @@ class SyncManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RelayError.TokenExpired) {
-                println("[Sync] poll stopped: token expired")
-                break
+                if (!selfHealInbox("token expired")) break
+                continue
             } catch (e: RelayError.Unauthorized) {
-                // Needs re-registration (re-join) — stop polling until that happens.
-                println("[Sync] poll stopped: unauthorized (needs re-join)")
-                break
+                if (!selfHealInbox("unauthorized")) break
+                continue
+            } catch (e: RelayError.NotFound) {
+                // The relay lost this device's registration (inbox/tokens deleted server-side,
+                // e.g. its idle-expiry cleanup — see §4.7 of the server spec). None of that
+                // touches this device's own copy of the group key, so there's no need to fall
+                // back to a manual re-pair: just re-register fresh and tell the peers.
+                if (!selfHealInbox("inbox not found")) break
+                continue
             } catch (e: Exception) {
                 val retryMs = pollRetryDelayMs(e)
                 println("[Sync] poll failed, retrying in ${retryMs}ms: $e")

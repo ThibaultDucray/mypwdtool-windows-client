@@ -33,6 +33,7 @@ enum class SecurityEventType(val rawValue: String, val labelRes: StringResource)
     SELF_REVOKED("self_revoked", Res.string.activity_self_revoked),
     SYNC_KEY_ROTATED("sync_key_rotated", Res.string.activity_sync_key_rotated),
     PEER_LEFT_SYNC_GROUP("peer_left_sync_group", Res.string.activity_peer_left_sync_group),
+    SYNC_INBOX_RECREATED("sync_inbox_recreated", Res.string.activity_sync_inbox_recreated),
     SYNC_MESSAGE_UNDECRYPTABLE("sync_message_undecryptable", Res.string.activity_sync_message_undecryptable),
     BACKUP_EXPORTED("backup_exported", Res.string.activity_backup_exported),
     BACKUP_IMPORTED("backup_imported", Res.string.activity_backup_imported),

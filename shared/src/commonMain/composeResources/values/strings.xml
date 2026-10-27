@@ -264,6 +264,7 @@
     <string name="activity_self_revoked">Device revoked (self-wipe)</string>
     <string name="activity_sync_key_rotated">Sync key rotated</string>
     <string name="activity_peer_left_sync_group">Device left sync group</string>
+    <string name="activity_sync_inbox_recreated">Sync inbox recreated after relay error</string>
     <string name="activity_sync_message_undecryptable">Sync message lost (undecryptable)</string>
     <string name="activity_backup_exported">Backup exported</string>
     <string name="activity_backup_imported">Backup imported</string>

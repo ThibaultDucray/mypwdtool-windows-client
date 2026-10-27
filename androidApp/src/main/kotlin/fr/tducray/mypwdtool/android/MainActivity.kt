@@ -2350,6 +2350,7 @@ private fun activityLogAppearance(type: fr.tducray.mypwdtool.security.SecurityEv
         fr.tducray.mypwdtool.security.SecurityEventType.SELF_REVOKED -> Icons.Filled.Warning to c(0xFFEA4335)
         fr.tducray.mypwdtool.security.SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to c(0xFF009688)
         fr.tducray.mypwdtool.security.SecurityEventType.PEER_LEFT_SYNC_GROUP -> Icons.Filled.GroupRemove to c(0xFF9E9E9E)
+        fr.tducray.mypwdtool.security.SecurityEventType.SYNC_INBOX_RECREATED -> Icons.Filled.Autorenew to c(0xFFFF9800)
         fr.tducray.mypwdtool.security.SecurityEventType.SYNC_MESSAGE_UNDECRYPTABLE -> Icons.Filled.Warning to c(0xFFFF9800)
         fr.tducray.mypwdtool.security.SecurityEventType.BACKUP_EXPORTED -> Icons.Filled.Upload to c(0xFF009688)
         fr.tducray.mypwdtool.security.SecurityEventType.BACKUP_IMPORTED -> Icons.Filled.Download to c(0xFF009688)

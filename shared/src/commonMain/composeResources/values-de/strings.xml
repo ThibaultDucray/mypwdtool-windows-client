@@ -264,6 +264,7 @@
     <string name="activity_self_revoked">Gerät widerrufen (Selbstlöschung)</string>
     <string name="activity_sync_key_rotated">Synchronisierungsschlüssel rotiert</string>
     <string name="activity_peer_left_sync_group">Gerät hat Synchronisierungsgruppe verlassen</string>
+    <string name="activity_sync_inbox_recreated">Sync-Posteingang nach Relay-Fehler neu erstellt</string>
     <string name="activity_sync_message_undecryptable">Synchronisierungsnachricht verloren (nicht entschlüsselbar)</string>
     <string name="activity_backup_exported">Sicherung exportiert</string>
     <string name="activity_backup_imported">Sicherung importiert</string>

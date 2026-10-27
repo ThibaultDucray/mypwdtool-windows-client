@@ -23,8 +23,8 @@ android {
         // hand-kept APP_VERSION constant in AppVersion.kt — see that file's doc comment on why
         // it isn't read from BuildConfig instead); bump both together with every other platform's
         // version number.
-        versionCode = 15
-        versionName = "1.7"
+        versionCode = 16
+        versionName = "1.8"
     }
 
     buildFeatures {

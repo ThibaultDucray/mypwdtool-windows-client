@@ -2927,6 +2927,7 @@ private fun activityLogAppearance(type: SecurityEventType?): Pair<androidx.compo
     SecurityEventType.SELF_REVOKED -> Icons.Filled.Warning to Color(0xFFEA4335)
     SecurityEventType.SYNC_KEY_ROTATED -> Icons.Filled.Autorenew to Color(0xFF009688)
     SecurityEventType.PEER_LEFT_SYNC_GROUP -> Icons.Filled.GroupRemove to Color(0xFF9E9E9E)
+    SecurityEventType.SYNC_INBOX_RECREATED -> Icons.Filled.Autorenew to Color(0xFFFF9800)
     SecurityEventType.SYNC_MESSAGE_UNDECRYPTABLE -> Icons.Filled.Warning to Color(0xFFFF9800)
     SecurityEventType.BACKUP_EXPORTED -> Icons.Filled.Upload to Color(0xFF009688)
     SecurityEventType.BACKUP_IMPORTED -> Icons.Filled.Download to Color(0xFF009688)

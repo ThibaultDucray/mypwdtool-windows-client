@@ -264,6 +264,7 @@
     <string name="activity_self_revoked">Appareil révoqué (auto-effacement)</string>
     <string name="activity_sync_key_rotated">Clé de synchronisation renouvelée</string>
     <string name="activity_peer_left_sync_group">Appareil ayant quitté le groupe de synchronisation</string>
+    <string name="activity_sync_inbox_recreated">Boîte de synchronisation recréée après une erreur du relais</string>
     <string name="activity_sync_message_undecryptable">Message de synchronisation perdu (indéchiffrable)</string>
     <string name="activity_backup_exported">Sauvegarde exportée</string>
     <string name="activity_backup_imported">Sauvegarde importée</string>

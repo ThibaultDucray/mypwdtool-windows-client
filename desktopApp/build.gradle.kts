@@ -45,6 +45,23 @@ val bundleChromeHost = tasks.register<Copy>("bundleChromeHost") {
     dependsOn(":chromeHost:installDist")
     from(project(":chromeHost").layout.buildDirectory.dir("install/chromeHost"))
     into(layout.buildDirectory.dir("resources/main/chromehost-dist"))
+    // Fails the build (rather than silently shipping a broken native-messaging host) if the
+    // Windows launcher that lands in this task's output isn't an actual Windows batch file —
+    // reproduced live 2026-10-27: a customer's installed chromeHost.bat started with
+    // "#!/bin/sh" (the Unix launcher's shebang), making Chrome's native messaging connection
+    // fail outright. The bundled install/chromeHost/bin/chromeHost.bat this task copies from
+    // was verified correct when checked by hand afterward, so this must have come from a stale/
+    // dirty build/ dir on whatever machine built that release — this check exists so a future
+    // occurrence fails CI instead of reaching a customer.
+    doLast {
+        val bat = destinationDir.resolve("bin/chromeHost.bat")
+        val head = bat.useLines { lines -> lines.firstOrNull() } ?: ""
+        check(!head.startsWith("#!")) {
+            "bundleChromeHost: ${bat} starts with a Unix shebang ($head) instead of Windows " +
+                "batch content — the chromeHost:installDist output is corrupt or stale. Run " +
+                "`./gradlew clean` and rebuild before packaging."
+        }
+    }
 }
 tasks.named("processResources") {
     dependsOn(bundleChromeHost)
@@ -54,7 +71,7 @@ tasks.named("processResources") {
 // literal inside nativeDistributions, easy to forget to bump alongside APP_VERSION in
 // VersionCheck.kt (see that file's own doc comment on keeping all platforms' version numbers in
 // sync). Also referenced by renameWindowsInstaller below.
-val appVersion = "1.7.0"
+val appVersion = "1.8.0"
 // Major.minor only (not the full 3-component appVersion) — matches what's shown to users
 // elsewhere (e.g. Settings' About "beta $APP_VERSION") and the macOS Intel DMG script's own
 // "-intel-mac" naming convention (windows-client/scripts/package-macos-intel-dmg.sh).

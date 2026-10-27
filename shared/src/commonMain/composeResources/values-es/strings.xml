@@ -264,6 +264,7 @@
     <string name="activity_self_revoked">Dispositivo revocado (autoborrado)</string>
     <string name="activity_sync_key_rotated">Clave de sincronización rotada</string>
     <string name="activity_peer_left_sync_group">Dispositivo abandonó el grupo de sincronización</string>
+    <string name="activity_sync_inbox_recreated">Bandeja de sincronización recreada tras un error del relé</string>
     <string name="activity_sync_message_undecryptable">Mensaje de sincronización perdido (indescifrable)</string>
     <string name="activity_backup_exported">Copia de seguridad exportada</string>
     <string name="activity_backup_imported">Copia de seguridad importada</string>
