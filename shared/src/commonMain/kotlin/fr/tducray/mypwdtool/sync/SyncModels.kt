@@ -102,6 +102,14 @@ data class SyncPayload(
     @SerialName("inbox_id") val inboxId: String? = null,
     @SerialName("device_name") val deviceName: String? = null,
 
+    // A client-generated identifier that survives `selfHealInbox`'s re-registration (unlike
+    // inboxId/senderDeviceId, both relay-assigned and both replaced on self-heal) — added
+    // 2026-10-27 so a device_hello sent after self-healing can tell receivers "this is the same
+    // physical device, just a new inbox_id" instead of looking like a brand-new peer. Optional
+    // for backward compatibility with older builds (and Swift, ported in the same change) that
+    // don't populate it yet; absent means receivers fall back to the old inboxId-only matching.
+    @SerialName("device_uid") val deviceUid: String? = null,
+
     @SerialName("new_sgk") val newSgk: String? = null,
 )
 
@@ -131,6 +139,11 @@ data class SyncPeer(
     @SerialName("relay_device_id") val relayDeviceId: String? = null,
     @SerialName("last_seen_at") val lastSeenAt: String? = null,
     @SerialName("is_suspended") val isSuspended: Boolean = false,
+    // See SyncPayload.deviceUid's doc comment — stored per-peer so a later device_hello that
+    // reuses the same deviceUid under a new inboxId (post self-heal) can be matched to this
+    // existing row instead of creating a duplicate. Null for peers introduced before this field
+    // existed, or whose own build doesn't send it yet.
+    @SerialName("device_uid") val deviceUid: String? = null,
 )
 
 sealed class SyncError(message: String) : Exception(message) {

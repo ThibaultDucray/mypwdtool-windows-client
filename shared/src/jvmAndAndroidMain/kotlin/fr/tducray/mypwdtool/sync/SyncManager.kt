@@ -743,7 +743,7 @@ class SyncManager(
 
     private suspend fun sendHello(recipients: List<String>) {
         sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients, retryLabel = "device_hello") {
-            copy(inboxId = store.inboxId, deviceName = store.deviceName)
+            copy(inboxId = store.inboxId, deviceName = store.deviceName, deviceUid = store.clientDeviceUid)
         }
     }
 
@@ -754,9 +754,14 @@ class SyncManager(
     }
 
     /** Announces `announcedInboxId`/`announcedDeviceName` (a peer) to `recipients`. */
-    private suspend fun sendPeerIntroduction(recipients: List<String>, announcedInboxId: String, announcedDeviceName: String) {
+    private suspend fun sendPeerIntroduction(
+        recipients: List<String>,
+        announcedInboxId: String,
+        announcedDeviceName: String,
+        announcedDeviceUid: String? = null,
+    ) {
         sendProtocolMessage(SyncOp.DEVICE_HELLO, recipients, retryLabel = "peer_introduction($announcedDeviceName)") {
-            copy(inboxId = announcedInboxId, deviceName = announcedDeviceName)
+            copy(inboxId = announcedInboxId, deviceName = announcedDeviceName, deviceUid = announcedDeviceUid)
         }
     }
 
@@ -1069,8 +1074,17 @@ class SyncManager(
         val newInboxId = payload.inboxId ?: return true
         if (newInboxId in store.revokedInboxIds) return true
         val newDeviceName = payload.deviceName ?: ""
-        val isNewPeer = store.peers.none { it.inboxId == newInboxId }
-        store.upsertPeer(SyncPeer(inboxId = newInboxId, deviceName = newDeviceName, addedAt = Instant.now().toString()))
+        val newDeviceUid = payload.deviceUid
+        // Same physical device re-announcing under a new inboxId (post self-heal) is matched by
+        // deviceUid, not inboxId — without this, selfHealInbox's hello looked like a brand-new
+        // peer and left the stale old-inboxId row behind, producing duplicate entries for the
+        // same device (e.g. two "Samsung real" rows), reported live 2026-10-27.
+        val existingByUid = newDeviceUid?.let { uid -> store.peers.firstOrNull { it.deviceUid == uid } }
+        val isNewPeer = existingByUid == null && store.peers.none { it.inboxId == newInboxId }
+        val preservedAddedAt = existingByUid?.addedAt
+            ?: store.peers.firstOrNull { it.inboxId == newInboxId }?.addedAt
+            ?: Instant.now().toString()
+        store.upsertPeer(SyncPeer(inboxId = newInboxId, deviceName = newDeviceName, addedAt = preservedAddedAt, deviceUid = newDeviceUid))
         enableFastPoll()
 
         if (isNewPeer && newInboxId != store.inboxId) {
@@ -1079,8 +1093,8 @@ class SyncManager(
             // introductions both ways so every device eventually learns about every peer.
             val otherPeers = store.peers.filter { it.inboxId != newInboxId }
             for (peer in otherPeers) {
-                sendPeerIntroduction(listOf(peer.inboxId), newInboxId, newDeviceName)
-                sendPeerIntroduction(listOf(newInboxId), peer.inboxId, peer.deviceName)
+                sendPeerIntroduction(listOf(peer.inboxId), newInboxId, newDeviceName, newDeviceUid)
+                sendPeerIntroduction(listOf(newInboxId), peer.inboxId, peer.deviceName, peer.deviceUid)
             }
         }
         return true

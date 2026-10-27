@@ -30,6 +30,7 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         const val ENABLED = "sync_enabled"
         const val STREAM_ID = "sync_stream_id"
         const val DEVICE_ID = "sync_device_id"
+        const val CLIENT_DEVICE_UID = "sync_client_device_uid"
         const val INBOX_ID = "sync_inbox_id"
         const val DEVICE_NAME = "sync_device_name"
         const val LAST_DEVICE_NAME_DRAFT = "sync_last_device_name_draft"
@@ -78,6 +79,19 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         get() = db.getSetting(INBOX_ID)
         set(value) { if (value != null) db.setSetting(INBOX_ID, value) }
 
+    /** Stable identifier for THIS physical device/install, generated once and persisted —
+     * unlike [deviceId]/[inboxId] (both relay-assigned, both replaced by `selfHealInbox` on
+     * re-registration), this never changes for the lifetime of this vault. Carried on every
+     * device_hello ([SyncManager.sendHello]/`sendPeerIntroduction`) so peers can recognize "same
+     * device, new inbox_id" after a self-heal instead of adding a duplicate peer entry — added
+     * 2026-10-27 after live testing surfaced duplicate peer rows (e.g. two "Samsung real"
+     * entries) following a relay-side inbox loss and self-heal. Not cleared by [clearAll]:
+     * rejoining the same install should keep announcing the same device identity. */
+    val clientDeviceUid: String
+        get() = db.getSetting(CLIENT_DEVICE_UID) ?: UUID.randomUUID().toString().also {
+            db.setSetting(CLIENT_DEVICE_UID, it)
+        }
+
     var deviceName: String?
         get() = db.getSetting(DEVICE_NAME)
         set(value) { if (value != null) db.setSetting(DEVICE_NAME, value) }
@@ -123,8 +137,14 @@ class SyncStore(private val db: VaultStorage, private val dek: ByteArray) {
         } ?: emptyList()
         set(value) = db.setSetting(PEERS, json.encodeToString(ListSerializer(SyncPeer.serializer()), value))
 
+    /** Keyed primarily by [SyncPeer.inboxId], but a non-null [SyncPeer.deviceUid] also drops any
+     * OTHER existing row sharing that same deviceUid — this is what lets a device_hello sent
+     * after self-heal (same deviceUid, new inboxId) replace the stale old-inboxId row for that
+     * device instead of leaving both in the list (see [clientDeviceUid]'s doc comment). */
     fun upsertPeer(peer: SyncPeer) {
-        val updated = peers.filterNot { it.inboxId == peer.inboxId } + peer
+        val updated = peers.filterNot {
+            it.inboxId == peer.inboxId || (peer.deviceUid != null && it.deviceUid == peer.deviceUid)
+        } + peer
         peers = updated
     }
 
