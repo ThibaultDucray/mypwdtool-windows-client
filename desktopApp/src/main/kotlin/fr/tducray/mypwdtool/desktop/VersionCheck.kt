@@ -10,17 +10,21 @@ import java.net.URI
 /** Single source of truth for the running app's own version — also shown in Settings' About
  * section (`AboutRow("Version", ...)`). Plain string compared field-by-field against
  * [VersionInfo.latest] by [compareVersions]; keep this in sync with `appVersion` in
- * `build.gradle.kts` (already "1.8.0"), with `APP_VERSION` in androidApp's own AppVersion.kt
- * (also "1.8"), and with the Swift app's `MARKETING_VERSION` (also "1.8") — decided 2026-08-10
- * that all platforms should carry the same version number rather than Windows trailing behind at
- * "0.9.1" while macOS/iOS show "1.0". Bumped to 1.2 on 2026-09-07 (multi-vault + biometric unlock
- * on Android, multi-vault on desktop); bumped to 1.3 on 2026-09-16 (live Lemon Squeezy
- * payments on Windows, MSIX Store packaging); bumped to 1.6 (build 14) on 2026-09-25 to align
- * with the Swift app's own version bump; bumped to 1.7 on 2026-10-01 for the 55s long-poll switch
- * (see SyncManager.kt's poll-loop doc comment); bumped to 1.8 on 2026-10-27 for the relay-inbox
- * self-heal (NotFound/TokenExpired/Unauthorized now re-register instead of requiring a manual
- * re-pair — see SyncManager.kt's selfHealInbox doc comment). */
-internal const val APP_VERSION = "1.8"
+ * `build.gradle.kts` (already "1.8.1") and with `APP_VERSION` in androidApp's own AppVersion.kt
+ * (also "1.8.1") — decided 2026-08-10 that all platforms should normally carry the same version
+ * number rather than Windows trailing behind at "0.9.1" while macOS/iOS show "1.0". That held
+ * through 1.8; the Swift app (macOS/iOS) stayed on 1.8 for this release (decided 2026-10-27),
+ * since 1.8.1 here is Android/Windows-only — the relay self-heal duplicate-peer fix only touches
+ * the Kotlin client, nothing Swift-side needed changing. Bumped to 1.2 on 2026-09-07 (multi-vault
+ * + biometric unlock on Android, multi-vault on desktop); bumped to 1.3 on 2026-09-16 (live Lemon
+ * Squeezy payments on Windows, MSIX Store packaging); bumped to 1.6 (build 14) on 2026-09-25 to
+ * align with the Swift app's own version bump; bumped to 1.7 on 2026-10-01 for the 55s long-poll
+ * switch (see SyncManager.kt's poll-loop doc comment); bumped to 1.8 on 2026-10-27 for the
+ * relay-inbox self-heal (NotFound/TokenExpired/Unauthorized now re-register instead of requiring
+ * a manual re-pair — see SyncManager.kt's selfHealInbox doc comment); bumped to 1.8.1 the same day
+ * for the self-heal duplicate-peer fix (previousInboxId — see SyncManager.kt's applyDeviceHello
+ * doc comment). */
+internal const val APP_VERSION = "1.8.1"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site
