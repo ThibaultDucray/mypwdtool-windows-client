@@ -11,7 +11,7 @@ private const val HOST_NAME = "fr.tducray.mypwdtool.chromehost"
 private const val BUNDLED_RESOURCE_PREFIX = "chromehost-dist/"
 
 /**
- * Registers `:chromeHost` as a Chrome native-messaging host on Windows — the self-registration
+ * Registers the chromeHost-go binary as a Chrome native-messaging host on Windows — the self-registration
  * approach chosen over baking it into the MSI installer (see `desktopApp/build.gradle.kts`'s
  * `bundleChromeHost` task doc comment and `project_roadmap.md` memory's 2026-07-29 scoping note).
  *
@@ -22,16 +22,13 @@ private const val BUNDLED_RESOURCE_PREFIX = "chromehost-dist/"
  * signed with that same key.
  *
  * The native-messaging host itself is the Go binary at ../chromehost-go (built by
- * desktopApp/build.gradle.kts's bundleChromeHost task), not the old :chromeHost Kotlin/JVM
- * module — switched 2026-10-27 after that module's system-JRE dependency was confirmed live (in
+ * desktopApp/build.gradle.kts's bundleChromeHost task) — replaced a Kotlin/JVM `:chromeHost`
+ * Gradle module on 2026-10-27 after that module's system-JRE dependency was confirmed live (in
  * Windows Sandbox, and by a customer report) to fail native-messaging launch on any clean Windows
- * machine with no Java installed, even though the main desktopApp itself bundles its own JRE.
- *
- * NOT tested against a real Chrome install — this repo's development happens on macOS; the
- * loopback-socket protocol and JSON action vocabulary are verified by the shared module's own
- * logic/tests and chromehost-go's own protocol-level test, but the actual "does Windows registry
- * lookup + this binary actually get Chrome to spawn it" round trip needs a real Windows + Chrome
- * test.
+ * machine with no Java installed, even though the main desktopApp itself bundles its own JRE. The
+ * full "Windows registry lookup → Chrome spawns this binary → loopback socket round trip" flow
+ * was verified end-to-end in a clean Windows Sandbox the same day; the old module was deleted
+ * once that confirmed clean.
  */
 object NativeHostInstaller {
 
@@ -78,7 +75,7 @@ object NativeHostInstaller {
 
     /** Extracts the bundled chromeHost distribution (see `bundleChromeHost` Gradle task) to
      * `~/.mypwdtool/chromehost/`, overwriting on every call — cheap, and keeps it in sync with
-     * whatever version of :chromeHost shipped with the currently-running app. */
+     * whatever version of the chromeHost binary shipped with the currently-running app. */
     fun extractDistribution(): File {
         installDir.mkdirs()
         val classLoader = NativeHostInstaller::class.java.classLoader

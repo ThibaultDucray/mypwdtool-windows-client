@@ -33,21 +33,21 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 }
 
-// Builds the native-messaging host as a single static Go binary (source at ../chromehost-go,
-// NOT the old :chromeHost Kotlin/JVM module — kept in the repo only until this is verified
-// end-to-end on real Windows+Chrome, see its own module-level doc comment) and bundles it as a
-// plain resource inside this app's own jar — NativeHostInstaller.kt extracts it to disk and
-// points the Windows registry's NativeMessagingHosts key at the extracted binary on first launch.
+// Builds the native-messaging host as a single static Go binary (source at ../chromehost-go) and
+// bundles it as a plain resource inside this app's own jar — NativeHostInstaller.kt extracts it
+// to disk and points the Windows registry's NativeMessagingHosts key at the extracted binary on
+// first launch.
 //
-// Switched from the Kotlin/JVM :chromeHost module to Go 2026-10-27: Chrome launches this process
-// directly, and the Kotlin version needed a system-installed JRE just to start — reproduced live
-// in Windows Sandbox (and by a customer report) as "Error when communicating with the native
-// messaging host" on any machine without one, even though the main desktopApp itself needs no
-// such thing (it bundles its own JRE via jpackage — see nativeDistributions below). A single
-// static Go binary has no runtime dependency at all, and its near-instant cold start matters
-// here specifically: Chrome spawns this process fresh for every single native-messaging call
-// (see chromehost-go/main.go's doc comment), so JVM startup overhead was being paid on every
-// autofill/save, not just once at app launch.
+// Was a Kotlin/JVM `:chromeHost` Gradle module until 2026-10-27, replaced after a live bug:
+// Chrome launches this process directly, and the JVM version needed a system-installed JRE just
+// to start — reproduced in Windows Sandbox (and by a customer report) as "Error when
+// communicating with the native messaging host" on any machine without one, even though the main
+// desktopApp itself needs no such thing (it bundles its own JRE via jpackage — see
+// nativeDistributions below). Verified fixed end-to-end in a clean Windows Sandbox 2026-10-27; the
+// old module was deleted the same day. A single static Go binary has no runtime dependency at
+// all, and its near-instant cold start matters here specifically: Chrome spawns this process
+// fresh for every single native-messaging call (see chromehost-go/main.go's doc comment), so JVM
+// startup overhead was being paid on every autofill/save, not just once at app launch.
 //
 // Built from source via `go build` rather than cross-compiled and committed as a binary, so each
 // platform's package build (this one included) always produces its own native binary from the
