@@ -23,8 +23,8 @@ android {
         // hand-kept APP_VERSION constant in AppVersion.kt — see that file's doc comment on why
         // it isn't read from BuildConfig instead); bump both together with every other platform's
         // version number.
-        versionCode = 17
-        versionName = "1.8.1"
+        versionCode = 18
+        versionName = "1.8.2"
     }
 
     buildFeatures {
@@ -112,6 +112,18 @@ dependencies {
     // setUserAuthenticationRequired — see BiometricVaultKeyStore.kt). BiometricPrompt requires a
     // FragmentActivity, hence MainActivity's superclass change alongside this.
     implementation("androidx.biometric:biometric:1.1.0")
+
+    // Explicit override of whatever androidx.fragment version Gradle would otherwise resolve
+    // (biometric:1.1.0's own transitive minimum left it at 1.2.5, confirmed via `./gradlew
+    // :androidApp:dependencies` — nothing else in the graph requested higher, even though
+    // activity-compose is pinned to a modern 1.9.3 above). Fragment 1.2.5 predates a real
+    // upstream fix (Fragment 1.3.1) for FragmentActivity.checkForValidRequestCode() rejecting
+    // request codes >= 0x10000 — exactly the codes androidx.activity's own ActivityResultRegistry
+    // generates for a SECOND (or later) registered launcher within the same FragmentActivity
+    // instance. Reproduced live 2026-10-29: "IllegalArgumentException: Can only use lower 16 bits
+    // for requestCode" crashing on BackupScreen's importLauncher.launch() (its second
+    // rememberLauncherForActivityResult, after exportLauncher) on a from-cold MainActivity.
+    implementation("androidx.fragment:fragment-ktx:1.8.9")
 
     // Pure-Java QR code generation for the "Add a device" pairing-code display — matches
     // desktopApp's own choice for the same feature (see its build.gradle.kts comment). Also
