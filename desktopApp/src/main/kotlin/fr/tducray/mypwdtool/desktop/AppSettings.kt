@@ -13,6 +13,9 @@ val APP_LANGUAGE_OPTIONS = listOf(
     "fr" to "Français",
     "de" to "Deutsch",
     "es" to "Español",
+    "it" to "Italiano",
+    "nl" to "Nederlands",
+    "pt" to "Português",
 )
 
 /**

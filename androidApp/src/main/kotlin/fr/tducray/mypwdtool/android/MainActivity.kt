@@ -2020,6 +2020,9 @@ private val APP_LANGUAGE_OPTIONS = listOf(
     "fr" to "Français",
     "de" to "Deutsch",
     "es" to "Español",
+    "it" to "Italiano",
+    "nl" to "Nederlands",
+    "pt" to "Português",
 )
 
 private val PASSWORD_EXPIRY_DAY_OPTIONS = listOf(1, 3, 7, 14, 30, 60, 90)
