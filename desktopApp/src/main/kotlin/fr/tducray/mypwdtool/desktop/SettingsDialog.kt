@@ -203,7 +203,14 @@ fun SettingsDialog(
                         db.setSetting("${browser.name.lowercase()}_extension_id", customId)
                         statuses[browser.name] = NativeHostInstaller.install(browser, customId.ifBlank { null }).fold(
                             onSuccess = { registeredText },
-                            onFailure = { failedTemplate.replace("%s", it.message ?: "") },
+                            // Res.string.extension_failed is "Failed: %1$s" (a real positional
+                            // format placeholder, not a literal "%s" substring) — .format() is
+                            // required to substitute it; .replace("%s", ...) silently no-ops
+                            // since "%s" never actually occurs in "%1$s", leaving the raw
+                            // template literally shown to the user ("Failed: %1$s"). Reproduced
+                            // live 2026-10-30 registering the Firefox extension in Windows
+                            // Sandbox. Matches MainActivity.kt's correct sync_join_failed usage.
+                            onFailure = { failedTemplate.format(it.message ?: "") },
                         )
                     }
 
