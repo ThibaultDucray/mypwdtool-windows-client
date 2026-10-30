@@ -10,24 +10,25 @@ import java.net.URI
 /** Single source of truth for the running app's own version — also shown in Settings' About
  * section (`AboutRow("Version", ...)`). Plain string compared field-by-field against
  * [VersionInfo.latest] by [compareVersions]; keep this in sync with `appVersion` in
- * `build.gradle.kts` (already "1.8.2") — decided 2026-08-10 that all platforms should normally
+ * `build.gradle.kts` (already "1.8.4") — decided 2026-08-10 that all platforms should normally
  * carry the same version number rather than Windows trailing behind at "0.9.1" while macOS/iOS
- * show "1.0". That held through 1.8; starting with 1.8.1 this desktop build has been diverging
- * from the other platforms on patch releases that only touch desktopApp-specific code — 1.8.2 is
- * Windows-only (the chromeHost native-messaging host rewrite, see bundleChromeHost's doc comment
- * in this module's build.gradle.kts; androidApp has no Chrome-extension/native-messaging
- * component at all, so it stays on 1.8.1, and Swift/macOS-iOS stays on 1.8). Bumped to 1.2 on
- * 2026-09-07 (multi-vault + biometric unlock on Android, multi-vault on desktop); bumped to 1.3 on
- * 2026-09-16 (live Lemon Squeezy payments on Windows, MSIX Store packaging); bumped to 1.6 (build
- * 14) on 2026-09-25 to align with the Swift app's own version bump; bumped to 1.7 on 2026-10-01
- * for the 55s long-poll switch (see SyncManager.kt's poll-loop doc comment); bumped to 1.8 on
- * 2026-10-27 for the relay-inbox self-heal (NotFound/TokenExpired/Unauthorized now re-register
- * instead of requiring a manual re-pair — see SyncManager.kt's selfHealInbox doc comment); bumped
- * to 1.8.1 the same day for the self-heal duplicate-peer fix (previousInboxId — see
- * SyncManager.kt's applyDeviceHello doc comment); bumped to 1.8.2 the same day for the Go
- * chromeHost rewrite (fixes native-messaging host launch failing on machines with no
- * system-installed Java). */
-internal const val APP_VERSION = "1.8.2"
+ * show "1.0". That held through 1.8; 1.8.1/1.8.2 diverged across platforms on patch releases that
+ * only touched platform-specific code (see each bump's own note below) — by 1.8.4 all four
+ * platforms happen to be aligned again (Swift also bumped to 1.8.4, skipping 1.8.3, for the new
+ * App Store listing languages — see project_release_1_8_status.md memory), though that's
+ * incidental, not a restored guarantee. Bumped to 1.2 on 2026-09-07 (multi-vault + biometric
+ * unlock on Android, multi-vault on desktop); bumped to 1.3 on 2026-09-16 (live Lemon Squeezy
+ * payments on Windows, MSIX Store packaging); bumped to 1.6 (build 14) on 2026-09-25 to align
+ * with the Swift app's own version bump; bumped to 1.7 on 2026-10-01 for the 55s long-poll switch
+ * (see SyncManager.kt's poll-loop doc comment); bumped to 1.8 on 2026-10-27 for the relay-inbox
+ * self-heal (NotFound/TokenExpired/Unauthorized now re-register instead of requiring a manual
+ * re-pair — see SyncManager.kt's selfHealInbox doc comment); bumped to 1.8.1 the same day for the
+ * self-heal duplicate-peer fix (previousInboxId — see SyncManager.kt's applyDeviceHello doc
+ * comment); bumped to 1.8.2 the same day for the Go chromeHost rewrite (fixes native-messaging
+ * host launch failing on machines with no system-installed Java); bumped to 1.8.4 on 2026-10-30
+ * for the new App Store/Play Store metadata languages (es-MX, it, nl-NL, pt-PT) — no code change,
+ * version-only bump requested alongside that listing work. */
+internal const val APP_VERSION = "1.8.4"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site
