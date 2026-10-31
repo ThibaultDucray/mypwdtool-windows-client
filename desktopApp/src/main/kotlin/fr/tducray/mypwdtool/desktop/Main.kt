@@ -17,6 +17,9 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
@@ -1364,15 +1367,23 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
             Column(Modifier.verticalScroll(syncScrollState).padding(end = 8.dp)) {
                 SectionLabel(stringResource(Res.string.sync_this_device))
                 SectionCard {
+                    val nameDirty = nameDraft.isNotBlank() && nameDraft != syncStore.deviceName
+                    fun commitName() {
+                        if (nameDirty) syncManager.renameDevice(nameDraft)
+                    }
                     FieldBox(
                         label = stringResource(Res.string.field_name),
                         value = nameDraft,
                         onValueChange = { nameDraft = it },
-                        onFocusChanged = { focus ->
-                            if (!focus.isFocused && nameDraft.isNotBlank() && nameDraft != syncStore.deviceName) {
-                                syncManager.renameDevice(nameDraft)
+                        onFocusChanged = { focus -> if (!focus.isFocused) commitName() },
+                        onImeDone = { commitName() },
+                        trailing = if (nameDirty) {
+                            {
+                                SmallIconButton(onClick = { commitName() }) {
+                                    Icon(Icons.Filled.Check, contentDescription = stringResource(Res.string.common_save), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                }
                             }
-                        },
+                        } else null,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(Res.string.sync_server_label), style = MaterialTheme.typography.labelSmall, color = fieldLabelColor)
@@ -2730,6 +2741,7 @@ internal fun CompactTextField(
     placeholder: String? = null,
     isPassword: Boolean = false,
     textStyle: TextStyle = TextStyle.Default,
+    onImeDone: (() -> Unit)? = null,
 ) {
     Box(modifier, contentAlignment = Alignment.CenterStart) {
         BasicTextField(
@@ -2739,6 +2751,8 @@ internal fun CompactTextField(
             textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = if (onImeDone != null) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
+            keyboardActions = KeyboardActions(onDone = { onImeDone?.invoke() }),
             modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         )
         if (value.isEmpty() && placeholder != null) {
@@ -2754,6 +2768,7 @@ internal fun FieldBox(
     onValueChange: (String) -> Unit,
     isPassword: Boolean = false,
     onFocusChanged: ((androidx.compose.ui.focus.FocusState) -> Unit)? = null,
+    onImeDone: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -2772,6 +2787,7 @@ internal fun FieldBox(
                 onValueChange = onValueChange,
                 isPassword = isPassword,
                 textStyle = MaterialTheme.typography.bodyMedium,
+                onImeDone = onImeDone,
                 modifier = Modifier.weight(1f).let {
                     if (onFocusChanged != null) it.onFocusChanged(onFocusChanged) else it
                 },
