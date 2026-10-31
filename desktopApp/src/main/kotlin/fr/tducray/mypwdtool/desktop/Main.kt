@@ -1368,8 +1368,13 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
                 SectionLabel(stringResource(Res.string.sync_this_device))
                 SectionCard {
                     val nameDirty = nameDraft.isNotBlank() && nameDraft != syncStore.deviceName
+                    val relayRenameFailedText = stringResource(Res.string.sync_rename_relay_failed)
                     fun commitName() {
-                        if (nameDirty) syncManager.renameDevice(nameDraft)
+                        if (nameDirty) {
+                            syncManager.renameDevice(nameDraft) { _ ->
+                                scope.launch { errorMessage = relayRenameFailedText }
+                            }
+                        }
                     }
                     FieldBox(
                         label = stringResource(Res.string.field_name),

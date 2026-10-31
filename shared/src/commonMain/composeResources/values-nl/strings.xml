@@ -206,6 +206,7 @@
     <string name="sync_disable_confirm_title">Synchronisatie uitschakelen?</string>
     <string name="sync_disable_confirm_body">Dit apparaat verlaat de groep en roteert de gedeelde sleutel, zodat het toekomstig synchronisatieverkeer niet meer kan ontsleutelen. Je lokale items blijven bewaard — alleen synchronisatie wordt beïnvloed.</string>
     <string name="sync_leave_requires_connection">Kon de relay niet bereiken om de groep te informeren. Synchronisatie is nog actief — probeer het opnieuw zodra het netwerk beschikbaar is.</string>
+    <string name="sync_rename_relay_failed">De nieuwe naam kon niet op de server worden opgeslagen. Er wordt opnieuw geprobeerd, maar andere apparaten zien hem mogelijk nog niet.</string>
     <string name="sync_disable_sync">Synchronisatie uitschakelen</string>
     <string name="sync_disconnecting">Verbinding verbreken…</string>
     <string name="sync_disconnect_confirm_title">Verbinding met synchronisatiegroep verbreken?</string>

@@ -468,8 +468,11 @@ class SyncManager(
      * peers actually display), so both need updating for the rename to be visible everywhere.
      * Resetting `lastHeartbeatSentAt` and kicking the engine makes the peer-facing heartbeat go
      * out now instead of up to 30 minutes away (matches the same fix in Swift's
-     * SyncManager.swift). */
-    fun renameDevice(newName: String) {
+     * SyncManager.swift). [onRelayError] lets a caller surface the PATCH failure in the UI —
+     * previously this was only a `println`, which is invisible in a packaged desktop app with no
+     * attached console, so a failed PATCH (expired token, relay down, stale server build missing
+     * this endpoint) looked identical to success. */
+    fun renameDevice(newName: String, onRelayError: ((Exception) -> Unit)? = null) {
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
         store.deviceName = trimmed
@@ -482,6 +485,7 @@ class SyncManager(
                     // Best-effort: the relay's copy is diagnostics-only, so a failed PATCH here
                     // (offline, transient error) shouldn't block the peer-facing rename below.
                     println("[Sync] relay device rename failed (non-fatal): $e")
+                    onRelayError?.invoke(e)
                 }
             }
         }
