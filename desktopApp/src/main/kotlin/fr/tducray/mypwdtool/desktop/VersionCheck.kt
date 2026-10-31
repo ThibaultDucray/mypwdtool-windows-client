@@ -27,8 +27,10 @@ import java.net.URI
  * comment); bumped to 1.8.2 the same day for the Go chromeHost rewrite (fixes native-messaging
  * host launch failing on machines with no system-installed Java); bumped to 1.8.4 on 2026-10-30
  * for the new App Store/Play Store metadata languages (es-MX, it, nl-NL, pt-PT) — no code change,
- * version-only bump requested alongside that listing work. */
-internal const val APP_VERSION = "1.8.4"
+ * version-only bump requested alongside that listing work; bumped to 1.8.5 on 2026-10-31 for the
+ * sync dialog's device-name rename fix (visible confirm button + Enter-key commit, see
+ * SyncStatusDialog's FieldBox call). */
+internal const val APP_VERSION = "1.8.5"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site
