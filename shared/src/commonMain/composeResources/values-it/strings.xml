@@ -207,6 +207,7 @@
     <string name="sync_disable_confirm_body">Questo dispositivo lascerà il gruppo e ruoterà la chiave condivisa in modo da non poter più decifrare il traffico di sincronizzazione futuro. Le tue voci locali vengono conservate — viene interessata solo la sincronizzazione.</string>
     <string name="sync_leave_requires_connection">Impossibile contattare il relay per avvisare il gruppo. La sincronizzazione è ancora attiva — riprova quando la rete è disponibile.</string>
     <string name="sync_rename_relay_failed">Non è stato possibile salvare il nuovo nome sul server. Verrà riprovato, ma altri dispositivi potrebbero non vederlo ancora.</string>
+    <string name="sync_disable_relay_failed">Impossibile contattare il relay per revocare l'accesso di questo dispositivo. La sincronizzazione è ancora attiva — riprova quando la rete è disponibile.</string>
     <string name="sync_disable_sync">Disattiva sincronizzazione</string>
     <string name="sync_disconnecting">Disconnessione in corso…</string>
     <string name="sync_disconnect_confirm_title">Disconnettersi dal gruppo di sincronizzazione?</string>

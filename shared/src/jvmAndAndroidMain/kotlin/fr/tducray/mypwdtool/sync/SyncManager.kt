@@ -224,10 +224,29 @@ class SyncManager(
     }
 
     /** The actual local-leave step, shared between [leaveGroup]'s immediate-success path and its
-     * queued retry's eventual success path. */
+     * queued retry's eventual success path. Deregisters this device's credentials with the relay
+     * (cascade-deletes its inbox and both tokens server-side — see relay's DeleteDevice) and ONLY
+     * clears local state once that's confirmed, instead of the previous fire-and-forget
+     * best-effort catch — otherwise a failed deregister (offline, transient error) would still
+     * leave this device "left" locally while the relay kept honoring its sendToken/recvToken and
+     * the pairing code's sgk/inboxId until their TTL naturally expired, defeating the whole point
+     * of leaving/disabling sync as a stolen-pairing-code mitigation. [RelayError.NotFound]/
+     * [RelayError.Unauthorized]/[RelayError.TokenExpired] are treated as already-gone (nothing
+     * left to revoke) rather than failures. */
     private suspend fun finishLeavingGroup(sendToken: String?) {
         if (sendToken != null) {
-            try { client.deregisterDevice(sendToken) } catch (e: Exception) { /* best-effort */ }
+            try {
+                client.deregisterDevice(sendToken)
+            } catch (e: RelayError.NotFound) {
+                // Already gone server-side — fine, proceed with the local leave.
+            } catch (e: RelayError.Unauthorized) {
+                // Already gone server-side — fine, proceed with the local leave.
+            } catch (e: RelayError.TokenExpired) {
+                // Already gone server-side — fine, proceed with the local leave.
+            } catch (e: Exception) {
+                println("[Sync] deregisterDevice failed — staying in the group, no automatic retry: $e")
+                throw SyncError.DisableRequiresConnection
+            }
         }
         stopEngine()
         store.clearAll()

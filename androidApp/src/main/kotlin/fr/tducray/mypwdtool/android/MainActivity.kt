@@ -676,6 +676,9 @@ private fun VaultScreen(
                 // (see its own doc comment); if that doesn't land before the app quits, this
                 // check just runs again on next launch. Not logged as expired until it actually
                 // leaves.
+            } catch (e: fr.tducray.mypwdtool.sync.SyncError.DisableRequiresConnection) {
+                // Relay deregistration failed (offline/transient) — same as above, this check
+                // just runs again next launch until it actually succeeds.
             }
         }
     }
@@ -2949,6 +2952,7 @@ private fun SyncStatusScreen(
     var isSyncing by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val leaveRequiresConnectionText = stringResource(Res.string.sync_leave_requires_connection)
+    val disableRequiresConnectionText = stringResource(Res.string.sync_disable_relay_failed)
 
     Scaffold(
         topBar = {
@@ -3099,6 +3103,8 @@ private fun SyncStatusScreen(
                             onDisabled()
                         } catch (e: fr.tducray.mypwdtool.sync.SyncError.LeaveRequiresConnection) {
                             errorMessage = leaveRequiresConnectionText
+                        } catch (e: fr.tducray.mypwdtool.sync.SyncError.DisableRequiresConnection) {
+                            errorMessage = disableRequiresConnectionText
                         } finally {
                             isDisabling = false
                         }

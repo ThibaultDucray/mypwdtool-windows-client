@@ -1356,6 +1356,7 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
     var nameDraft by remember { mutableStateOf(syncStore.deviceName ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val leaveRequiresConnectionText = stringResource(Res.string.sync_leave_requires_connection)
+    val disableRequiresConnectionText = stringResource(Res.string.sync_disable_relay_failed)
 
     AlertDialog(
         onDismissRequest = { if (!isLeaving) onDismiss() },
@@ -1542,6 +1543,8 @@ private fun SyncStatusDialog(syncStore: SyncStore, syncManager: SyncManager, lic
                                 onDismiss()
                             } catch (e: fr.tducray.mypwdtool.sync.SyncError.LeaveRequiresConnection) {
                                 errorMessage = leaveRequiresConnectionText
+                            } catch (e: fr.tducray.mypwdtool.sync.SyncError.DisableRequiresConnection) {
+                                errorMessage = disableRequiresConnectionText
                             } finally {
                                 isLeaving = false
                             }

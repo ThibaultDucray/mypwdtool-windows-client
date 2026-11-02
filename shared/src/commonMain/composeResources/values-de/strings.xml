@@ -207,6 +207,7 @@
     <string name="sync_disable_confirm_body">Dieses Gerät verlässt die Gruppe und rotiert den gemeinsamen Schlüssel, sodass es künftigen Synchronisierungsverkehr nicht mehr entschlüsseln kann. Ihre lokalen Einträge bleiben erhalten — nur die Synchronisierung ist betroffen.</string>
     <string name="sync_leave_requires_connection">Der Relay konnte nicht erreicht werden, um die Gruppe zu benachrichtigen. Die Synchronisierung ist weiterhin aktiv — versuchen Sie es erneut, sobald das Netzwerk verfügbar ist.</string>
     <string name="sync_rename_relay_failed">Der neue Name konnte nicht auf dem Server gespeichert werden. Es wird erneut versucht, aber andere Geräte sehen ihn möglicherweise noch nicht.</string>
+    <string name="sync_disable_relay_failed">Der Relay konnte nicht erreicht werden, um den Zugriff dieses Geräts zu widerrufen. Die Synchronisierung ist weiterhin aktiv — versuchen Sie es erneut, sobald das Netzwerk verfügbar ist.</string>
     <string name="sync_disable_sync">Synchronisierung deaktivieren</string>
     <string name="sync_disconnecting">Wird getrennt…</string>
     <string name="sync_disconnect_confirm_title">Von der Synchronisierungsgruppe trennen?</string>

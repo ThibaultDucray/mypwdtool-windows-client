@@ -207,6 +207,7 @@
     <string name="sync_disable_confirm_body">Este dispositivo irá abandonar o grupo e rodar a chave partilhada, deixando de poder desencriptar o tráfego de sincronização futuro. As suas entradas locais são mantidas — apenas a sincronização é afetada.</string>
     <string name="sync_leave_requires_connection">Não foi possível contactar o relay para avisar o grupo. A sincronização continua ativa — tente novamente quando a rede estiver disponível.</string>
     <string name="sync_rename_relay_failed">Não foi possível guardar o novo nome no servidor. Será feita uma nova tentativa, mas outros dispositivos podem ainda não o ver.</string>
+    <string name="sync_disable_relay_failed">Não foi possível contactar o relay para revogar o acesso deste dispositivo. A sincronização continua ativa — tente novamente quando a rede estiver disponível.</string>
     <string name="sync_disable_sync">Desativar sincronização</string>
     <string name="sync_disconnecting">A desligar…</string>
     <string name="sync_disconnect_confirm_title">Desligar do grupo de sincronização?</string>

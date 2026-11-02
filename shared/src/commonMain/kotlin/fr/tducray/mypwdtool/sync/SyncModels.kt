@@ -163,4 +163,7 @@ sealed class SyncError(message: String) : Exception(message) {
     object LeaveRequiresConnection : SyncError(
         "Couldn't reach the relay to notify the group — check your connection and try again. Sync is still active."
     )
+    object DisableRequiresConnection : SyncError(
+        "Couldn't reach the relay to revoke this device's access — check your connection and try again. Sync is still active."
+    )
 }
