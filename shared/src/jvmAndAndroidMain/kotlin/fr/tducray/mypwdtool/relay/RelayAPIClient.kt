@@ -203,6 +203,20 @@ class RelayAPIClient(
     }
 
     private fun performBlockingRequest(spec: RequestSpec, onConnection: (HttpURLConnection) -> Unit): String {
+        // Standard OpenJDK's HttpURLConnection hardcodes an allow-list of methods that excludes
+        // PATCH (JDK-7023363, still open as of JDK 21) — `requestMethod = "PATCH"` throws
+        // ProtocolException here even though the exact same Kotlin source runs fine on Android,
+        // whose own HttpURLConnection implementation has no such restriction. The usual
+        // workaround (reflectively overriding the private `method` field) is blocked by the
+        // module system by default ("module java.base does not \"opens java.net\"") unless the
+        // launcher passes `--add-opens`, which this app's jpackage config doesn't, so PATCH is
+        // sent over a hand-rolled HTTPS request instead — every other method still goes through
+        // HttpURLConnection unchanged.
+        if (spec.method == "PATCH") {
+            val (statusCode, retryAfterHeader, body) = performRawPatchRequest(spec)
+            return resolveResponse(statusCode, retryAfterHeader) { body }
+        }
+
         val connection = try {
             (URI.create(spec.url).toURL().openConnection() as HttpURLConnection).apply {
                 requestMethod = spec.method
@@ -228,10 +242,20 @@ class RelayAPIClient(
         fun readBody(stream: java.io.InputStream?): String =
             stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
 
-        return when (statusCode) {
-            in 200..299 -> readBody(connection.inputStream)
+        val retryAfterHeader = connection.getHeaderField("Retry-After")
+        return resolveResponse(statusCode, retryAfterHeader) {
+            readBody(if (statusCode in 200..299) connection.inputStream else connection.errorStream)
+        }
+    }
+
+    /** Shared success/error-mapping logic for both the [HttpURLConnection] path and
+     * [performRawPatchRequest] — [bodyProvider] is lazy so it's only read once, for whichever
+     * status branch needs it. */
+    private fun resolveResponse(statusCode: Int, retryAfterHeader: String?, bodyProvider: () -> String): String =
+        when (statusCode) {
+            in 200..299 -> bodyProvider()
             401 -> {
-                val responseBody = readBody(connection.errorStream)
+                val responseBody = bodyProvider()
                 val code = try {
                     json.decodeFromString(RelayApiErrorEnvelope.serializer(), responseBody).error.code
                 } catch (e: Exception) {
@@ -244,11 +268,105 @@ class RelayAPIClient(
                 }
             }
             404 -> throw RelayError.NotFound
-            429 -> {
-                val retryAfter = connection.getHeaderField("Retry-After")?.toIntOrNull() ?: 60
-                throw RelayError.RateLimited(retryAfterSeconds = retryAfter)
+            429 -> throw RelayError.RateLimited(retryAfterSeconds = retryAfterHeader?.toIntOrNull() ?: 60)
+            else -> throw RelayError.ServerError(statusCode, bodyProvider())
+        }
+
+    private data class RawHttpResponse(val statusCode: Int, val retryAfterHeader: String?, val body: String)
+
+    /** Hand-rolled HTTPS/1.1 request/response for PATCH only — see the doc comment at its call
+     * site in [performBlockingRequest] for why. [RequestSpec.url] is always `baseUrl` (fixed,
+     * always https, no query string) plus a literal path for every PATCH call in this class, so
+     * this doesn't need to handle query strings, redirects, or plain http. */
+    private fun performRawPatchRequest(spec: RequestSpec): RawHttpResponse {
+        val uri = URI.create(spec.url)
+        require(uri.scheme == "https") { "performRawPatchRequest only supports https" }
+        val host = uri.host
+        val port = if (uri.port != -1) uri.port else 443
+        val path = uri.rawPath.ifEmpty { "/" } + (uri.rawQuery?.let { "?$it" } ?: "")
+        val bodyBytes = spec.body?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+
+        val socket = try {
+            (javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket).apply {
+                soTimeout = spec.timeoutMs
+                connect(java.net.InetSocketAddress(host, port), spec.timeoutMs)
+                startHandshake()
             }
-            else -> throw RelayError.ServerError(statusCode, readBody(connection.errorStream))
+        } catch (e: Exception) {
+            throw RelayError.NetworkError(e)
+        }
+
+        return try {
+            socket.outputStream.let { out ->
+                val requestLine = "${spec.method} $path HTTP/1.1\r\n"
+                val headerLines = buildString {
+                    append("Host: ").append(host).append("\r\n")
+                    spec.headers.forEach { (k, v) -> append(k).append(": ").append(v).append("\r\n") }
+                    append("Content-Length: ").append(bodyBytes.size).append("\r\n")
+                    append("Connection: close\r\n\r\n")
+                }
+                out.write(requestLine.toByteArray(Charsets.US_ASCII))
+                out.write(headerLines.toByteArray(Charsets.US_ASCII))
+                out.write(bodyBytes)
+                out.flush()
+            }
+
+            val input = java.io.BufferedInputStream(socket.inputStream)
+            fun readLine(): String {
+                val line = StringBuilder()
+                while (true) {
+                    val b = input.read()
+                    if (b == -1 || b == '\n'.code) break
+                    if (b != '\r'.code) line.append(b.toChar())
+                }
+                return line.toString()
+            }
+
+            val statusLine = readLine()
+            val statusCode = statusLine.split(" ").getOrNull(1)?.toIntOrNull()
+                ?: throw RelayError.NetworkError(IllegalStateException("Malformed status line: $statusLine"))
+
+            val responseHeaders = mutableMapOf<String, String>()
+            while (true) {
+                val line = readLine()
+                if (line.isEmpty()) break
+                val idx = line.indexOf(':')
+                if (idx > 0) responseHeaders[line.substring(0, idx).trim().lowercase()] = line.substring(idx + 1).trim()
+            }
+
+            val body = when {
+                responseHeaders["transfer-encoding"]?.lowercase()?.contains("chunked") == true -> {
+                    val out = java.io.ByteArrayOutputStream()
+                    while (true) {
+                        val sizeLine = readLine().substringBefore(';').trim()
+                        val chunkSize = sizeLine.toIntOrNull(16) ?: break
+                        if (chunkSize == 0) { readLine(); break }
+                        repeat(chunkSize) { out.write(input.read()) }
+                        readLine() // trailing CRLF after each chunk
+                    }
+                    out.toString(Charsets.UTF_8.name())
+                }
+                responseHeaders["content-length"]?.toIntOrNull()?.let { it > 0 } == true -> {
+                    val len = responseHeaders.getValue("content-length").toInt()
+                    val buf = ByteArray(len)
+                    var read = 0
+                    while (read < len) {
+                        val n = input.read(buf, read, len - read)
+                        if (n == -1) break
+                        read += n
+                    }
+                    String(buf, 0, read, Charsets.UTF_8)
+                }
+                else -> ""
+            }
+
+            RawHttpResponse(statusCode, responseHeaders["retry-after"], body)
+        } catch (e: RelayError) {
+            throw e
+        } catch (e: Exception) {
+            throw RelayError.NetworkError(e)
+        } finally {
+            try { socket.close() } catch (_: Exception) {}
         }
     }
 
