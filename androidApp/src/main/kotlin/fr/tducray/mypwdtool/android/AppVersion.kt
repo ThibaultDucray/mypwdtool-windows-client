@@ -22,5 +22,8 @@ package fr.tducray.mypwdtool.android
  * crash on BackupScreen's Import button; bumped to 1.8.4 (build 19, skipping 1.8.3 to stay
  * aligned with the other platforms' own skip) on 2026-10-30 for the new App Store/Play Store
  * metadata languages (es-MX, it, nl-NL, pt-PT) — no code change, version-only bump requested
- * alongside that listing work. */
-internal const val APP_VERSION = "1.8.4"
+ * alongside that listing work; bumped to 1.8.6 (build 20, skipping 1.8.5 to realign with the
+ * other platforms) on 2026-11-24 for the password generator's dialog-parenting fix, wrapping
+ * segmented-label fix, and oversized-control fix (see NewEntryDialog.kt/PasswordGeneratorDialog.kt
+ * in desktopApp, mirrored here). */
+internal const val APP_VERSION = "1.8.6"

@@ -29,8 +29,10 @@ import java.net.URI
  * for the new App Store/Play Store metadata languages (es-MX, it, nl-NL, pt-PT) — no code change,
  * version-only bump requested alongside that listing work; bumped to 1.8.5 on 2026-10-31 for the
  * sync dialog's device-name rename fix (visible confirm button + Enter-key commit, see
- * SyncStatusDialog's FieldBox call). */
-internal const val APP_VERSION = "1.8.5"
+ * SyncStatusDialog's FieldBox call); bumped to 1.8.6 on 2026-11-24 for the password generator's
+ * dialog-parenting fix, wrapping segmented-label fix, and oversized-control fix (see
+ * NewEntryDialog.kt/PasswordGeneratorDialog.kt). */
+internal const val APP_VERSION = "1.8.6"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site
