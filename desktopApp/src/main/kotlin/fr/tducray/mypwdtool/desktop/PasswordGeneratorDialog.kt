@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.tducray.mypwdtool.password.PassphraseLanguage
 import fr.tducray.mypwdtool.password.PasswordGenerator
@@ -83,9 +85,15 @@ fun PasswordGeneratorDialog(onDismiss: () -> Unit, onUse: (String) -> Unit) {
         regenerate()
     }
 
+    // Material3's default Switch/SegmentedButton/IconButton all reserve a 48dp minimum touch
+    // target, which made every row in this dialog noticeably taller than the app's own compact
+    // rows elsewhere (CompactTextField, SmallIconButton, …) — glaring once "New entry" and this
+    // dialog are visible side by side (reported live 2026-11-24). Dropping the minimum here only
+    // (not app-wide) shrinks those controls back down to their visual size.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.pwdgen_title)) },
+        title = { Text(stringResource(Res.string.pwdgen_title), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SelectionContainer {
@@ -134,6 +142,7 @@ fun PasswordGeneratorDialog(onDismiss: () -> Unit, onUse: (String) -> Unit) {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) }
         },
     )
+    }
 }
 
 /** Segmented-button label that stays on one line, shrinking its font instead of wrapping — see
@@ -257,7 +266,7 @@ private fun PassphraseOptionsSection(options: PasswordGeneratorOptions, update: 
 @Composable
 private fun LabeledSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-        Text(label)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.scale(0.8f))
     }
 }
