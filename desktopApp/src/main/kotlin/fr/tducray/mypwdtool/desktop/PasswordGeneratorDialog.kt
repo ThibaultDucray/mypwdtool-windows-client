@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.tducray.mypwdtool.password.PassphraseLanguage
 import fr.tducray.mypwdtool.password.PasswordGenerator
@@ -115,7 +116,7 @@ fun PasswordGeneratorDialog(onDismiss: () -> Unit, onUse: (String) -> Unit) {
                             selected = options.mode == mode,
                             onClick = { update(options.copy(mode = mode)) },
                             shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                        ) { Text(label) }
+                        ) { SegmentedLabel(label) }
                     }
                 }
 
@@ -132,6 +133,20 @@ fun PasswordGeneratorDialog(onDismiss: () -> Unit, onUse: (String) -> Unit) {
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) }
         },
+    )
+}
+
+/** Segmented-button label that stays on one line, shrinking its font instead of wrapping — see
+ * the Android version of this file for the reported bug (narrow widths wrap "Passphrase" and
+ * full language names to 2 lines, ballooning the dialog's height). */
+@Composable
+private fun SegmentedLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -154,7 +169,7 @@ private fun RandomOptionsSection(options: PasswordGeneratorOptions, update: (Pas
                     selected = options.specialLevel == level,
                     onClick = { update(options.copy(specialLevel = level)) },
                     shape = SegmentedButtonDefaults.itemShape(index, levels.size),
-                ) { Text(label) }
+                ) { SegmentedLabel(label) }
             }
         }
         Text(
@@ -220,7 +235,7 @@ private fun PassphraseOptionsSection(options: PasswordGeneratorOptions, update: 
                     selected = options.language == lang,
                     onClick = { update(options.copy(language = lang)) },
                     shape = SegmentedButtonDefaults.itemShape(index, langs.size),
-                ) { Text(lang.displayName) }
+                ) { SegmentedLabel(lang.code.uppercase()) }
             }
         }
         Text(stringResource(Res.string.pwdgen_separator), style = MaterialTheme.typography.labelLarge)
@@ -231,7 +246,7 @@ private fun PassphraseOptionsSection(options: PasswordGeneratorOptions, update: 
                     selected = options.separator == sep,
                     onClick = { update(options.copy(separator = sep)) },
                     shape = SegmentedButtonDefaults.itemShape(index, seps.size),
-                ) { Text(label) }
+                ) { SegmentedLabel(label) }
             }
         }
         LabeledSwitch(stringResource(Res.string.pwdgen_capitalize_words), options.capitalizeWords) { update(options.copy(capitalizeWords = it)) }
