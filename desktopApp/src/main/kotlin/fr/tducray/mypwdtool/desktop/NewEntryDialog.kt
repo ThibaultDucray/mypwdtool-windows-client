@@ -286,12 +286,16 @@ fun NewEntryDialog(
                 }
             }
         }
-    }
 
-    if (showPasswordGenerator) {
-        PasswordGeneratorDialog(
-            onDismiss = { showPasswordGenerator = false },
-            onUse = { password = it; showPasswordGenerator = false },
-        )
+        // Must stay inside this DialogWindow's content, not after it: a dialog composed outside
+        // a DialogWindow's scope parents to the main app window's scene instead of this window's,
+        // leaving the generator floating over the main window while the "New entry" window itself
+        // stays non-interactive underneath (reported live 2026-11-24).
+        if (showPasswordGenerator) {
+            PasswordGeneratorDialog(
+                onDismiss = { showPasswordGenerator = false },
+                onUse = { password = it; showPasswordGenerator = false },
+            )
+        }
     }
 }
