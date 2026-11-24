@@ -443,4 +443,26 @@
     <string name="field_relay_server_url">Relay server URL</string>
     <string name="sync_paste_code_placeholder">Paste code here…</string>
     <string name="sync_paywall_activated_confirmation">Subscription active</string>
+    <string name="pwdgen_title">Password generator</string>
+    <string name="pwdgen_regenerate">Regenerate</string>
+    <string name="pwdgen_mode_random">Random</string>
+    <string name="pwdgen_mode_numeric">Numeric</string>
+    <string name="pwdgen_mode_passphrase">Passphrase</string>
+    <string name="pwdgen_length_fmt">Length: %1$d</string>
+    <string name="pwdgen_words_fmt">Words: %1$d</string>
+    <string name="pwdgen_uppercase">Uppercase (A-Z)</string>
+    <string name="pwdgen_lowercase">Lowercase (a-z)</string>
+    <string name="pwdgen_digits">Digits (0-9)</string>
+    <string name="pwdgen_special_chars">Special characters</string>
+    <string name="pwdgen_special_none">None</string>
+    <string name="pwdgen_special_simple">Simple</string>
+    <string name="pwdgen_special_complex">Complex</string>
+    <string name="pwdgen_special_legend">Simple: !?.@+-/=_  ·  Complex adds: #$%^&amp;*()[]{}|;:,&lt;&gt;~`"&apos;\</string>
+    <string name="pwdgen_numeric_hint">Digits only — for sites and card/PIN fields that don’t accept letters or symbols.</string>
+    <string name="pwdgen_separator">Separator</string>
+    <string name="pwdgen_sep_space">space</string>
+    <string name="pwdgen_capitalize_words">Capitalize words</string>
+    <string name="pwdgen_add_number">Add a number</string>
+    <string name="pwdgen_use_password">Use this password</string>
+    <string name="pwdgen_language">Language</string>
 </resources>

@@ -443,4 +443,26 @@
     <string name="field_relay_server_url">URL do servidor de relay</string>
     <string name="sync_paste_code_placeholder">Cole o código aqui…</string>
     <string name="sync_paywall_activated_confirmation">Subscrição ativa</string>
+    <string name="pwdgen_title">Gerador de palavras-passe</string>
+    <string name="pwdgen_regenerate">Regenerar</string>
+    <string name="pwdgen_mode_random">Aleatória</string>
+    <string name="pwdgen_mode_numeric">Numérica</string>
+    <string name="pwdgen_mode_passphrase">Frase-senha</string>
+    <string name="pwdgen_length_fmt">Comprimento: %1$d</string>
+    <string name="pwdgen_words_fmt">Palavras: %1$d</string>
+    <string name="pwdgen_uppercase">Maiúsculas (A-Z)</string>
+    <string name="pwdgen_lowercase">Minúsculas (a-z)</string>
+    <string name="pwdgen_digits">Dígitos (0-9)</string>
+    <string name="pwdgen_special_chars">Caracteres especiais</string>
+    <string name="pwdgen_special_none">Nenhum</string>
+    <string name="pwdgen_special_simple">Simples</string>
+    <string name="pwdgen_special_complex">Complexa</string>
+    <string name="pwdgen_special_legend">Simples: !?.@+-/=_  ·  Complexa adiciona: #$%^&amp;*()[]{}|;:,&lt;&gt;~`"&apos;\</string>
+    <string name="pwdgen_numeric_hint">Apenas dígitos — para sites e campos de cartão/PIN que não aceitam letras nem símbolos.</string>
+    <string name="pwdgen_separator">Separador</string>
+    <string name="pwdgen_sep_space">espaço</string>
+    <string name="pwdgen_capitalize_words">Iniciar com maiúscula</string>
+    <string name="pwdgen_add_number">Adicionar um número</string>
+    <string name="pwdgen_use_password">Usar esta palavra-passe</string>
+    <string name="pwdgen_language">Idioma</string>
 </resources>

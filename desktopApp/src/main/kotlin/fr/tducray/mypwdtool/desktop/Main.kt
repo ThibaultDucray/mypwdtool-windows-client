@@ -2150,6 +2150,7 @@ private fun EntryDetailPane(
     var passkeyUserHandle by remember(key) { mutableStateOf(dec(entry.encryptedPasskeyUserHandle, "passkeyUserHandle")) }
     var isFavorite by remember(key) { mutableStateOf(entry.isFavorite) }
     var showPassword by remember(key) { mutableStateOf(false) }
+    var showPasswordGenerator by remember(key) { mutableStateOf(false) }
     var showCvv by remember(key) { mutableStateOf(false) }
     var showPin by remember(key) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -2435,7 +2436,7 @@ private fun EntryDetailPane(
                             Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityText, modifier = Modifier.size(16.dp))
                         }
                         CopyIconButton(clipboard, password, onCopied = { securityLogger.log(SecurityEventType.PASSWORD_COPIED, detail = entry.name) })
-                        SmallIconButton(onClick = { isDirty = true; password = generatePassword() }) {
+                        SmallIconButton(onClick = { showPasswordGenerator = true }) {
                             Icon(Icons.Filled.Casino, contentDescription = generateText, modifier = Modifier.size(16.dp))
                         }
                     },
@@ -2619,6 +2620,13 @@ private fun EntryDetailPane(
                 showVaultTransfer = false
                 if (isMove) onDeleted() else onSaved(entry)
             },
+        )
+    }
+
+    if (showPasswordGenerator) {
+        PasswordGeneratorDialog(
+            onDismiss = { showPasswordGenerator = false },
+            onUse = { isDirty = true; password = it; showPasswordGenerator = false },
         )
     }
 }
@@ -2851,12 +2859,6 @@ internal fun CopyIconButton(clipboard: androidx.compose.ui.platform.ClipboardMan
 
 internal fun formatCardNumber(digits: String): String =
     digits.filter(Char::isDigit).chunked(4).joinToString(" ")
-
-internal fun generatePassword(length: Int = 20): String {
-    val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*-_=+"
-    val random = java.security.SecureRandom()
-    return (1..length).map { chars[random.nextInt(chars.length)] }.joinToString("")
-}
 
 /** Port of `Views/ActivityLogView.swift`. Icon/color per event type mirrors
  * `SecurityEventType.swift`'s `systemImage`/`tintColor`, trimmed to the event types this client

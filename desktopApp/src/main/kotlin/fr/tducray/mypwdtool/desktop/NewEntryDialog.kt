@@ -91,6 +91,7 @@ fun NewEntryDialog(
     var passkeyCredentialId by remember { mutableStateOf("") }
     var passkeyUserHandle by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var showPasswordGenerator by remember { mutableStateOf(false) }
     var showCvv by remember { mutableStateOf(false) }
     var showPin by remember { mutableStateOf(false) }
     var cardNumberFocused by remember { mutableStateOf(false) }
@@ -203,7 +204,7 @@ fun NewEntryDialog(
                                         Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, contentDescription = toggleVisibilityText)
                                     }
                                     CopyIconButton(clipboard, password)
-                                    SmallIconButton(onClick = { password = generatePassword() }) {
+                                    SmallIconButton(onClick = { showPasswordGenerator = true }) {
                                         Icon(Icons.Filled.Casino, contentDescription = generateText)
                                     }
                                 },
@@ -285,5 +286,12 @@ fun NewEntryDialog(
                 }
             }
         }
+    }
+
+    if (showPasswordGenerator) {
+        PasswordGeneratorDialog(
+            onDismiss = { showPasswordGenerator = false },
+            onUse = { password = it; showPasswordGenerator = false },
+        )
     }
 }

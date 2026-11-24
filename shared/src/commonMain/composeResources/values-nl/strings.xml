@@ -443,4 +443,26 @@
     <string name="field_relay_server_url">URL van relayserver</string>
     <string name="sync_paste_code_placeholder">Plak hier de code…</string>
     <string name="sync_paywall_activated_confirmation">Abonnement actief</string>
+    <string name="pwdgen_title">Wachtwoordgenerator</string>
+    <string name="pwdgen_regenerate">Opnieuw genereren</string>
+    <string name="pwdgen_mode_random">Willekeurig</string>
+    <string name="pwdgen_mode_numeric">Numeriek</string>
+    <string name="pwdgen_mode_passphrase">Wachtwoordzin</string>
+    <string name="pwdgen_length_fmt">Lengte: %1$d</string>
+    <string name="pwdgen_words_fmt">Woorden: %1$d</string>
+    <string name="pwdgen_uppercase">Hoofdletters (A-Z)</string>
+    <string name="pwdgen_lowercase">Kleine letters (a-z)</string>
+    <string name="pwdgen_digits">Cijfers (0-9)</string>
+    <string name="pwdgen_special_chars">Speciale tekens</string>
+    <string name="pwdgen_special_none">Geen</string>
+    <string name="pwdgen_special_simple">Eenvoudig</string>
+    <string name="pwdgen_special_complex">Complex</string>
+    <string name="pwdgen_special_legend">Eenvoudig: !?.@+-/=_  ·  Complex voegt toe: #$%^&amp;*()[]{}|;:,&lt;&gt;~`"&apos;\</string>
+    <string name="pwdgen_numeric_hint">Alleen cijfers — voor sites en kaart-/pincodevelden die geen letters of symbolen accepteren.</string>
+    <string name="pwdgen_separator">Scheidingsteken</string>
+    <string name="pwdgen_sep_space">spatie</string>
+    <string name="pwdgen_capitalize_words">Woorden met hoofdletter</string>
+    <string name="pwdgen_add_number">Een cijfer toevoegen</string>
+    <string name="pwdgen_use_password">Dit wachtwoord gebruiken</string>
+    <string name="pwdgen_language">Taal</string>
 </resources>

@@ -443,4 +443,26 @@
     <string name="field_relay_server_url">Relay-Server-URL</string>
     <string name="sync_paste_code_placeholder">Code hier einfügen…</string>
     <string name="sync_paywall_activated_confirmation">Abo aktiv</string>
+    <string name="pwdgen_title">Passwortgenerator</string>
+    <string name="pwdgen_regenerate">Neu generieren</string>
+    <string name="pwdgen_mode_random">Zufällig</string>
+    <string name="pwdgen_mode_numeric">Numerisch</string>
+    <string name="pwdgen_mode_passphrase">Passphrase</string>
+    <string name="pwdgen_length_fmt">Länge: %1$d</string>
+    <string name="pwdgen_words_fmt">Wörter: %1$d</string>
+    <string name="pwdgen_uppercase">Großbuchstaben (A-Z)</string>
+    <string name="pwdgen_lowercase">Kleinbuchstaben (a-z)</string>
+    <string name="pwdgen_digits">Ziffern (0-9)</string>
+    <string name="pwdgen_special_chars">Sonderzeichen</string>
+    <string name="pwdgen_special_none">Keine</string>
+    <string name="pwdgen_special_simple">Einfach</string>
+    <string name="pwdgen_special_complex">Komplex</string>
+    <string name="pwdgen_special_legend">Einfach: !?.@+-/=_  ·  Komplex fügt hinzu: #$%^&amp;*()[]{}|;:,&lt;&gt;~`"&apos;\</string>
+    <string name="pwdgen_numeric_hint">Nur Ziffern – für Websites und Karten-/PIN-Felder, die keine Buchstaben oder Sonderzeichen akzeptieren.</string>
+    <string name="pwdgen_separator">Trennzeichen</string>
+    <string name="pwdgen_sep_space">Leerzeichen</string>
+    <string name="pwdgen_capitalize_words">Wörter großschreiben</string>
+    <string name="pwdgen_add_number">Zahl hinzufügen</string>
+    <string name="pwdgen_use_password">Dieses Passwort verwenden</string>
+    <string name="pwdgen_language">Sprache</string>
 </resources>

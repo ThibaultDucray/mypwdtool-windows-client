@@ -1302,6 +1302,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
     // eye icon looked "un-struck" from the very first frame). Reported live 2026-09-15; every
     // other platform/field defaults to masked regardless of new-vs-existing.
     var passwordRevealed by remember { mutableStateOf(false) }
+    var showPasswordGenerator by remember { mutableStateOf(false) }
     var website by remember { mutableStateOf(existing?.website ?: "") }
     var note by remember { mutableStateOf(dec("note", existing?.encryptedNote)) }
     var cardNumber by remember { mutableStateOf(dec("cardNumber", existing?.encryptedCardNumber)) }
@@ -1549,7 +1550,7 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                                     password, clipboard,
                                     onCopy = { securityLogger.log(fr.tducray.mypwdtool.security.SecurityEventType.PASSWORD_COPIED, detail = name) },
                                 )
-                                IconButton(onClick = { password = generatePassword(); passwordRevealed = true }) {
+                                IconButton(onClick = { showPasswordGenerator = true }) {
                                     Icon(Icons.Filled.Casino, contentDescription = stringResource(Res.string.entry_generate_password_cd))
                                 }
                             }
@@ -1668,6 +1669,13 @@ private fun EntryFormScreen(db: VaultDatabase, dek: ByteArray, existing: Entry?,
                 showVaultTransfer = false
                 if (isMove) onDeleted() else onBack()
             },
+        )
+    }
+
+    if (showPasswordGenerator) {
+        PasswordGeneratorDialog(
+            onDismiss = { showPasswordGenerator = false },
+            onUse = { password = it; passwordRevealed = true; showPasswordGenerator = false },
         )
     }
 }
@@ -2503,15 +2511,6 @@ private fun DataProtectionBlock(
             }
         }
     }
-}
-
-/** Same charset/length/SecureRandom as desktopApp's own `generatePassword()` (Main.kt) — kept as
- * a small platform-local duplicate rather than moved to :shared, matching this repo's existing
- * pattern for tiny UI-adjacent helpers (see activityLogAppearance on both platforms). */
-internal fun generatePassword(length: Int = 20): String {
-    val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*-_=+"
-    val random = java.security.SecureRandom()
-    return (1..length).map { chars[random.nextInt(chars.length)] }.joinToString("")
 }
 
 /** Single source of truth for "can this device create a brand-new sync group" — the direct
