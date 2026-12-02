@@ -1,0 +1,12 @@
+package fr.tducray.mypwdtool.appsecrets
+
+// Copy this file to RelayMasterKeyData.kt (git-ignored — see .gitignore) and fill in the real
+// values below using scripts/generate-relay-master-key.py. Never put real values in this
+// .template file, and never commit RelayMasterKeyData.kt itself.
+internal object RelayMasterKeyData {
+    val obfuscationByte: Int = 0x00
+
+    val obfuscatedBytes: IntArray = intArrayOf(
+        0x00,
+    )
+}

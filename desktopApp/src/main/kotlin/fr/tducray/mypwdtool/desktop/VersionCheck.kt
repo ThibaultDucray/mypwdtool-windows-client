@@ -31,8 +31,10 @@ import java.net.URI
  * sync dialog's device-name rename fix (visible confirm button + Enter-key commit, see
  * SyncStatusDialog's FieldBox call); bumped to 1.8.6 on 2026-11-24 for the password generator's
  * dialog-parenting fix, wrapping segmented-label fix, and oversized-control fix (see
- * NewEntryDialog.kt/PasswordGeneratorDialog.kt). */
-internal const val APP_VERSION = "1.8.6"
+ * NewEntryDialog.kt/PasswordGeneratorDialog.kt); bumped to 1.8.7 on 2026-12-02 for the relay
+ * master key rotation (obfuscated key moved out of the committed RelayMasterKey.kt into a
+ * git-ignored RelayMasterKeyData.kt — see that file's own doc comment). */
+internal const val APP_VERSION = "1.8.7"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site

@@ -25,5 +25,7 @@ package fr.tducray.mypwdtool.android
  * alongside that listing work; bumped to 1.8.6 (build 20, skipping 1.8.5 to realign with the
  * other platforms) on 2026-11-24 for the password generator's dialog-parenting fix, wrapping
  * segmented-label fix, and oversized-control fix (see NewEntryDialog.kt/PasswordGeneratorDialog.kt
- * in desktopApp, mirrored here). */
-internal const val APP_VERSION = "1.8.6"
+ * in desktopApp, mirrored here); bumped to 1.8.7 (build 21) on 2026-12-02 for the relay master
+ * key rotation (obfuscated key moved out of the committed RelayMasterKey.kt into a git-ignored
+ * RelayMasterKeyData.kt). */
+internal const val APP_VERSION = "1.8.7"

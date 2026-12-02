@@ -23,28 +23,17 @@ package fr.tducray.mypwdtool.appsecrets
 // proves "this request came from a legitimate app build," not a user identity — it's anti-abuse
 // gating on the registration endpoint, not authentication. The obfuscation here just raises the
 // bar above "grep/strings the artifact," nothing more.
+//
+// The actual obfuscated bytes live in RelayMasterKeyData.kt, which is git-ignored (see
+// RelayMasterKeyData.kt.template for the file to copy and fill in locally, using
+// scripts/generate-relay-master-key.py). This file stays committed and never carries a real
+// key value.
 object RelayMasterKey {
 
-    private const val OBFUSCATION_BYTE: Int = 0x5A
-
-    /**
-     * XOR-obfuscated UTF-8 bytes of the base64url-encoded master key (must match the relay's own
-     * RELAY_MASTER_KEY — same value the Swift apps use). To regenerate after rotating the key on
-     * the server, in Kotlin:
-     *   val raw = "<new base64url key>".encodeToByteArray()
-     *   raw.map { (it.toInt() xor 0x5A).toByte() }   // paste the resulting bytes below
-     * (Or just re-run the equivalent Swift snippet in `AppSecrets/RelayMasterKey.swift` and copy
-     * the same obfuscated bytes here — the scheme is identical, so the arrays match byte for byte.)
-     */
-    private val obfuscatedBytes: IntArray = intArrayOf(
-        0x0F, 0x16, 0x62, 0x68, 0x19, 0x38, 0x6A, 0x77, 0x2F, 0x08, 0x6A, 0x08,
-        0x08, 0x1F, 0x08, 0x0E, 0x12, 0x09, 0x31, 0x62, 0x62, 0x0C, 0x29, 0x1E,
-        0x20, 0x1D, 0x31, 0x63, 0x2C, 0x29, 0x0C, 0x09, 0x62, 0x2F, 0x3B, 0x02,
-        0x31, 0x0B, 0x36, 0x3C, 0x12, 0x69, 0x1B,
-    )
-
     val base64Url: String by lazy {
-        val bytes = ByteArray(obfuscatedBytes.size) { i -> (obfuscatedBytes[i] xor OBFUSCATION_BYTE).toByte() }
+        val bytes = ByteArray(RelayMasterKeyData.obfuscatedBytes.size) { i ->
+            (RelayMasterKeyData.obfuscatedBytes[i] xor RelayMasterKeyData.obfuscationByte).toByte()
+        }
         bytes.decodeToString()
     }
 }

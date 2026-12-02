@@ -21,6 +21,10 @@ hs_err_pid*.log
 # Local config that shouldn't be shared between machines
 local.properties
 desktopApp/msix/msix.env
+
+# Real relay master key bytes — never committed; copy the .template file next to this path and
+# fill it in locally via scripts/generate-relay-master-key.py (see RelayMasterKey.kt).
+shared/src/jvmAndAndroidMain/kotlin/fr/tducray/mypwdtool/appsecrets/RelayMasterKeyData.kt
 *.pfx
 *.cer
 
