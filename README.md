@@ -3,6 +3,10 @@
 Kotlin Multiplatform desktop client (roadmap item 5 — see `MyPwdTool-doc.md` and memory's
 `project_roadmap.md` in the main `mypwdtool` project for full context).
 
+## Website
+
+For information, downloads, and the user manual, see **[mypwdtool.com](https://mypwdtool.com)**.
+
 ## Open source
 
 This entire repository is open source under the **MIT license** — see [`LICENSE`](LICENSE). The
