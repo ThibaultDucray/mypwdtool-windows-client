@@ -3,6 +3,23 @@
 Kotlin Multiplatform desktop client (roadmap item 5 — see `MyPwdTool-doc.md` and memory's
 `project_roadmap.md` in the main `mypwdtool` project for full context).
 
+## Open source
+
+This entire repository is open source under the **MIT license** — see [`LICENSE`](LICENSE). The
+sync protocol and encryption design are documented on the website at
+[mypwdtool.com/open-source](https://mypwdtool.com/open-source/) and
+[mypwdtool.com/security](https://mypwdtool.com/security/).
+
+The relay server these clients talk to is also open source:
+[github.com/ThibaultDucray/e2eerelay](https://github.com/ThibaultDucray/e2eerelay).
+
+## Related repository
+
+- **[mypwdtool-swift-client](https://github.com/ThibaultDucray/mypwdtool-swift-client)** — the
+  Swift/SwiftUI client (macOS, iOS). Both clients implement the same wire format and
+  cryptographic protocol, cross-verified byte-for-byte against each other, so devices on either
+  platform can sync in the same group.
+
 The real, independent vault-holding backend for Windows (and later Linux desktop, and Android via
 the same shared module's JVM target): unlocks a vault, registers as a relay sync device, holds an
 SGK, runs the full sync protocol. This is the piece that justifies KMP — one shared module instead
@@ -39,13 +56,10 @@ duplicate detection. Deferred but architected for: biometrics, i18n, import/expo
   models (`kotlinx.serialization`), `RelayError`, the registration-challenge HMAC
   (`ChallengeResponse`), and the full HTTP client (`RelayAPIClient`, `java.net.http.HttpClient`) —
   register/deregister device, send/poll/ack messages, fetch limits, health check.
-- **`RelayMasterKey`** (`shared/src/jvmMain/.../appsecrets/`) — same real production key as
-  `AppSecrets/RelayMasterKey.swift`, same XOR-obfuscation scheme, ported without the plaintext
-  value ever needing to pass through the port (same obfuscated bytes, decoded the same way).
-  Unlike the Swift project, this whole repo isn't planned to be open-sourced, so this file is
-  fine to commit normally here — it's kept in its own package purely so that *if* the
-  crypto/relay packages ever get shared the way `Sync/`/`Crypto/` might on the Swift side, "copy
-  those packages" naturally excludes it.
+- **`RelayMasterKey`** (`shared/src/jvmAndAndroidMain/.../appsecrets/`) — same XOR-obfuscation
+  scheme as `AppSecrets/RelayMasterKey.swift`. Now that this whole repo is open source, the real
+  obfuscated key bytes live in a git-ignored `RelayMasterKeyData.kt` (see that file's
+  `.kt.template` for the structure), so the committed source never carries any part of the key.
 - **Verification methodology** (worth repeating for every future port): don't just write a
   Kotlin-only round-trip test — generate a **real test vector by actually running the Swift
   implementation** (`swift <file>.swift` works directly on macOS, no need to build the whole Xcode
