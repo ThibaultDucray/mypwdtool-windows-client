@@ -164,4 +164,8 @@ document.getElementById("unlock-form").addEventListener("submit", async (e) => {
   renderMatches(response?.matches ?? [], domain);
 });
 
+document.getElementById("open-settings")?.addEventListener("click", () => {
+  browser.runtime.openOptionsPage();
+});
+
 init().catch(console.error);
