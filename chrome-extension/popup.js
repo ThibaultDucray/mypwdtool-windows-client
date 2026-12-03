@@ -166,4 +166,8 @@ function esc(str) {
     .replace(/"/g, "&quot;");
 }
 
+document.getElementById("open-settings")?.addEventListener("click", () => {
+  browser.runtime.openOptionsPage();
+});
+
 init().catch(console.error);
