@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudQueue
@@ -226,6 +227,27 @@ fun SettingsDialog(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
+                    // A user who's already registered the native host still has to find the
+                    // browser's own extensions page to actually enable/pin it — worth a direct
+                    // shortcut rather than making them hunt for it, per explicit direction
+                    // (2026-12). Mirrors Swift's SettingsView equivalent.
+                    var showOpenExtensionsMenu by remember { mutableStateOf(false) }
+                    Box {
+                        SettingsRow(
+                            icon = Icons.AutoMirrored.Filled.OpenInNew,
+                            label = stringResource(Res.string.extension_open_extensions_page),
+                            onClick = { showOpenExtensionsMenu = true },
+                        )
+                        DropdownMenu(expanded = showOpenExtensionsMenu, onDismissRequest = { showOpenExtensionsMenu = false }) {
+                            NativeHostInstaller.Browser.entries.forEach { browser ->
+                                DropdownMenuItem(
+                                    text = { Text(browser.displayName) },
+                                    onClick = { showOpenExtensionsMenu = false; openExtensionsPage(browser) },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     SettingsRow(
                         icon = Icons.Filled.Build,
                         label = stringResource(if (showAdvanced) Res.string.extension_hide_advanced else Res.string.extension_advanced_different_id),
@@ -292,6 +314,21 @@ fun SettingsDialog(
     if (showChangePassword) {
         ChangeMasterPasswordDialog(db, dek, securityLogger, onDismiss = { showChangePassword = false })
     }
+}
+
+/** Chrome and Edge both register themselves as the external protocol handler for their own
+ * internal-page scheme on Windows (same trick 1Password etc. use), so `start`-ing it jumps
+ * straight to the extensions list instead of just launching the browser. Firefox's
+ * "about:addons" has no externally-registered scheme — just bring Firefox to the front via its
+ * App Paths registry entry and let the user take the one extra click (≡ menu → Add-ons and
+ * themes), rather than guessing its install path. Mirrors Swift's SettingsView equivalent. */
+private fun openExtensionsPage(browser: NativeHostInstaller.Browser) {
+    val target = when (browser) {
+        NativeHostInstaller.Browser.CHROME -> "chrome://extensions/"
+        NativeHostInstaller.Browser.EDGE -> "microsoft-edge:extensions"
+        NativeHostInstaller.Browser.FIREFOX -> "firefox"
+    }
+    runCatching { ProcessBuilder("cmd", "/c", "start", "", target).start() }
 }
 
 @Composable

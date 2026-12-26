@@ -34,6 +34,7 @@
     <string name="extension_advanced_hint">Necessario solo per una build non pacchettizzata caricata localmente (modalità sviluppatore) — il suo ID è diverso da quello pubblicato. Lascia vuoto per usare l'ID pubblicato.</string>
     <string name="extension_id_label">ID estensione di %1$s</string>
     <string name="extension_install_hint">Installa MyPwdTool dal Chrome Web Store o da Edge Add-ons, poi fai clic sul pulsante Registra corrispondente.</string>
+    <string name="extension_open_extensions_page">Apri pagina delle estensioni…</string>
     <string name="update_check">Controlla aggiornamenti</string>
     <string name="update_checking">Verifica in corso…</string>
     <string name="update_up_to_date">Aggiornato</string>

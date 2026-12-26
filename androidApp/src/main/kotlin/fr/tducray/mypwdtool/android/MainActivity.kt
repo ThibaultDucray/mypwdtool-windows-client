@@ -228,6 +228,8 @@ private fun UnlockScreen(
     val isNewVault = !db.isV1Schema
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var passwordRevealed by remember { mutableStateOf(false) }
+    var confirmPasswordRevealed by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var isBioLoading by remember { mutableStateOf(false) }
     var showVaultPicker by remember { mutableStateOf(false) }
@@ -397,7 +399,15 @@ private fun UnlockScreen(
                 value = password,
                 onValueChange = { password = it; error = null },
                 label = { Text(stringResource(Res.string.field_master_password)) },
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (passwordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordRevealed = !passwordRevealed }) {
+                        Icon(
+                            if (passwordRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = stringResource(Res.string.common_toggle_visibility_cd),
+                        )
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -407,7 +417,15 @@ private fun UnlockScreen(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it; error = null },
                     label = { Text(stringResource(Res.string.field_confirm_password)) },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (confirmPasswordRevealed) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { confirmPasswordRevealed = !confirmPasswordRevealed }) {
+                            Icon(
+                                if (confirmPasswordRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = stringResource(Res.string.common_toggle_visibility_cd),
+                            )
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1249,6 +1267,10 @@ private fun TypeFilterMenuButton(current: EntryTypeFilter, entries: List<Entry>,
                 DropdownMenuItem(
                     text = { val label = stringResource(filter.labelRes); Text(if (count > 0) "$label  ($count)" else label) },
                     leadingIcon = { Icon(filter.icon, contentDescription = null) },
+                    // A category with nothing in it was just as clickable as a populated one,
+                    // which is exactly what confused a first-time user into thinking the filter
+                    // button was broken (feedback 2026-12). "All" stays enabled even at 0.
+                    enabled = count > 0 || filter == EntryTypeFilter.ALL,
                     onClick = { onChange(filter); expanded = false },
                 )
             }
@@ -2219,6 +2241,23 @@ private fun SettingsScreen(
                 SettingsRow(Icons.Filled.HealthAndSafety, stringResource(Res.string.settings_password_health), onShowPasswordHealth)
                 SettingsRow(Icons.Filled.Security, stringResource(Res.string.settings_data_protection), onShowDataProtection)
                 SettingsRow(Icons.Filled.CloudQueue, stringResource(Res.string.settings_sync), onShowSync)
+                run {
+                    val helpContext = androidx.compose.ui.platform.LocalContext.current
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Filled.HelpOutline,
+                        label = stringResource(Res.string.common_help),
+                        onClick = {
+                            runCatching {
+                                helpContext.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(fr.tducray.mypwdtool.web.WebsiteLink.url("using-mypwdtool/", appLanguage)),
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
             }
 
             Spacer(Modifier.height(20.dp))

@@ -177,6 +177,10 @@ internal fun EntryTypeFilterMenuButton(current: EntryTypeFilter, entries: List<E
                 DropdownMenuItem(
                     text = { val label = stringResource(filter.labelRes); Text(if (count > 0) "$label  ($count)" else label, fontSize = 13.sp) },
                     leadingIcon = { Icon(filter.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    // A category with nothing in it was just as clickable as a populated one,
+                    // which is exactly what confused a first-time user into thinking the filter
+                    // button was broken (feedback 2026-12). "All" stays enabled even at 0.
+                    enabled = count > 0 || filter == EntryTypeFilter.ALL,
                     onClick = { onChange(filter); expanded = false },
                 )
             }

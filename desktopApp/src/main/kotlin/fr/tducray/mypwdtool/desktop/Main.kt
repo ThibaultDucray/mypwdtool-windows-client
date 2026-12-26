@@ -170,6 +170,19 @@ private fun ApplicationScope.mainWindow() {
         menu = {
             Item("Show MyPwdTool", onClick = { isWindowVisible = true })
             Separator()
+            // Added per explicit direction (2026-12) — there's deliberately no MenuBar (see
+            // comment below), so the tray's own context menu is "the menu" for this platform.
+            Item(
+                "Help",
+                onClick = {
+                    runCatching {
+                        java.awt.Desktop.getDesktop().browse(
+                            java.net.URI(fr.tducray.mypwdtool.web.WebsiteLink.url("using-mypwdtool/", appLanguage)),
+                        )
+                    }
+                },
+            )
+            Separator()
             Item("Quit", onClick = ::exitApplication)
         },
     )
@@ -427,6 +440,8 @@ private fun UnlockScreen(
     val isNewVault = !db.isV1Schema
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var passwordRevealed by remember { mutableStateOf(false) }
+    var confirmPasswordRevealed by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showVaultPicker by remember { mutableStateOf(false) }
 
@@ -511,7 +526,15 @@ private fun UnlockScreen(
                 value = password,
                 onValueChange = { password = it; error = null },
                 label = { Text(stringResource(Res.string.field_master_password)) },
-                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                visualTransformation = if (passwordRevealed) VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordRevealed = !passwordRevealed }) {
+                        Icon(
+                            if (passwordRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = stringResource(Res.string.common_toggle_visibility_cd),
+                        )
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().submitOnEnter(),
             )
@@ -521,7 +544,15 @@ private fun UnlockScreen(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it; error = null },
                     label = { Text(stringResource(Res.string.field_confirm_password)) },
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    visualTransformation = if (confirmPasswordRevealed) VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { confirmPasswordRevealed = !confirmPasswordRevealed }) {
+                            Icon(
+                                if (confirmPasswordRevealed) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = stringResource(Res.string.common_toggle_visibility_cd),
+                            )
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().submitOnEnter(),
                 )
@@ -988,6 +1019,12 @@ private fun VaultScreen(
 
     var sortOption by remember { mutableStateOf(SortOption.NAME_ASC) }
     var typeFilter by remember { mutableStateOf(EntryTypeFilter.ALL) }
+
+    // True once the vault has no live entries at all (ignoring Bin) — distinct from a search or
+    // filter simply matching nothing. Drives the "create your first entry" empty state, mirroring
+    // the Swift/Android fix for the same feedback (2026-12): a brand-new vault previously showed
+    // "Select an entry" in the detail pane, which makes no sense when there's nothing to select.
+    val vaultIsEmpty = remember(entries) { entries.none { it.deletedAt == null } }
     var searchScope by remember { mutableStateOf(SearchScope.ALL_FIELDS) }
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
@@ -1098,7 +1135,12 @@ private fun VaultScreen(
             Spacer(Modifier.height(4.dp))
             if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(Res.string.desktop_no_entries_yet), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(if (vaultIsEmpty && query.isEmpty() && typeFilter == EntryTypeFilter.ALL) Res.string.no_entries_yet else Res.string.desktop_no_entries_yet),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                 }
             } else {
                 val listState = rememberLazyListState()
@@ -1144,7 +1186,11 @@ private fun VaultScreen(
             val currentEntry = selection?.let { id -> entries.firstOrNull { it.id == id } }
             if (currentEntry == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(Res.string.entry_select_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(if (vaultIsEmpty) Res.string.no_entries_yet else Res.string.entry_select_placeholder),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                 }
             } else {
                 EntryDetailPane(

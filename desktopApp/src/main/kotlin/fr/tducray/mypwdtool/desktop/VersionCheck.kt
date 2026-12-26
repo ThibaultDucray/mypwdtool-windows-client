@@ -33,8 +33,11 @@ import java.net.URI
  * dialog-parenting fix, wrapping segmented-label fix, and oversized-control fix (see
  * NewEntryDialog.kt/PasswordGeneratorDialog.kt); bumped to 1.8.7 on 2026-12-02 for the relay
  * master key rotation (obfuscated key moved out of the committed RelayMasterKey.kt into a
- * git-ignored RelayMasterKeyData.kt — see that file's own doc comment). */
-internal const val APP_VERSION = "1.8.7"
+ * git-ignored RelayMasterKeyData.kt — see that file's own doc comment); bumped to 1.8.9 on
+ * 2026-12-26 (skipping 1.8.8 to realign with the Swift app's own version) for the empty-vault
+ * messaging/filter-greying/reveal-toggle fixes and the new Help/AutoFill/extensions-page settings
+ * entries (see SettingsDialog.kt, Main.kt, SortAndFilter.kt). */
+internal const val APP_VERSION = "1.8.9"
 
 /** Plain static JSON file, committed at `siteMypwdtool/static/version.json` in the new dedicated
  * mypwdtool.com Hugo site's own repo (no PHP, no manual server upload) — publishing a new site

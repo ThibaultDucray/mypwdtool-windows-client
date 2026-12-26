@@ -34,6 +34,7 @@
     <string name="extension_advanced_hint">Alleen nodig voor een lokaal geladen unpacked build (ontwikkelaarsmodus) — de ID daarvan verschilt van de gepubliceerde. Laat leeg om de gepubliceerde ID te gebruiken.</string>
     <string name="extension_id_label">Extensie-ID van %1$s</string>
     <string name="extension_install_hint">Installeer MyPwdTool vanuit de Chrome Web Store of Edge Add-ons en klik dan op de bijbehorende knop Registreren.</string>
+    <string name="extension_open_extensions_page">Extensiepagina openen…</string>
     <string name="update_check">Controleren op updates</string>
     <string name="update_checking">Controleren…</string>
     <string name="update_up_to_date">Up-to-date</string>
